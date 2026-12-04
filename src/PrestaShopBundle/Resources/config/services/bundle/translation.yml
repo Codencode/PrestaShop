@@ -235,6 +235,21 @@ services:
     arguments:
       - '@PrestaShop\PrestaShop\Core\ExtraProperty\Definition\ExtraPropertyDefinitionRepositoryInterface'
 
+  prestashop.translation.extractor.twig_template_resources_resolver:
+    class: PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\TwigTemplateResourcesResolver
+    arguments:
+      - '@twig'
+      - '@logger'
+
+  prestashop.translation.extractor.mail_theme:
+    class: PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\MailThemeExtractor
+    arguments:
+      - '@prestashop.core.mail_template.theme_catalog'
+      - '@prestashop.translation.extractor.twig_template_resources_resolver'
+      - '@prestashop.translation.extractor.twig'
+      - '@twig'
+      - '@logger'
+
   prestashop.translation.legacy_module.extractor:
     class: PrestaShopBundle\Translation\Extractor\LegacyModuleExtractor
     arguments:
