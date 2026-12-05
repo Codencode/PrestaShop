@@ -24,11 +24,11 @@
 - [x] Creare il branch provvisorio.
 - [x] Committare lo Step 1, eseguire il rebase su `upstream/develop` e trasferire il branch nel nuovo repository locale.
 - [x] Registrare il percorso della nuova root.
-- [ ] Verificare che il tema `temp` sia presente ed escluso localmente da Git nel nuovo repository.
+- [ ] Verificare che il tema `temp` sia presente nel nuovo repository e che le cartelle di lavoro siano tracciabili temporaneamente da Git.
 - [ ] Verificare il rebase, il diff rispetto a `upstream/develop` e l’allineamento delle dipendenze Composer.
 - [ ] Riprodurre il problema anche su un tema nativo e verificare su `develop`.
 
-La documentazione locale (`_note/README.md`, `_note/ROADMAP.md`, `_note/temp.zip`) e il tema di prova devono restare fuori dalla PR: aggiungere `/_note/` e `/mails/themes/temp/` a `.git/info/exclude` (non modificare il `.gitignore` del core). Verificare con `git status`.
+La documentazione di lavoro (`_note/README.md`, `_note/ROADMAP.md`, `_note/temp.zip`) e il tema di prova (`mails/themes/temp/`) possono essere tracciati e committati temporaneamente durante lo sviluppo. Rimuovere, se presenti, le relative esclusioni da `.git/info/exclude`, senza modificare il `.gitignore` del core. Entrambe le cartelle devono essere eliminate dal branch prima dello squash finale e della pubblicazione della PR, dopo aver archiviato la documentazione e `temp.zip` fuori dal repository.
 
 ## 2. Risoluzione del problema
 
@@ -98,7 +98,7 @@ Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache dell
 - [ ] Verificare manualmente ricerca, salvataggio, reset e rigenerazione delle e-mail con `temp`.
 - [ ] Verificare l'assenza di regressioni negli altri domini e valutare le prestazioni.
 
-**Modalità operativa:** Codex deve procedere uno step alla volta, fornire un riepilogo sintetico delle modifiche e delle criticità al termine di ogni step e attendere l'approvazione dello step a seguito della revisione statica prima di passare al successivo. La revisione personale completa del codice da parte dell'utente e l'approvazione definitiva dell'implementazione avvengono nello Step 4, prima delle verifiche finali. Deve scrivere i test ma non eseguirli, né avviare PHPStan o altri strumenti di verifica. Non deve eseguire commit, push, rinominare il branch o aprire issue e PR autonomamente. Il tema `temp` non deve essere modificato né incluso nella PR.
+**Modalità operativa:** Codex deve procedere uno step alla volta, fornire un riepilogo sintetico delle modifiche e delle criticità al termine di ogni step e attendere l'approvazione dello step a seguito della revisione statica prima di passare al successivo. La revisione personale completa del codice da parte dell'utente e l'approvazione definitiva dell'implementazione avvengono nello Step 4, prima delle verifiche finali. Deve scrivere i test ma non eseguirli, né avviare PHPStan o altri strumenti di verifica. Non deve eseguire commit, push, rinominare il branch o aprire issue e PR autonomamente. Il tema `temp` non deve essere modificato da Codex; può essere tracciato temporaneamente durante lo sviluppo, ma non deve essere incluso nella PR finale.
 
 ## 3. Creazione e apertura della issue GitHub
 
@@ -116,7 +116,7 @@ Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache dell
 4. Prima della correzione, la stringa non compare. Dopo la correzione, deve essere possibile impostare e salvare, ad esempio, `Il tuo ordine è stato consegnato!`.
 5. Rigenerare le e-mail nella lingua italiana e verificare che il layout `deliverd` contenga la traduzione salvata.
 
-L'esito dopo la correzione è atteso, non ancora verificato. L'archivio è materiale di riproduzione da allegare alla issue, non un file da committare nel core.
+L'esito dopo la correzione è atteso, non ancora verificato. L'archivio è materiale di riproduzione da allegare alla issue; può essere committato temporaneamente nella cartella `_note/`, ma non deve comparire nel commit definitivo.
 
 ## 4. Rinomina del branch
 
@@ -132,9 +132,11 @@ Sostituire `XXXXX` con l'ID effettivo della issue. Il comando rinomina il branch
 ## 5. Creazione e pubblicazione della PR
 
 - [ ] Confermare che la soluzione e i test siano pronti e che il branch sia basato sulla destinazione concordata.
-- [ ] Verificare che `temp` e altri file locali di prova non siano inclusi nel diff; mantenere le fixture dei test automatici necessarie.
 - [ ] Preparare i commit di sviluppo.
-- [ ] Dopo le verifiche finali, eseguire lo squash di tutti i commit di sviluppo in un unico commit finale con messaggio in inglese.
+- [ ] Dopo le verifiche finali, archiviare fuori dal repository la documentazione aggiornata e `temp.zip`, conservando una copia per la review della PR.
+- [ ] Eliminare le cartelle `_note/` e `mails/themes/temp/` dal branch e registrare la rimozione in Git; mantenere le fixture dei test automatici necessarie.
+- [ ] Eseguire lo squash di tutti i commit di sviluppo in un unico commit finale con messaggio in inglese.
+- [ ] Verificare che il diff finale rispetto a `upstream/develop` non contenga le cartelle `_note/`, `mails/themes/temp/` o altri file temporanei.
 - [ ] Pubblicare il branch rinominato.
 - [ ] Creare e pubblicare la PR collegandola alla issue (ad esempio `Fixes #XXXXX`).
 - [ ] Richiamare nella PR l'archivio allegato alla issue e l'esempio di traduzione; riportare gli esiti reali delle verifiche.

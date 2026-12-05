@@ -1,4 +1,7 @@
-// TODO <cnc> ===== traduzioni template email ===== DA ELIMINARE (tutta la cartella)
+// TODO <cnc> ===== traduzioni template email =====
+// Prima dello squash finale e della pubblicazione della PR eliminare:
+// - cartella `_note/`
+// - cartella `mails/themes/temp/`
 
 # PrestaShop — Traduzioni dei temi e-mail
 
