@@ -2,13 +2,13 @@
 
 # PrestaShop — Traduzioni dei temi e-mail
 
-**Stato (04/12/2026): IN CORSO — Step 1 implementato e trasferito su develop; review manuale e verifiche da completare.**
+**Stato (05/12/2026): IN CORSO — Step 1 implementato e revisionato staticamente; Step 2 da avviare. Test e verifiche runtime ancora da eseguire.**
 
 ## 1. Contesto e problema
 
 Analisi iniziale: `D:/cms/Prestashop/_Github/PrestaShop-dev-9.2` (versione dichiarata: PrestaShop 9.2.2).
 
-Sviluppo attuale: branch `fix-mail-theme-translation-extraction`, ribasato su `upstream/develop` e trasferito in un altro repository locale. Root attuale: da registrare (percorso non ancora comunicato). Destinazione prevista della PR: `develop`.
+Sviluppo attuale: branch `fix-mail-theme-translation-extraction`, ribasato su `upstream/develop` e trasferito in un altro repository locale. Root attuale: `D:/cms/Prestashop/_Github/PrestaShop-dev`. Destinazione prevista della PR: `develop`.
 
 PrestaShop consente di creare temi e-mail personalizzati, ma le nuove stringhe traducibili contenute nei loro template Twig non sono disponibili nell'interfaccia `Design > Tema Email > Traduci e-mails`. Le stringhe già presenti nel dizionario, invece, possono essere cercate e tradotte normalmente. Il problema è stato osservato manualmente; l'analisi statica di Codex ne ha individuato la causa nel caricamento del catalogo, non nella rinomina del tema.
 
@@ -83,7 +83,7 @@ Integrare le chiavi estratte in `getDefaultCatalogue()`, dopo il caricamento del
 ### Riutilizzo dei servizi
 
 - `prestashop.core.mail_template.theme_catalog` / `ThemeCatalogInterface::listThemes()`: recupera anche i temi registrati dai moduli tramite `actionListMailThemes`.
-- `prestashop.translation.extractor.twig`: riutilizza parser e visitor per l'estrazione dei messaggi.
+- `TwigExtractor` di TranslationToolsBundle: riutilizzato mediante un servizio dedicato, con ambiente Twig indipendente e una nuova istanza per file.
 - `CatalogueDomainConverter::normalizeAndFilter()`: normalizza `Emails.Body` in `EmailsBody` e applica i filtri.
 - Finder e provider esistenti: preservano lettura XLF, persistenza e precedenze attuali.
 
@@ -103,12 +103,12 @@ Per la prima PR usare memoizzazione nella sola istanza del servizio, senza cache
 
 La cache Twig e quella del traduttore non sostituiscono la cache dell'estrazione. Misurare l'eventuale costo del doppio parsing (risolutore ed estrattore) prima di introdurre ottimizzazioni invasive. Nessun benchmark eseguito finora.
 
-### File ipotizzati
+### File coinvolti e previsti
 
 | File | Intervento |
 | --- | --- |
-| `src/Core/Translation/Storage/Extractor/MailThemeExtractor.php` (nuovo) | Coordinamento catalogo temi, risorse, estrattore e memoizzazione |
-| `src/Core/Translation/Storage/Extractor/TwigTemplateResourcesResolver.php` (eventuale nuovo) | Risoluzione dipendenze statiche, se non esiste un'alternativa riutilizzabile |
+| `src/Core/Translation/Storage/Extractor/MailThemeExtractor.php` (nuovo, Step 1) | Coordinamento catalogo temi, risorse, estrattore e memoizzazione |
+| `src/Core/Translation/Storage/Extractor/TwigTemplateResourcesResolver.php` (nuovo, Step 1) | Risoluzione delle dipendenze statiche |
 | `src/Core/Translation/Storage/Provider/CoreCatalogueLayersProvider.php` | Unione delle nuove chiavi e filtro dei domini |
 | `src/Core/Translation/Storage/Provider/CatalogueProviderFactory.php` | Collegamento della dipendenza |
 | `src/PrestaShopBundle/Resources/config/services/bundle/translation.yml` | Registrazione dei servizi |
@@ -117,7 +117,15 @@ La cache Twig e quella del traduttore non sostituiscono la cache dell'estrazione
 
 Aggiungere eventuali dipendenze dei costruttori pubblici in coda e come opzionali. Nessun nuovo metodo obbligatorio per `ThemeInterface` o `LayoutInterface`. Preservare lo scope globale: stessa chiave, dominio e lingua condividono la traduzione tra temi. Non alterare controller, API, builder, interfaccia utente o persistenza se non necessario. Nessuna migrazione database o nuova dipendenza Composer prevista. Dopo il salvataggio rigenerare gli HTML/TXT già prodotti, secondo il flusso esistente.
 
-Non introdurre nella stessa PR la selezione del tema nell'editor, il pulsante *Find new wordings* o una cache persistente. Complessità stimata da Codex: media, soprattutto per la raccolta delle risorse Twig.
+Non introdurre nella stessa PR la selezione del tema nell'editor, il pulsante *Find new wordings* o una cache persistente. La raccolta delle risorse Twig è la parte architetturalmente più complessa; le stime qualitative dei quattro step sono riportate nella roadmap.
+
+### Implementazione effettiva dello Step 1
+
+- `TwigTemplateResourcesResolver` risolve i layout e le dipendenze statiche tramite loader e AST Twig, con deduplicazione, gestione dei cicli e logging degli errori.
+- `MailThemeExtractor` enumera i temi, riutilizza l'estrattore esistente e memorizza il catalogo per istanza, restituendo un nuovo catalogo per la locale richiesta.
+- `translation.yml` configura un ambiente Twig dedicato, con loader condiviso e `RawPurifiedExtension`. Una `!service_closure` e servizi `shared: false` forniscono un estrattore, un ambiente e un'estensione di traduzione nuovi per ogni file, evitando contaminazioni dei commenti e interferenze con il renderer.
+
+Restano i limiti dei riferimenti dinamici e delle estensioni Twig personalizzate non registrate nell'ambiente dedicato. L'integrazione nel provider non è ancora avvenuta. La review statica è positiva; la compatibilità runtime e le prestazioni devono ancora essere verificate.
 
 ## 5. Piano dei test
 
@@ -128,7 +136,8 @@ Aggiungere copertura per:
 - layout HTML/TXT, componenti, namespace `MailThemes` e `Modules`, duplicati, cicli, errori e limiti dei riferimenti dinamici;
 - temi nativi, personalizzati e forniti tramite `actionListMailThemes`;
 - unione delle chiavi, filtri, assenza di scansione per domini estranei e conservazione delle traduzioni XLF/database;
-- memoizzazione nella stessa istanza e rilevamento delle modifiche in una nuova istanza.
+- memoizzazione nella stessa istanza e rilevamento delle modifiche in una nuova istanza;
+- isolamento del lexer e del visitor, assenza di contaminazione dei commenti tra file omonimi, filtro `raw_purified` nei temi nativi e funzionamento della factory di servizi.
 
 Mantenere i test esistenti di `TranslationCatalogueBuilder` e `CatalogueDomainConverter` come copertura di regressione, senza modificarli se il loro comportamento resta invariato. Eseguire inoltre la riproduzione manuale con `temp.zip`, verificare la traduzione salvata e la rigenerazione delle e-mail.
 
@@ -136,4 +145,4 @@ Mantenere i test esistenti di `TranslationCatalogueBuilder` e `CatalogueDomainCo
 
 Le attività operative, la risoluzione del problema, la preparazione e apertura della issue, la rinomina del branch e la pubblicazione della PR sono gestite nel file [ROADMAP.md](ROADMAP.md), da aggiornare durante il lavoro. Ogni step richiede una verifica personale del codice prodotto da Codex e approvazione esplicita prima di procedere al successivo. I test e i controlli saranno eseguiti dall’utente, non da Codex.
 
-**Stato delle evidenze:** prova manuale sul tema `temp` riportata dall'utente; analisi del codice svolta staticamente da Codex. Contenuto del template verificato direttamente nello ZIP durante la redazione di questa nota. Step 1 implementato da Codex (due nuove classi e modifica a `translation.yml`), committato, ribasato e trasferito secondo quanto confermato dall’utente. Il codice non è ancora approvato: occorrono review manuale dell’utente e verifica della compatibilità con le dipendenze di `develop`, in particolare Twig. Nessun test automatico o benchmark risulta eseguito. Issue e PR non ancora documentate come aperte.
+**Stato delle evidenze:** prova manuale sul tema `temp` riportata dall'utente; analisi del codice svolta staticamente da Codex. Contenuto del template verificato direttamente nello ZIP durante la redazione di questa nota. Step 1 implementato da Codex (due nuove classi e modifica a `translation.yml`), committato, ribasato e trasferito secondo quanto confermato dall’utente. Le correzioni successive sono state revisionate staticamente con esito positivo; lo Step 2 è da avviare. Restano da confermare l’approvazione personale dell’utente, il commit delle correzioni e la compatibilità runtime con le dipendenze di `develop`. Nessun test automatico o benchmark risulta eseguito. Issue e PR non ancora documentate come aperte.

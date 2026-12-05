@@ -1,13 +1,14 @@
 # Roadmap — Traduzioni dei temi e-mail
 
-**Stato (04/12/2026): Step 1 implementato, committato e trasferito su develop; review manuale da completare.**
+**Stato (05/12/2026): Step 1 implementato e revisionato staticamente con esito positivo; Step 2 da avviare. Verifiche runtime ancora da eseguire.**
 
 ## Riferimenti
 
 - Root iniziale (analisi su 9.2.2): `D:/cms/Prestashop/_Github/PrestaShop-dev-9.2`
-- Root attuale: da registrare (nuovo repository locale)
+- Root attuale: `D:/cms/Prestashop/_Github/PrestaShop-dev`
 - Base del branch: `upstream/develop`
 - Branch provvisorio: `fix-mail-theme-translation-extraction`
+- Branch remoto provvisorio: [GitHub](https://github.com/Codencode/PrestaShop/tree/fix-mail-theme-translation-extraction)
 - Branch definitivo: `<ID-issue>-fix-mail-theme-translation-extraction`
 - Issue: da aprire (numero e link da registrare)
 - PR: da creare (numero e link da registrare)
@@ -22,48 +23,68 @@
 - [x] Individuare la causa mediante analisi statica e definire una proposta tecnica.
 - [x] Creare il branch provvisorio.
 - [x] Committare lo Step 1, eseguire il rebase su `upstream/develop` e trasferire il branch nel nuovo repository locale.
-- [ ] Registrare il percorso della nuova root.
+- [x] Registrare il percorso della nuova root.
 - [ ] Verificare che il tema `temp` sia presente ed escluso localmente da Git nel nuovo repository.
 - [ ] Verificare il rebase, il diff rispetto a `upstream/develop` e l’allineamento delle dipendenze Composer.
 - [ ] Riprodurre il problema anche su un tema nativo e verificare su `develop`.
 
-Il tema di prova deve restare fuori dalla PR: aggiungere `/mails/themes/temp/` a `.git/info/exclude` (non modificare il `.gitignore` del core). Verificare con `git status`.
+La documentazione locale (`_note/README.md`, `_note/ROADMAP.md`, `_note/temp.zip`) e il tema di prova devono restare fuori dalla PR: aggiungere `/_note/` e `/mails/themes/temp/` a `.git/info/exclude` (non modificare il `.gitignore` del core). Verificare con `git status`.
 
 ## 2. Risoluzione del problema
 
-L'implementazione viene suddivisa in quattro step, da completare e revisionare singolarmente prima di procedere al successivo. Seguire l'analisi tecnica del [README.md](README.md).
+L'implementazione viene suddivisa in quattro step. Al termine degli Step 1, 2 e 3 si effettua una revisione statica; la revisione personale completa dell'utente è riservata allo Step 4. Seguire l'analisi tecnica del [README.md](README.md).
+
+| Step | Attività | Complessità stimata | Stato |
+| --- | --- | --- | --- |
+| 1 | Estrazione delle traduzioni e dipendenze Twig | Alta | Completato a livello statico; verifiche runtime rinviate |
+| 2 | Integrazione con il core | Media | Da avviare |
+| 3 | Implementazione dei test automatici | Medio-alta | Da avviare |
+| 4 | Revisione complessiva e retrocompatibilità | Media | Da avviare |
+
+Le complessità sono stime qualitative. I test verranno eseguiti dall'utente dopo i quattro step.
 
 ### Step 1 — Estrazione delle traduzioni
 
-- [ ] Verificare la disponibilità di componenti riutilizzabili.
+- [x] Verificare la disponibilità di componenti riutilizzabili.
 - [x] Implementare il risolutore delle dipendenze Twig, includendo i componenti richiamati dai layout.
 - [x] Implementare l'estrattore delle stringhe dei temi e-mail nativi, personalizzati e forniti dai moduli.
-- [ ] Verificare personalmente il codice creato da Codex (classi, diff e configurazione dei servizi).
-- [ ] Verificare la compatibilità con Twig e le altre dipendenze di `develop`.
-- [ ] Approvare esplicitamente lo Step 1 prima di passare allo Step 2.
+- [x] Revisione statica dei file e della configurazione dei servizi con esito positivo.
+- [x] Verificare staticamente la compatibilità con Twig e le altre dipendenze di `develop`.
+- [x] Approvare lo Step 1 a livello di revisione statica per procedere allo Step 2 (verifica personale rinviata allo Step 4).
+
+#### Correzioni della review dello Step 1 (05/12/2026)
+
+- [x] Isolare l'ambiente Twig di estrazione dal renderer, mantenendo il loader e il servizio del catalogo temi esistenti.
+- [x] Registrare `RawPurifiedExtension`: il filtro `raw_purified`, usato da `backoffice_account.html.twig` in `modern` e `classic`, mancava nell'ambiente dedicato.
+- [x] Evitare la contaminazione dei commenti tra file omonimi: il lexer di TranslationToolsBundle accumula commenti e non espone un reset. Una factory Symfony (`!service_closure`) fornisce per ogni file un estrattore esistente nuovo, con ambiente Twig ed estensione di traduzione non condivisi.
+- [x] Preservare doppio parsing e memoizzazione, senza modificare TranslationToolsBundle o duplicare la logica di estrazione.
+- [ ] Verificare a runtime le correzioni, inclusi i metadati dei commenti di file omonimi e i due temi nativi.
+
+Le correzioni sono implementate e riesaminate staticamente; nessun test o PHPStan eseguito. La revisione statica dello Step 1 ha esito positivo; lo Step 2 non è avviato. La revisione personale è rinviata allo Step 4. Resta da confermare l'inclusione delle correzioni nel commit `STEP 1` (eventualmente tramite amend). Restano i limiti dell'analisi statica (riferimenti dinamici) e la registrazione esplicita di eventuali ulteriori estensioni Twig personalizzate.
 
 ### Step 2 — Integrazione con il core
 
 - [ ] Integrare l'estrattore in `CoreCatalogueLayersProvider`, coprendo entrambi i percorsi di caricamento.
 - [ ] Adeguare la factory e la configurazione dei servizi.
 - [ ] Preservare retrocompatibilità, scope globale, XLF e traduzioni utente, evitando scansioni per domini estranei.
-- [ ] Verificare personalmente il codice creato da Codex e il diff dello Step 2.
-- [ ] Approvare esplicitamente lo Step 2 prima di passare allo Step 3.
+- [ ] Revisionare staticamente il codice e il diff dello Step 2.
+- [ ] Approvare lo Step 2 a livello di revisione statica prima di passare allo Step 3.
 
 ### Step 3 — Test automatici
 
 - [ ] Implementare i test unitari.
 - [ ] Implementare i test di integrazione.
 - [ ] Predisporre i comandi per l'esecuzione dei test.
-- [ ] Verificare personalmente il codice dei test creati da Codex, la copertura e le asserzioni.
-- [ ] Approvare esplicitamente lo Step 3 prima di passare allo Step 4.
+- [ ] Revisionare staticamente i test creati da Codex, la copertura e le asserzioni.
+- [ ] Approvare lo Step 3 a livello di revisione statica prima di passare allo Step 4.
 
 ### Step 4 — Revisione complessiva
 
 - [ ] Verificare la coerenza architetturale.
 - [ ] Valutare mediante analisi statica eventuali regressioni e criticità.
 - [ ] Valutare la complessità delle modifiche e riesaminare il diff.
-- [ ] Revisionare personalmente tutto il codice creato e modificato, incluso il diff complessivo rispetto a `upstream/develop`.
+- [ ] Verificare personalmente tutto il codice creato e modificato durante gli Step 1, 2 e 3, inclusi i test.
+- [ ] Revisionare personalmente il diff complessivo rispetto a `upstream/develop`.
 - [ ] Approvare l'implementazione finale prima delle verifiche finali.
 
 ### Verifiche finali (eseguite da noi)
@@ -73,7 +94,7 @@ L'implementazione viene suddivisa in quattro step, da completare e revisionare s
 - [ ] Verificare manualmente ricerca, salvataggio, reset e rigenerazione delle e-mail con `temp`.
 - [ ] Verificare l'assenza di regressioni negli altri domini e valutare le prestazioni.
 
-**Modalità operativa:** Codex deve procedere uno step alla volta, fornire un riepilogo sintetico delle modifiche e delle criticità al termine di ogni step e attendere la review manuale del codice da parte dell’utente e la sua approvazione esplicita prima di passare al successivo. Deve scrivere i test ma non eseguirli, né avviare PHPStan o altri strumenti di verifica. Non deve eseguire commit, push, rinominare il branch o aprire issue e PR autonomamente. Il tema `temp` non deve essere modificato né incluso nella PR.
+**Modalità operativa:** Codex deve procedere uno step alla volta, fornire un riepilogo sintetico delle modifiche e delle criticità al termine di ogni step e attendere l'approvazione dello step a seguito della revisione statica prima di passare al successivo. La revisione personale completa del codice da parte dell'utente e l'approvazione definitiva dell'implementazione avvengono nello Step 4, prima delle verifiche finali. Deve scrivere i test ma non eseguirli, né avviare PHPStan o altri strumenti di verifica. Non deve eseguire commit, push, rinominare il branch o aprire issue e PR autonomamente. Il tema `temp` non deve essere modificato né incluso nella PR.
 
 ## 3. Creazione e apertura della issue GitHub
 
@@ -102,13 +123,15 @@ L'esito dopo la correzione è atteso, non ancora verificato. L'archivio è mater
 git branch -m fix-mail-theme-translation-extraction XXXXX-fix-mail-theme-translation-extraction
 ```
 
-Sostituire `XXXXX` con l'ID effettivo della issue. Il comando è pensato per il branch locale, prima della pubblicazione remota.
+Sostituire `XXXXX` con l'ID effettivo della issue. Il comando rinomina il branch locale; poiché il branch provvisorio è già pubblicato su GitHub, pubblicare anche il nuovo nome e aggiornare i riferimenti remoti. Rimuovere il vecchio branch remoto solo dopo verifica.
 
 ## 5. Creazione e pubblicazione della PR
 
 - [ ] Confermare che la soluzione e i test siano pronti e che il branch sia basato sulla destinazione concordata.
 - [ ] Verificare che `temp` e altri file locali di prova non siano inclusi nel diff; mantenere le fixture dei test automatici necessarie.
-- [ ] Preparare i commit e pubblicare il branch rinominato.
+- [ ] Preparare i commit di sviluppo.
+- [ ] Dopo le verifiche finali, eseguire lo squash di tutti i commit di sviluppo in un unico commit finale con messaggio in inglese.
+- [ ] Pubblicare il branch rinominato.
 - [ ] Creare e pubblicare la PR collegandola alla issue (ad esempio `Fixes #XXXXX`).
 - [ ] Richiamare nella PR l'archivio allegato alla issue e l'esempio di traduzione; riportare gli esiti reali delle verifiche.
 - [ ] Registrare numero e link della PR, verificare le GitHub Actions e gestire la review fino al merge.

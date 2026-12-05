@@ -235,10 +235,33 @@ services:
     arguments:
       - '@PrestaShop\PrestaShop\Core\ExtraProperty\Definition\ExtraPropertyDefinitionRepositoryInterface'
 
+  # Each extractor owns its lexer and visitors; only the loader is shared with the renderer.
+  prestashop.translation.extractor.mail_theme.twig:
+    class: Twig\Environment
+    shared: false
+    arguments:
+      - '@twig.loader'
+      - charset: '%kernel.charset%'
+        cache: false
+        autoescape: name
+    calls:
+      - [addExtension, ['@prestashop.translation.extractor.mail_theme.translation_extension']]
+      - [addExtension, ['@PrestaShopBundle\Twig\RawPurifiedExtension']]
+
+  prestashop.translation.extractor.mail_theme.translation_extension:
+    class: PrestaShop\TranslationToolsBundle\Twig\Extension\TranslationExtension
+    shared: false
+
+  prestashop.translation.extractor.mail_theme.twig_extractor:
+    class: PrestaShop\TranslationToolsBundle\Translation\Extractor\TwigExtractor
+    shared: false
+    arguments:
+      - '@prestashop.translation.extractor.mail_theme.twig'
+
   prestashop.translation.extractor.twig_template_resources_resolver:
     class: PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\TwigTemplateResourcesResolver
     arguments:
-      - '@twig'
+      - '@prestashop.translation.extractor.mail_theme.twig'
       - '@logger'
 
   prestashop.translation.extractor.mail_theme:
@@ -246,8 +269,7 @@ services:
     arguments:
       - '@prestashop.core.mail_template.theme_catalog'
       - '@prestashop.translation.extractor.twig_template_resources_resolver'
-      - '@prestashop.translation.extractor.twig'
-      - '@twig'
+      - !service_closure '@prestashop.translation.extractor.mail_theme.twig_extractor'
       - '@logger'
 
   prestashop.translation.legacy_module.extractor:

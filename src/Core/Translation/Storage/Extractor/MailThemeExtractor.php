@@ -8,14 +8,13 @@ declare(strict_types=1);
 
 namespace PrestaShop\PrestaShop\Core\Translation\Storage\Extractor;
 
+use Closure;
 use PrestaShop\PrestaShop\Core\MailTemplate\ThemeCatalogInterface;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Provider\CatalogueLayersProviderInterface;
 use PrestaShop\TranslationToolsBundle\Translation\Extractor\TwigExtractor;
-use PrestaShop\TranslationToolsBundle\Twig\Extension\TranslationExtension;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Translation\Exception\InvalidArgumentException;
 use Symfony\Component\Translation\MessageCatalogue;
-use Twig\Environment;
 use Twig\Error\Error;
 
 /**
@@ -29,13 +28,14 @@ final class MailThemeExtractor
     private ?MessageCatalogue $catalogue = null;
 
     /**
-     * The Twig environment must be the one used by the injected Twig extractor.
+     * The factory provides a fresh extractor and its own Twig environment for each file.
+     *
+     * @param Closure(): TwigExtractor $twigExtractorFactory
      */
     public function __construct(
         private readonly ThemeCatalogInterface $themeCatalog,
         private readonly TwigTemplateResourcesResolver $resourcesResolver,
-        private readonly TwigExtractor $twigExtractor,
-        private readonly Environment $twig,
+        private readonly Closure $twigExtractorFactory,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -77,21 +77,18 @@ final class MailThemeExtractor
         }
 
         $catalogue = new MessageCatalogue(CatalogueLayersProviderInterface::DEFAULT_LOCALE);
-        $visitor = $this->twig->getExtension(TranslationExtension::class)->getTranslationNodeVisitor();
         foreach ($this->resourcesResolver->resolve($templates) as $filename) {
             // Keep a failed resource from contributing a partially extracted catalogue.
             $resourceCatalogue = new MessageCatalogue($catalogue->getLocale());
             try {
-                $this->twigExtractor->extract($filename, $resourceCatalogue);
+                $twigExtractor = ($this->twigExtractorFactory)();
+                $twigExtractor->extract($filename, $resourceCatalogue);
                 $catalogue->addCatalogue($resourceCatalogue);
             } catch (Error|InvalidArgumentException $exception) {
                 $this->logger->warning('Cannot extract translations from a mail theme template.', [
                     'template' => $filename,
                     'exception' => $exception,
                 ]);
-            } finally {
-                // The existing extractor only disables its visitor after successful parsing.
-                $visitor->disable();
             }
         }
 

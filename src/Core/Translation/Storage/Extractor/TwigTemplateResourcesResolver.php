@@ -36,7 +36,7 @@ final class TwigTemplateResourcesResolver
     private array $dependencies = [];
 
     /**
-     * The environment must use the same loader and extensions as the mail renderer.
+     * The environment shares the mail renderer's loader but owns its parsing state.
      */
     public function __construct(
         private readonly Environment $twig,
