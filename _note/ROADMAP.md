@@ -15,6 +15,7 @@
 - Branch di destinazione previsto: `develop` (da confermare con i maintainer se necessario)
 - Analisi tecnica: [README.md](README.md)
 - Tema di prova: [temp.zip](temp.zip)
+- Modulo dimostrativo per le verifiche QA della PR: [test_email.zip](test_email.zip)
 
 ## 1. Analisi e preparazione
 
@@ -29,7 +30,7 @@
 - [x] Allineare Twig alla versione prevista dal `composer.lock` di `develop` (3.31.1).
 - [x] Riprodurre il problema anche su un tema nativo e verificare su `develop` (prove manuali riportate dall’utente).
 
-La documentazione di lavoro (`_note/README.md`, `_note/ROADMAP.md`, `_note/temp.zip`) e il tema di prova (`mails/themes/temp/`) possono essere tracciati e committati temporaneamente durante lo sviluppo. Rimuovere, se presenti, le relative esclusioni da `.git/info/exclude`, senza modificare il `.gitignore` del core. Entrambe le cartelle devono essere eliminate dal branch prima dello squash finale e della pubblicazione della PR, dopo aver archiviato la documentazione e `temp.zip` fuori dal repository.
+La documentazione di lavoro (`_note/README.md`, `_note/ROADMAP.md`, `_note/temp.zip`, `_note/test_email.zip`) e il tema di prova (`mails/themes/temp/`) possono essere tracciati e committati temporaneamente durante lo sviluppo. Rimuovere, se presenti, le relative esclusioni da `.git/info/exclude`, senza modificare il `.gitignore` del core. Entrambe le cartelle devono essere eliminate dal branch prima dello squash finale e della pubblicazione della PR, dopo aver archiviato la documentazione, `temp.zip` e `test_email.zip` fuori dal repository.
 
 ## 2. Risoluzione del problema
 
@@ -83,7 +84,16 @@ Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache dell
 | Nuovo layout `deliverd` in `modern` | Non disponibili | Disponibili |
 | Nuova stringa in un layout esistente di `modern` | Non disponibile | Disponibile |
 
-Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca, il salvataggio, la persistenza dopo il ricaricamento, la rigenerazione delle e-mail tradotte e il funzionamento delle traduzioni preesistenti. Restano da verificare reset, temi forniti dai moduli, casi limite, prestazioni e regressioni tramite i test automatici. Ripristinare eventuali modifiche dimostrative a `modern` prima della PR.
+Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca, il salvataggio, la persistenza dopo il ricaricamento, la rigenerazione delle e-mail tradotte e il funzionamento delle traduzioni preesistenti. Reset, temi forniti dai moduli e diversi casi limite sono coperti dai test automatici dello Step 3. Restano da valutare le prestazioni e le eventuali regressioni nelle verifiche definitive. Ripristinare eventuali modifiche dimostrative a `modern` prima della PR.
+
+#### Verifica manuale aggiuntiva con il modulo `test_email` (05/12/2026)
+
+- [x] Aggiungere `_note/test_email.zip`, modulo dimostrativo che registra un layout e-mail tramite `actionListMailThemes`.
+- [x] Effettuare una prima prova manuale di traduzione del layout fornito dal modulo (esito preliminare positivo riferito dall'utente, con la versione precedente).
+- [x] Semplificare il modulo: mantenere soltanto il layout `modern`, eliminare `classic`, `getContent()`, il form e la logica di invio.
+- [ ] Ripetere la verifica manuale con il modulo semplificato: ricerca, salvataggio, persistenza e rigenerazione per `modern`; confrontare il comportamento senza la correzione.
+
+Il modulo resta materiale per le verifiche manuali; sarà allegato direttamente alla PR e richiamato nella sezione **How to test**, specificando che supporta soltanto `modern` e che non occorre inviare e-mail. I test automatici rimangono autonomi.
 
 #### Correzioni successive alla review degli Step 1 e 2 (05/12/2026)
 
@@ -183,13 +193,15 @@ Sostituire `XXXXX` con l'ID effettivo della issue. Il comando rinomina il branch
 - [ ] Confermare che la soluzione e i test siano pronti e che il branch sia basato sulla destinazione concordata.
 - [ ] Preparare i commit di sviluppo.
 - [ ] Ripristinare eventuali modifiche dimostrative ai template nativi `modern`/`classic`, preservando le fixture necessarie ai test.
-- [ ] Dopo le verifiche finali, archiviare fuori dal repository la documentazione aggiornata e `temp.zip`, conservando una copia per la review della PR.
+- [ ] Dopo le verifiche finali, archiviare fuori dal repository la documentazione aggiornata, `temp.zip` e `test_email.zip`, conservando una copia per la review della PR.
 - [ ] Eliminare le cartelle `_note/` e `mails/themes/temp/` dal branch e registrare la rimozione in Git; mantenere le fixture dei test automatici necessarie.
 - [ ] Eseguire lo squash di tutti i commit di sviluppo in un unico commit finale con messaggio in inglese.
 - [ ] Verificare che il diff finale rispetto a `upstream/develop` non contenga le cartelle `_note/`, `mails/themes/temp/` o altri file temporanei.
 - [ ] Pubblicare il branch rinominato.
 - [ ] Creare e pubblicare la PR collegandola alla issue (ad esempio `Fixes #XXXXX`).
 - [ ] Richiamare nella PR l'archivio allegato alla issue e l'esempio di traduzione; riportare gli esiti reali delle verifiche.
+- [ ] Allegare direttamente alla PR il modulo dimostrativo `test_email.zip`, senza includerlo nel commit definitivo.
+- [ ] Inserire nella sezione **How to test** della PR le istruzioni per verificare le traduzioni dei layout e-mail forniti dai moduli tramite `actionListMailThemes`, utilizzando il modulo allegato; specificare il supporto esclusivo a `modern` e l’assenza di invio e-mail (procedura nel README, sezione 2).
 - [ ] Registrare numero e link della PR, verificare le GitHub Actions e gestire la review fino al merge.
 
 Aggiornare le caselle soltanto quando le attività sono effettivamente completate. La issue può essere aperta anche prima di completare la soluzione, se serve concordare lo scope.

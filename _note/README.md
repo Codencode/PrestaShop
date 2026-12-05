@@ -58,7 +58,26 @@ Verifiche manuali riportate dall’utente (05/12/2026):
 | Nuovo layout `deliverd` in `modern` | Non disponibili | Disponibili |
 | Nuova stringa in un layout esistente di `modern` | Non disponibile | Disponibile |
 
-Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca, il salvataggio, la persistenza dopo il ricaricamento, la rigenerazione delle e-mail tradotte e il funzionamento delle traduzioni preesistenti. Restano da verificare reset, temi forniti dai moduli, casi limite, prestazioni e regressioni tramite i test automatici. Ripristinare eventuali modifiche dimostrative a `modern` prima della PR.
+Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca, il salvataggio, la persistenza dopo il ricaricamento, la rigenerazione delle e-mail tradotte e il funzionamento delle traduzioni preesistenti. Reset, temi forniti dai moduli e diversi casi limite sono coperti dai test automatici dello Step 3; per le verifiche manuali dei moduli si veda la sezione seguente. Restano da valutare le prestazioni e le eventuali regressioni nelle verifiche definitive. Ripristinare eventuali modifiche dimostrative a `modern` prima della PR.
+
+### Verifica dei layout e-mail forniti dai moduli
+
+È stato aggiunto alla cartella `_note/` il modulo dimostrativo [test_email.zip](test_email.zip), che registra il layout `test_email` nel solo tema nativo `modern` tramite l'hook `actionListMailThemes`. Il modulo è stato semplificato eliminando il layout `classic`, il metodo `getContent()`, il form di configurazione e la logica di invio. Mantiene il template Twig `@Modules/test_email/mails/layouts/modern.html.twig` e la stringa originale nel dominio `Emails.Body`.
+
+L'utente ha riferito un esito positivo preliminare della prova manuale di traduzione con la versione precedente del modulo sul branch di lavoro. Restano da ripetere la verifica con il modulo semplificato e il confronto senza la correzione.
+
+Il modulo sarà allegato direttamente alla futura PR e richiamato nella sezione **How to test**, come materiale di verifica QA aggiuntivo rispetto a `temp.zip`. Specificare che il modulo supporta esclusivamente `modern` e che non richiede una configurazione SMTP né l'invio di messaggi.
+
+Procedura da includere nelle istruzioni QA:
+
+1. Installare il modulo `test_email` dall'archivio allegato alla PR (se già installato in una versione precedente, sostituirlo con quella semplificata).
+2. Accedere a `Design > Tema Email > Traduci e-mails` e selezionare la lingua desiderata, ad esempio l'italiano.
+3. Cercare `This is a test email sent from the Test email module.` nel dominio `Emails.Body`. Prima della correzione ci si aspetta che la nuova stringa non sia disponibile; dopo la correzione deve essere disponibile (effettuare il confronto senza traduzioni personalizzate residue).
+4. Tradurre la stringa, salvarla e ricaricare la pagina per verificarne la persistenza.
+5. Rigenerare le e-mail per il tema `modern` e la lingua scelta; verificare la traduzione nel file HTML generato per il layout `test_email` nella directory delle e-mail del modulo.
+6. Al termine, rimuovere il modulo dimostrativo e le eventuali traduzioni di prova tramite il normale flusso di reset.
+
+Il modulo è destinato esclusivamente alle verifiche manuali: non deve essere incluso nel commit definitivo né costituire una dipendenza dei test automatici.
 
 ## 3. Analisi tecnica di Codex
 
@@ -178,7 +197,7 @@ Mantenere i test esistenti di `TranslationCatalogueBuilder` e `CatalogueDomainCo
 - Aggiunto `tests/Integration/PrestaShopBundle/Translation/Extractor/MailThemeExtractorTest.php`: servizi Twig configurati, hook che aggiunge un tema di modulo, HTML/TXT e componenti, sottodomini e domini estranei, isolamento di lexer/visitor, commenti di file omonimi, `raw_purified`, cataloghi indipendenti tra locali, memoizzazione e nuove istanze, preservazione dei livelli XLF/database e costruttore precedente del provider.
 - Esteso `tests/Integration/PrestaShopBundle/Controller/Api/TranslationControllerTest.php`: albero e dettaglio, inclusi i sottodomini, ricerca, salvataggio, persistenza tra richieste e reset con scope globale. Il test aggiunge un file con nome univoco a `modern/core`, lo rimuove in `finally` e pulisce le sole traduzioni con chiavi univoche create dal test.
 
-Le fixture permanenti sono in `tests/Resources/mail_themes/translation_extraction/` (16 piccoli file Twig/XLF). Non dipendono da `_note/` o dal tema manuale. I test che aggiungono o modificano file lavorano su copie in directory temporanee, tranne il singolo file API in `modern`, sempre rimosso al termine. Non è stato modificato codice applicativo.
+Le fixture permanenti sono in `tests/Resources/mail_themes/translation_extraction/` (16 piccoli file Twig/XLF). Non dipendono da `_note/`, dal tema manuale `temp` o dal modulo dimostrativo `test_email`. I test che aggiungono o modificano file lavorano su copie in directory temporanee, tranne il singolo file API in `modern`, sempre rimosso al termine. Non è stato modificato codice applicativo.
 
 Comandi da eseguire dalla root, dopo aver predisposto shop/database e utente della suite di integrazione esistente:
 
@@ -243,4 +262,4 @@ Le attività operative, la risoluzione del problema, la preparazione e apertura 
 
 **Stato delle evidenze:** Step 1 e Step 2 approvati. Le prime prove manuali riportate dall’utente confermano rilevamento, salvataggio, persistenza e rigenerazione delle traduzioni; ulteriori prove manuali con Twig 3.31.1 hanno avuto esito preliminare positivo. Lo Step 3 è implementato, riesaminato staticamente e approvato; l'utente conferma unitari 24/24 (72 asserzioni) e integrazione 29/29 (153 asserzioni), senza fallimenti, errori o warning, con deprecazioni PHPUnit invariate. PHPStan, PHP CS Fixer e lint YAML superati; le prestazioni restano da verificare. Nessun test automatico, PHPStan o benchmark eseguito da Codex. Step 4 non avviato. Issue e PR non ancora aperte secondo quanto documentato.
 
-La documentazione `_note/` e il tema `mails/themes/temp/` possono essere tracciati temporaneamente; archiviare la documentazione e `temp.zip` fuori dal repository, eliminare entrambe le cartelle e ripristinare eventuali modifiche di prova ai temi nativi prima dello squash finale. Conservare le fixture necessarie ai test automatici.
+La documentazione `_note/` e il tema `mails/themes/temp/` possono essere tracciati temporaneamente; archiviare la documentazione, `temp.zip` e `test_email.zip` fuori dal repository, eliminare entrambe le cartelle e ripristinare eventuali modifiche di prova ai temi nativi prima dello squash finale. Conservare le fixture necessarie ai test automatici.
