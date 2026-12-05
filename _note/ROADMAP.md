@@ -1,6 +1,6 @@
 # Roadmap — Traduzioni dei temi e-mail
 
-**Stato (05/12/2026): Step 1 e Step 2 completati; revisione statica positiva e verifiche manuali principali superate. Step 3 da avviare.**
+**Stato (05/12/2026): Step 1 e Step 2 completati; ultime correzioni approvate a livello statico, Twig 3.31.1 allineato e verifiche manuali preliminari positive. Step 3 da avviare.**
 
 ## Riferimenti
 
@@ -25,7 +25,8 @@
 - [x] Committare lo Step 1, eseguire il rebase su `upstream/develop` e trasferire il branch nel nuovo repository locale.
 - [x] Registrare il percorso della nuova root.
 - [ ] Verificare che il tema `temp` sia presente nel nuovo repository e che le cartelle di lavoro siano tracciabili temporaneamente da Git.
-- [ ] Verificare il rebase, il diff rispetto a `upstream/develop` e l’allineamento delle dipendenze Composer.
+- [ ] Verificare il rebase e il diff rispetto a `upstream/develop`.
+- [x] Allineare Twig alla versione prevista dal `composer.lock` di `develop` (3.31.1).
 - [x] Riprodurre il problema anche su un tema nativo e verificare su `develop` (prove manuali riportate dall’utente).
 
 La documentazione di lavoro (`_note/README.md`, `_note/ROADMAP.md`, `_note/temp.zip`) e il tema di prova (`mails/themes/temp/`) possono essere tracciati e committati temporaneamente durante lo sviluppo. Rimuovere, se presenti, le relative esclusioni da `.git/info/exclude`, senza modificare il `.gitignore` del core. Entrambe le cartelle devono essere eliminate dal branch prima dello squash finale e della pubblicazione della PR, dopo aver archiviato la documentazione e `temp.zip` fuori dal repository.
@@ -89,16 +90,18 @@ Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca,
 - [x] Supportare i sottodomini `EmailsBody` anche nel caricamento del dettaglio, passando il nome del dominio al provider come parametro opzionale e riutilizzando i filtri di `CoreDomainProviderDefinition`.
 - [x] Rimuovere `$visited` dal resolver, verificando staticamente che memoizzazione dei lookup e registrazione anticipata delle risorse mantengano deduplicazione e protezione dai cicli.
 - [x] Mantenere invariati `collectDependencies()`, inizializzazione dei servizi e cartelle temporanee.
-- [ ] Approvare le due correzioni dopo la revisione statica.
-- [ ] Prima delle verifiche definitive, allineare le dipendenze locali al lock di `develop` tramite `composer install`, senza aggiornare il lock: Twig installato 3.27.1, previsto 3.31.1.
+- [x] Approvare le due correzioni dopo la revisione statica.
+- [x] Allineare le dipendenze locali tramite `composer install`: `php composer.phar show twig/twig` conferma Twig 3.31.1, come previsto dal lock di `develop` (precedentemente 3.27.1).
+- [x] Effettuare una prima verifica manuale dopo l’allineamento di Twig (esito preliminare positivo riferito dall’utente).
+- [ ] Confermare puntualmente il caricamento, salvataggio e persistenza delle traduzioni del sottodominio `Emails.Body.Custom`, se non già verificati nelle ultime prove.
 
-Nessuna dipendenza aggiornata e nessun test o PHPStan eseguito durante queste correzioni. Step 3 non avviato.
+Le dipendenze non sono state aggiornate durante le correzioni di Codex; l’allineamento è stato effettuato successivamente dall’utente. Nessun test automatico o PHPStan eseguito. La gestione dei cicli resta da verificare mediante test automatici. Step 3 non avviato.
 
 ### Step 3 — Test automatici
 
 - [ ] Implementare i test unitari.
 - [ ] Implementare i test di integrazione.
-- [ ] Coprire la regressione della cache della factory per singolo dominio, l’isolamento del lexer/visitor, i commenti dei file omonimi e `raw_purified`.
+- [ ] Coprire la regressione della cache della factory per singolo dominio, il caricamento del dettaglio dei sottodomini `EmailsBody`, l’isolamento del lexer/visitor, i commenti dei file omonimi e `raw_purified`.
 - [ ] Usare fixture autonome, senza dipendere da `_note/` o `mails/themes/temp/`.
 - [ ] Predisporre i comandi per l'esecuzione dei test.
 - [ ] Revisionare staticamente i test creati da Codex, la copertura e le asserzioni.

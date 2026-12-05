@@ -5,7 +5,7 @@
 
 # PrestaShop — Traduzioni dei temi e-mail
 
-**Stato (05/12/2026): IN CORSO — Step 1 e Step 2 completati e approvati per gli scenari verificati; Step 3 (test automatici) da avviare.**
+**Stato (05/12/2026): IN CORSO — Step 1 e Step 2 completati e approvati a livello statico; Twig 3.31.1 allineato e prime verifiche manuali positive. Step 3 (test automatici) da avviare.**
 
 ## 1. Contesto e problema
 
@@ -151,9 +151,9 @@ Revisione statica positiva e prime prove manuali superate (vedi sezione 2). Da v
 
 - Rimosso `$visited` da `TwigTemplateResourcesResolver::resolve()`: i lookup sono memoizzati, inclusi quelli falliti, e ogni file viene registrato in `$resources` prima di accodarne le dipendenze. Alias e cicli non causano nuove analisi della stessa risorsa. `collectDependencies()` e l'inizializzazione dei servizi restano invariati.
 - Corretto il caricamento del dettaglio dei sottodomini `EmailsBody`, che potevano comparire nell'albero ma essere esclusi dal controllo sul solo valore letterale `EmailsBody`.
-- Prima delle verifiche definitive occorre allineare `vendor/` al `composer.lock` di `develop` mediante `composer install`, senza aggiornare il lock: il vendor esaminato contiene Twig 3.27.1, mentre il lock richiede 3.31.1. Nessuna dipendenza è stata aggiornata durante queste correzioni.
+- Allineamento delle dipendenze eseguito dall’utente tramite `composer install`: `php composer.phar show twig/twig` conferma Twig 3.31.1, corrispondente alla versione prevista dal `composer.lock` di `develop` (in precedenza era installata la 3.27.1). Le successive prove manuali hanno avuto esito preliminare positivo, come riferito dall’utente.
 
-Correzioni riesaminate staticamente; approvazione in attesa. Nessun test o PHPStan eseguito; Step 3 non avviato.
+Correzioni riesaminate e approvate a livello statico. Le prove manuali successive all’allineamento di Twig sono risultate preliminarmente positive; non è documentato il dettaglio dei singoli scenari ripetuti, in particolare la verifica specifica di `Emails.Body.Custom` e del reset. La gestione dei cicli resta da verificare mediante test automatici. Nessun test automatico o PHPStan eseguito; Step 3 non avviato.
 
 ## 5. Piano dei test
 
@@ -165,7 +165,7 @@ Aggiungere copertura per:
 - temi nativi, personalizzati e forniti tramite `actionListMailThemes`;
 - unione delle chiavi, filtri, assenza di scansione per domini estranei e conservazione delle traduzioni XLF/database;
 - memoizzazione nella stessa istanza e rilevamento delle modifiche in una nuova istanza;
-- cache della factory distinta per dominio e compatibilità dei costruttori precedenti;
+- cache della factory distinta per dominio, compatibilità dei costruttori precedenti e regressione del caricamento del dettaglio dei sottodomini `EmailsBody` (ad esempio `Emails.Body.Custom`);
 - isolamento del lexer e del visitor, assenza di contaminazione dei commenti tra file omonimi, filtro `raw_purified` nei temi nativi e funzionamento della factory di servizi.
 
 Mantenere i test esistenti di `TranslationCatalogueBuilder` e `CatalogueDomainConverter` come copertura di regressione, senza modificarli se il loro comportamento resta invariato. Eseguire inoltre la riproduzione manuale con `temp.zip`, verificare la traduzione salvata e la rigenerazione delle e-mail.
@@ -174,6 +174,6 @@ Mantenere i test esistenti di `TranslationCatalogueBuilder` e `CatalogueDomainCo
 
 Le attività operative, la risoluzione del problema, la preparazione e apertura della issue, la rinomina del branch e la pubblicazione della PR sono gestite nel file [ROADMAP.md](ROADMAP.md), da aggiornare durante il lavoro. Gli Step 1, 2 e 3 richiedono revisione statica e approvazione prima di procedere; la revisione personale completa è riservata allo Step 4. I test e i controlli saranno eseguiti dall’utente, non da Codex.
 
-**Stato delle evidenze:** Step 1 e Step 2 implementati e revisionati staticamente con esito positivo. Le prove manuali riportate dall’utente confermano rilevamento, salvataggio, persistenza e rigenerazione delle traduzioni; lo Step 3 è da avviare. Nessun test automatico, PHPStan o benchmark risulta eseguito. Restano da confermare i commit delle ultime modifiche e da completare la revisione personale nello Step 4. Issue e PR non ancora aperte secondo quanto documentato.
+**Stato delle evidenze:** Step 1 e Step 2 implementati e revisionati staticamente con esito positivo. Le prime prove manuali riportate dall’utente confermano rilevamento, salvataggio, persistenza e rigenerazione delle traduzioni. Dopo le ultime correzioni, Twig è stato allineato alla versione 3.31.1 e le ulteriori prove manuali hanno avuto esito preliminare positivo; lo Step 3 è da avviare. Nessun test automatico, PHPStan o benchmark risulta eseguito. Restano da confermare i commit delle ultime modifiche e da completare la revisione personale nello Step 4. Issue e PR non ancora aperte secondo quanto documentato.
 
 La documentazione `_note/` e il tema `mails/themes/temp/` possono essere tracciati temporaneamente; archiviare la documentazione e `temp.zip` fuori dal repository, eliminare entrambe le cartelle e ripristinare eventuali modifiche di prova ai temi nativi prima dello squash finale. Conservare le fixture necessarie ai test automatici.
