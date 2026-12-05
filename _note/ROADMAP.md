@@ -84,6 +84,16 @@ Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache dell
 
 Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca, il salvataggio, la persistenza dopo il ricaricamento, la rigenerazione delle e-mail tradotte e il funzionamento delle traduzioni preesistenti. Restano da verificare reset, temi forniti dai moduli, casi limite, prestazioni e regressioni tramite i test automatici. Ripristinare eventuali modifiche dimostrative a `modern` prima della PR.
 
+#### Correzioni successive alla review degli Step 1 e 2 (05/12/2026)
+
+- [x] Supportare i sottodomini `EmailsBody` anche nel caricamento del dettaglio, passando il nome del dominio al provider come parametro opzionale e riutilizzando i filtri di `CoreDomainProviderDefinition`.
+- [x] Rimuovere `$visited` dal resolver, verificando staticamente che memoizzazione dei lookup e registrazione anticipata delle risorse mantengano deduplicazione e protezione dai cicli.
+- [x] Mantenere invariati `collectDependencies()`, inizializzazione dei servizi e cartelle temporanee.
+- [ ] Approvare le due correzioni dopo la revisione statica.
+- [ ] Prima delle verifiche definitive, allineare le dipendenze locali al lock di `develop` tramite `composer install`, senza aggiornare il lock: Twig installato 3.27.1, previsto 3.31.1.
+
+Nessuna dipendenza aggiornata e nessun test o PHPStan eseguito durante queste correzioni. Step 3 non avviato.
+
 ### Step 3 — Test automatici
 
 - [ ] Implementare i test unitari.

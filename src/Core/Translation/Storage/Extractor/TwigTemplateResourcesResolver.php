@@ -62,14 +62,9 @@ final class TwigTemplateResourcesResolver
             }
         }
 
-        $visited = [];
         $resources = [];
         while ([] !== $pending) {
             $template = array_pop($pending);
-            if (isset($visited[$template])) {
-                continue;
-            }
-            $visited[$template] = true;
 
             $filename = $this->resolveTemplate($template);
             if (null === $filename || isset($resources[$filename])) {

@@ -11,6 +11,7 @@ use PrestaShop\PrestaShop\Core\Translation\Exception\TranslationFilesNotFoundExc
 use PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\ExtraPropertyTranslationExtractor;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\MailThemeExtractor;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Loader\DatabaseTranslationLoader;
+use PrestaShop\PrestaShop\Core\Translation\Storage\Provider\Definition\CoreDomainProviderDefinition;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Provider\Finder\DefaultCatalogueFinder;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Provider\Finder\FileTranslatedCatalogueFinder;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Provider\Finder\UserTranslatedCatalogueFinder;
@@ -79,12 +80,18 @@ class CoreCatalogueLayersProvider implements CatalogueLayersProviderInterface
     private ?MailThemeExtractor $mailThemeExtractor;
 
     /**
+     * The requested domain, when loading a single-domain catalogue.
+     */
+    private ?string $domainName;
+
+    /**
      * @param DatabaseTranslationLoader $databaseTranslationLoader
      * @param string $resourceDirectory
      * @param array<int, string> $filenameFilters
      * @param array<int, string> $translationDomains
      * @param ExtraPropertyTranslationExtractor $extraPropertyTranslationExtractor
      * @param MailThemeExtractor|null $mailThemeExtractor
+     * @param string|null $domainName
      */
     public function __construct(
         DatabaseTranslationLoader $databaseTranslationLoader,
@@ -93,6 +100,7 @@ class CoreCatalogueLayersProvider implements CatalogueLayersProviderInterface
         array $translationDomains,
         ExtraPropertyTranslationExtractor $extraPropertyTranslationExtractor,
         ?MailThemeExtractor $mailThemeExtractor = null,
+        ?string $domainName = null,
     ) {
         $this->databaseTranslationLoader = $databaseTranslationLoader;
         $this->resourceDirectory = $resourceDirectory;
@@ -100,6 +108,7 @@ class CoreCatalogueLayersProvider implements CatalogueLayersProviderInterface
         $this->translationDomains = $translationDomains;
         $this->extraPropertyTranslationExtractor = $extraPropertyTranslationExtractor;
         $this->mailThemeExtractor = $mailThemeExtractor;
+        $this->domainName = $domainName;
     }
 
     /**
@@ -147,10 +156,19 @@ class CoreCatalogueLayersProvider implements CatalogueLayersProviderInterface
     }
 
     /**
-     * Check the same filename filters used for the catalogue before scanning any mail themes.
+     * Check catalogue filters and the requested mail-body subdomain before scanning themes.
      */
     private function supportsMailBodyTranslations(): bool
     {
+        if (null !== $this->domainName) {
+            $mailBodyDefinition = new CoreDomainProviderDefinition('EmailsBody');
+            foreach ($mailBodyDefinition->getFilenameFilters() as $filter) {
+                if (preg_match($filter, $this->domainName)) {
+                    return true;
+                }
+            }
+        }
+
         foreach ($this->filenameFilters as $filter) {
             if (preg_match($filter, 'EmailsBody')) {
                 return true;

@@ -188,6 +188,7 @@ class CatalogueProviderFactory
                 $providerDefinition->getTranslationDomains(),
                 $this->extraPropertyTranslationExtractor,
                 $this->mailThemeExtractor,
+                $providerDefinition instanceof CoreDomainProviderDefinition ? $providerDefinition->getDomainName() : null,
             );
         }
 

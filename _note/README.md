@@ -142,9 +142,18 @@ Restano i limiti dei riferimenti dinamici e delle estensioni Twig personalizzate
 
 - `CoreCatalogueLayersProvider` integra solo le chiavi mancanti mediante `CatalogueDomainConverter::normalizeAndFilter()`, attivando l'estrazione in base ai filtri `EmailsBody`.
 - `CatalogueProviderFactory` trasmette la dipendenza opzionale al provider comune e distingue i provider `core_domain` per nome del dominio nella cache.
+- La factory passa anche il nome del dominio richiesto come parametro opzionale: `supportsMailBodyTranslations()` riutilizza i filtri di `CoreDomainProviderDefinition('EmailsBody')` per riconoscere i sottodomini, senza attivare l'estrazione per domini estranei. Il controllo precedente sui filtri del catalogo resta valido per l'albero e per i domini antenati.
 - `translation.yml` collega il nuovo estrattore alla factory. XLF, persistenza, scope globale e interfaccia restano invariati.
 
 Revisione statica positiva e prime prove manuali superate (vedi sezione 2). Da valutare nello Step 4 l'eventuale inizializzazione lazy dei servizi e il costo dell'estrazione.
+
+### Correzioni successive alla review degli Step 1 e 2
+
+- Rimosso `$visited` da `TwigTemplateResourcesResolver::resolve()`: i lookup sono memoizzati, inclusi quelli falliti, e ogni file viene registrato in `$resources` prima di accodarne le dipendenze. Alias e cicli non causano nuove analisi della stessa risorsa. `collectDependencies()` e l'inizializzazione dei servizi restano invariati.
+- Corretto il caricamento del dettaglio dei sottodomini `EmailsBody`, che potevano comparire nell'albero ma essere esclusi dal controllo sul solo valore letterale `EmailsBody`.
+- Prima delle verifiche definitive occorre allineare `vendor/` al `composer.lock` di `develop` mediante `composer install`, senza aggiornare il lock: il vendor esaminato contiene Twig 3.27.1, mentre il lock richiede 3.31.1. Nessuna dipendenza è stata aggiornata durante queste correzioni.
+
+Correzioni riesaminate staticamente; approvazione in attesa. Nessun test o PHPStan eseguito; Step 3 non avviato.
 
 ## 5. Piano dei test
 
