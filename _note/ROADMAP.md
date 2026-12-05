@@ -91,7 +91,8 @@ Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca,
 - [x] Aggiungere `_note/test_email.zip`, modulo dimostrativo che registra un layout e-mail tramite `actionListMailThemes`.
 - [x] Effettuare una prima prova manuale di traduzione del layout fornito dal modulo (esito preliminare positivo riferito dall'utente, con la versione precedente).
 - [x] Semplificare il modulo: mantenere soltanto il layout `modern`, eliminare `classic`, `getContent()`, il form e la logica di invio.
-- [ ] Ripetere la verifica manuale con il modulo semplificato: ricerca, salvataggio, persistenza e rigenerazione per `modern`; confrontare il comportamento senza la correzione.
+- [x] Verificare manualmente il funzionamento del modulo semplificato (esito positivo confermato dall’utente).
+- [ ] Documentare il dettaglio delle singole verifiche di ricerca, salvataggio, persistenza e rigenerazione per `modern`, se necessario nelle verifiche definitive; confrontare il comportamento senza la correzione.
 
 Il modulo resta materiale per le verifiche manuali; sarà allegato direttamente alla PR e richiamato nella sezione **How to test**, specificando che supporta soltanto `modern` e che non occorre inviare e-mail. I test automatici rimangono autonomi.
 

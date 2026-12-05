@@ -64,7 +64,7 @@ Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca,
 
 È stato aggiunto alla cartella `_note/` il modulo dimostrativo [test_email.zip](test_email.zip), che registra il layout `test_email` nel solo tema nativo `modern` tramite l'hook `actionListMailThemes`. Il modulo è stato semplificato eliminando il layout `classic`, il metodo `getContent()`, il form di configurazione e la logica di invio. Mantiene il template Twig `@Modules/test_email/mails/layouts/modern.html.twig` e la stringa originale nel dominio `Emails.Body`.
 
-L'utente ha riferito un esito positivo preliminare della prova manuale di traduzione con la versione precedente del modulo sul branch di lavoro. Restano da ripetere la verifica con il modulo semplificato e il confronto senza la correzione.
+L'utente ha riferito un esito positivo della prova manuale di traduzione con la versione precedente del modulo sul branch di lavoro e ha successivamente confermato il funzionamento della versione semplificata. Il dettaglio delle singole verifiche (ricerca, salvataggio, persistenza e rigenerazione) non è stato riportato separatamente per questa versione. Resta da documentare il confronto senza la correzione.
 
 Il modulo sarà allegato direttamente alla futura PR e richiamato nella sezione **How to test**, come materiale di verifica QA aggiuntivo rispetto a `temp.zip`. Specificare che il modulo supporta esclusivamente `modern` e che non richiede una configurazione SMTP né l'invio di messaggi.
 
