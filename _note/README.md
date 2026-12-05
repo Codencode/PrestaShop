@@ -5,7 +5,7 @@
 
 # PrestaShop — Traduzioni dei temi e-mail
 
-**Stato (05/12/2026): IN CORSO — Step 1 e Step 2 completati e approvati a livello statico; Twig 3.31.1 allineato e prime verifiche manuali positive. Step 3 (test automatici) da avviare.**
+**Stato (05/12/2026): IN CORSO — Step 1, Step 2 e Step 3 approvati. Test eseguiti dall'utente: unitari 24/24 (72 asserzioni), integrazione 29/29 (153 asserzioni), nessun fallimento, errore o warning. Deprecazioni PHPUnit invariate. PHPStan, PHP CS Fixer e lint YAML superati. Step 4 non avviato.**
 
 ## 1. Contesto e problema
 
@@ -153,7 +153,7 @@ Revisione statica positiva e prime prove manuali superate (vedi sezione 2). Da v
 - Corretto il caricamento del dettaglio dei sottodomini `EmailsBody`, che potevano comparire nell'albero ma essere esclusi dal controllo sul solo valore letterale `EmailsBody`.
 - Allineamento delle dipendenze eseguito dall’utente tramite `composer install`: `php composer.phar show twig/twig` conferma Twig 3.31.1, corrispondente alla versione prevista dal `composer.lock` di `develop` (in precedenza era installata la 3.27.1). Le successive prove manuali hanno avuto esito preliminare positivo, come riferito dall’utente.
 
-Correzioni riesaminate e approvate a livello statico. Le prove manuali successive all’allineamento di Twig sono risultate preliminarmente positive; non è documentato il dettaglio dei singoli scenari ripetuti, in particolare la verifica specifica di `Emails.Body.Custom` e del reset. La gestione dei cicli resta da verificare mediante test automatici. Nessun test automatico o PHPStan eseguito; Step 3 non avviato.
+Correzioni riesaminate e approvate a livello statico. Le prove manuali successive all’allineamento di Twig sono risultate preliminarmente positive; non è documentato il dettaglio dei singoli scenari manuali ripetuti. Sottodomini, reset e cicli sono coperti dai test dello Step 3, superati nell'ambiente dell'utente (esiti sotto). Nessun test automatico o PHPStan eseguito da Codex.
 
 ## 5. Piano dei test
 
@@ -170,10 +170,77 @@ Aggiungere copertura per:
 
 Mantenere i test esistenti di `TranslationCatalogueBuilder` e `CatalogueDomainConverter` come copertura di regressione, senza modificarli se il loro comportamento resta invariato. Eseguire inoltre la riproduzione manuale con `temp.zip`, verificare la traduzione salvata e la rigenerazione delle e-mail.
 
+### Implementazione effettiva dello Step 3
+
+- Esteso `tests/Unit/Core/Translation/Storage/Provider/CatalogueProviderFactoryTest.php`: riuso della factory con il costruttore precedente e cache distinta per dominio.
+- Aggiunto `tests/Unit/Core/Translation/Storage/Extractor/TwigTemplateResourcesResolverTest.php`: loader e ambiente Twig simulati, memoizzazione dei lookup riusciti e falliti, alias dello stesso file e una sola analisi della risorsa.
+- Aggiunto `tests/Integration/PrestaShopBundle/Translation/Extractor/TwigTemplateResourcesResolverTest.php`: parser e loader reali, ereditarietà, include tag/funzione con lista di alternative, embed, trait, macro, duplicati, ciclo, espressioni dinamiche ignorate e sorgenti non valide o prive di file.
+- Aggiunto `tests/Integration/PrestaShopBundle/Translation/Extractor/MailThemeExtractorTest.php`: servizi Twig configurati, hook che aggiunge un tema di modulo, HTML/TXT e componenti, sottodomini e domini estranei, isolamento di lexer/visitor, commenti di file omonimi, `raw_purified`, cataloghi indipendenti tra locali, memoizzazione e nuove istanze, preservazione dei livelli XLF/database e costruttore precedente del provider.
+- Esteso `tests/Integration/PrestaShopBundle/Controller/Api/TranslationControllerTest.php`: albero e dettaglio, inclusi i sottodomini, ricerca, salvataggio, persistenza tra richieste e reset con scope globale. Il test aggiunge un file con nome univoco a `modern/core`, lo rimuove in `finally` e pulisce le sole traduzioni con chiavi univoche create dal test.
+
+Le fixture permanenti sono in `tests/Resources/mail_themes/translation_extraction/` (16 piccoli file Twig/XLF). Non dipendono da `_note/` o dal tema manuale. I test che aggiungono o modificano file lavorano su copie in directory temporanee, tranne il singolo file API in `modern`, sempre rimosso al termine. Non è stato modificato codice applicativo.
+
+Comandi da eseguire dalla root, dopo aver predisposto shop/database e utente della suite di integrazione esistente:
+
+```bash
+php vendor/bin/phpunit -c tests/Unit/phpunit.xml --filter 'TwigTemplateResourcesResolverTest|CatalogueProviderFactoryTest|CatalogueDomainConverterTest|TranslationCatalogueBuilderTest' tests/Unit/Core/Translation
+php vendor/bin/phpunit -c tests/Integration/phpunit.xml --filter 'TwigTemplateResourcesResolverTest|MailThemeExtractorTest|TranslationControllerTest'
+```
+
+La suite di integrazione richiede anche scrittura in `mails/themes/modern/core` e nelle directory temporanee. Eseguirla sull'installazione di test, secondo il bootstrap già previsto dal repository. La revisione statica ha verificato firme, percorsi, asserzioni e pulizia delle fixture; gli esiti dell'esecuzione dell'utente sono riportati sotto. Restano da valutare le prestazioni. Step 4 non avviato.
+
+### Prima esecuzione e correzione del test API (05/12/2026)
+
+Esiti riportati dall'utente: test unitari **24 test, 72 asserzioni, nessun fallimento**; test di integrazione **29 test, 101 asserzioni, 1 fallimento e 2 warning**.
+
+Il fallimento in `TranslationControllerTest::testNewMailThemeWordingsCanBeListedSavedAndResetGlobally()` e i due warning derivano dall'accesso a `tree` senza l'involucro `data` della risposta GET. Corretta l'asserzione in `$tree['data']['tree']['total_translations']`; corretto anche `getMailThemeMessage()` per estrarre il catalogo da `$response['data']` prima delle asserzioni su metadati e messaggi. Le risposte POST di salvataggio/reset sono mappe dirette e restano invariate. Nessuna modifica applicativa o alle deprecazioni preesistenti.
+
+Le due correzioni sono state approvate e riesaminate staticamente. La successiva riesecuzione dell'utente ha confermato anche le asserzioni successive al precedente punto di fallimento.
+
+### Risultati complessivi dello Step 3 (05/12/2026)
+
+Esiti comunicati dall'utente dopo la correzione del test API:
+
+| Suite | Test superati | Asserzioni |
+| --- | --- | --- |
+| Unitari | 24/24 | 72 |
+| Integrazione | 29/29 | 153 |
+
+Nessun fallimento, errore o warning. Deprecazioni PHPUnit preesistenti invariate. Codex non ha eseguito test o PHPStan. Lo Step 3 è approvato dopo il completamento dei controlli; Step 4 non avviato.
+
+### PHPStan e standard di codifica — comandi per l'utente
+
+Dalla root del repository, in PowerShell, selezionare i soli file PHP applicativi e di test modificati rispetto a `upstream/develop`, incluse le modifiche locali ai file tracciati:
+
+```powershell
+$changedPhp = @(git diff --name-only --diff-filter=ACMR upstream/develop -- src tests | Where-Object { $_ -match '\.php$' })
+$changedPhp
+if ($changedPhp.Count -eq 0) { throw 'Nessun file PHP modificato selezionato.' }
+
+php -d memory_limit=-1 vendor/bin/phpstan analyse -c phpstan.neon.dist @changedPhp
+php vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff --path-mode=intersection --using-cache=no @changedPhp
+
+php bin/console lint:yaml src/PrestaShopBundle/Resources/config/services/bundle/translation.yml --parse-tags
+```
+
+PHPStan mantiene livello, bootstrap, esclusioni e baseline del progetto; i percorsi espliciti limitano i file analizzati. PHP CS Fixer usa le regole native in modalità di sola verifica. Il controllo YAML riprende `lint:yaml --parse-tags` dalla CI, limitandolo al servizio modificato. La selezione Git non include file non tracciati: al momento tutti i file PHP interessati sono tracciati. Non rigenerare le baseline.
+
+Lo script Composer `twig` verifica le viste del Back Office, che non sono state modificate: non è necessario eseguirlo per questo intervento. Le fixture Twig dell'estrattore includono sorgenti intenzionalmente non valide e non vanno sottoposte indiscriminatamente a lint o formattazione. Questi comandi sono stati eseguiti dall’utente con esito positivo (vedi risultati sotto).
+
+### Risultati dei controlli di qualità (05/12/2026)
+
+| Controllo | Esito |
+| --- | --- |
+| PHPStan (`phpstan.neon.dist`, `--no-progress`) | `[OK] No errors` |
+| PHP CS Fixer 3.54.0, PHP 8.1.25, modalità `--dry-run` | 9/9 file analizzati, 0 da correggere |
+| Lint YAML (`translation.yml`, `--parse-tags`) | `[OK] All 1 YAML files contain valid syntax.` |
+
+I controlli sono stati eseguiti dall’utente. La versione PHP utilizzata per PHPStan non è stata confermata; PHP 8.1.25 è documentata dall’output di PHP CS Fixer. Nessuna correzione automatica applicata. Lo Step 3 è approvato; lo Step 4 resta da avviare. Le verifiche definitive dopo lo Step 4 rimangono previste.
+
 ## 6. Roadmap e avanzamento
 
 Le attività operative, la risoluzione del problema, la preparazione e apertura della issue, la rinomina del branch e la pubblicazione della PR sono gestite nel file [ROADMAP.md](ROADMAP.md), da aggiornare durante il lavoro. Gli Step 1, 2 e 3 richiedono revisione statica e approvazione prima di procedere; la revisione personale completa è riservata allo Step 4. I test e i controlli saranno eseguiti dall’utente, non da Codex.
 
-**Stato delle evidenze:** Step 1 e Step 2 implementati e revisionati staticamente con esito positivo. Le prime prove manuali riportate dall’utente confermano rilevamento, salvataggio, persistenza e rigenerazione delle traduzioni. Dopo le ultime correzioni, Twig è stato allineato alla versione 3.31.1 e le ulteriori prove manuali hanno avuto esito preliminare positivo; lo Step 3 è da avviare. Nessun test automatico, PHPStan o benchmark risulta eseguito. Restano da confermare i commit delle ultime modifiche e da completare la revisione personale nello Step 4. Issue e PR non ancora aperte secondo quanto documentato.
+**Stato delle evidenze:** Step 1 e Step 2 approvati. Le prime prove manuali riportate dall’utente confermano rilevamento, salvataggio, persistenza e rigenerazione delle traduzioni; ulteriori prove manuali con Twig 3.31.1 hanno avuto esito preliminare positivo. Lo Step 3 è implementato, riesaminato staticamente e approvato; l'utente conferma unitari 24/24 (72 asserzioni) e integrazione 29/29 (153 asserzioni), senza fallimenti, errori o warning, con deprecazioni PHPUnit invariate. PHPStan, PHP CS Fixer e lint YAML superati; le prestazioni restano da verificare. Nessun test automatico, PHPStan o benchmark eseguito da Codex. Step 4 non avviato. Issue e PR non ancora aperte secondo quanto documentato.
 
 La documentazione `_note/` e il tema `mails/themes/temp/` possono essere tracciati temporaneamente; archiviare la documentazione e `temp.zip` fuori dal repository, eliminare entrambe le cartelle e ripristinare eventuali modifiche di prova ai temi nativi prima dello squash finale. Conservare le fixture necessarie ai test automatici.

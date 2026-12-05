@@ -26,12 +26,12 @@ use Twig\Node\Node;
 final class TwigTemplateResourcesResolver
 {
     /**
-     * @var array<string, string|null> Resolved filenames, including failed lookups.
+     * @var array<string, string|null> resolved filenames, including failed lookups
      */
     private array $filenames = [];
 
     /**
-     * @var array<string, list<string>|null> Dependencies indexed by canonical filename.
+     * @var array<string, list<string>|null> dependencies indexed by canonical filename
      */
     private array $dependencies = [];
 
@@ -49,7 +49,7 @@ final class TwigTemplateResourcesResolver
      * All literal candidates in template lists are included; dynamic expressions are not evaluated.
      * Results and failed lookups are memoized for this instance's lifetime.
      *
-     * @param iterable<string> $templates Twig names, including loader namespaces.
+     * @param iterable<string> $templates twig names, including loader namespaces
      *
      * @return list<string>
      */

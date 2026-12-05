@@ -1,6 +1,6 @@
 # Roadmap — Traduzioni dei temi e-mail
 
-**Stato (05/12/2026): Step 1 e Step 2 completati; ultime correzioni approvate a livello statico, Twig 3.31.1 allineato e verifiche manuali preliminari positive. Step 3 da avviare.**
+**Stato (05/12/2026): Step 1, Step 2 e Step 3 approvati. Test eseguiti dall'utente: unitari 24/24 (72 asserzioni), integrazione 29/29 (153 asserzioni), nessun fallimento, errore o warning. Deprecazioni PHPUnit invariate. PHPStan, PHP CS Fixer e lint YAML superati. Nessun test eseguito da Codex; Step 4 non avviato.**
 
 ## Riferimenti
 
@@ -39,10 +39,10 @@ L'implementazione viene suddivisa in quattro step. Al termine degli Step 1, 2 e 
 | --- | --- | --- | --- |
 | 1 | Estrazione delle traduzioni e dipendenze Twig | Alta | Completato; verifiche runtime specifiche ancora da eseguire |
 | 2 | Integrazione con il core | Media | Completato; revisione statica e prove manuali positive |
-| 3 | Implementazione dei test automatici | Medio-alta | Da avviare |
+| 3 | Implementazione dei test automatici | Medio-alta | Completato e approvato; test e controlli di qualità superati |
 | 4 | Revisione complessiva e retrocompatibilità | Media | Da avviare |
 
-Le complessità sono stime qualitative. I test verranno eseguiti dall'utente dopo i quattro step.
+Le complessità sono stime qualitative. L'utente ha eseguito i test durante lo Step 3, con riesecuzione positiva dopo la correzione descritta sotto. Le verifiche definitive restano previste dopo i quattro step.
 
 ### Step 1 — Estrazione delle traduzioni
 
@@ -73,7 +73,7 @@ Le correzioni sono implementate e riesaminate staticamente; nessun test o PHPSta
 
 L'integrazione aggiunge soltanto chiavi mancanti al catalogo predefinito, riutilizzando `CatalogueDomainConverter::normalizeAndFilter()`. I filtri del provider devono comprendere `EmailsBody` prima di avviare l'estrazione. Le dipendenze aggiunte ai costruttori sono opzionali e in coda; lettura XLF, persistenza e scope globale restano invariati.
 
-Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache della factory include ora il nome del dominio, evitando di applicare i filtri di un dominio precedente sulla stessa istanza. Nessun test automatico implementato o eseguito. Lo Step 2 è approvato; lo Step 3 non è ancora avviato.
+Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache della factory include ora il nome del dominio, evitando di applicare i filtri di un dominio precedente sulla stessa istanza. Lo Step 2 è approvato; i test implementati nello Step 3 sono stati superati nell'ambiente dell'utente.
 
 #### Verifiche manuali (05/12/2026)
 
@@ -95,17 +95,40 @@ Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca,
 - [x] Effettuare una prima verifica manuale dopo l’allineamento di Twig (esito preliminare positivo riferito dall’utente).
 - [ ] Confermare puntualmente il caricamento, salvataggio e persistenza delle traduzioni del sottodominio `Emails.Body.Custom`, se non già verificati nelle ultime prove.
 
-Le dipendenze non sono state aggiornate durante le correzioni di Codex; l’allineamento è stato effettuato successivamente dall’utente. Nessun test automatico o PHPStan eseguito. La gestione dei cicli resta da verificare mediante test automatici. Step 3 non avviato.
+Le dipendenze non sono state aggiornate durante le correzioni di Codex; l’allineamento è stato effettuato successivamente dall’utente. Nessun test automatico o PHPStan eseguito da Codex. Cicli e sottodomini sono coperti dai test dello Step 3, superati nell'ambiente dell'utente.
 
 ### Step 3 — Test automatici
 
-- [ ] Implementare i test unitari.
-- [ ] Implementare i test di integrazione.
-- [ ] Coprire la regressione della cache della factory per singolo dominio, il caricamento del dettaglio dei sottodomini `EmailsBody`, l’isolamento del lexer/visitor, i commenti dei file omonimi e `raw_purified`.
-- [ ] Usare fixture autonome, senza dipendere da `_note/` o `mails/themes/temp/`.
-- [ ] Predisporre i comandi per l'esecuzione dei test.
-- [ ] Revisionare staticamente i test creati da Codex, la copertura e le asserzioni.
-- [ ] Approvare lo Step 3 a livello di revisione statica prima di passare allo Step 4.
+- [x] Implementare i test unitari.
+- [x] Implementare i test di integrazione.
+- [x] Coprire la regressione della cache della factory per singolo dominio, il caricamento del dettaglio dei sottodomini `EmailsBody`, l’isolamento del lexer/visitor, i commenti dei file omonimi e `raw_purified`.
+- [x] Usare fixture autonome, senza dipendere da `_note/` o dal tema di riproduzione manuale.
+- [x] Predisporre i comandi per l'esecuzione dei test (README, sezione 5).
+- [x] Revisionare staticamente i test creati da Codex, la copertura e le asserzioni.
+- [x] Approvare lo Step 3 dopo la revisione statica e il superamento dei controlli.
+
+Creati tre file PHPUnit (resolver unitario, resolver con Twig reale, estrattore con servizi del kernel) e 16 fixture Twig/XLF sotto `tests/Resources/mail_themes/translation_extraction/`. Estesi i test esistenti della factory e delle API. Il test API usa un file univoco aggiunto temporaneamente a `modern`, con rimozione in `finally` e pulizia delle traduzioni generate. Nessun codice applicativo modificato durante lo Step 3. Test, PHPStan, commit e push non eseguiti da Codex; esiti positivi dell'utente riportati sotto. Le prestazioni restano da valutare. Step 4 non avviato.
+
+#### Prima esecuzione e correzioni del test API (05/12/2026)
+
+- [x] Registrare gli esiti riportati dall'utente: unitari 24 test / 72 asserzioni, nessun fallimento; integrazione 29 test / 101 asserzioni, 1 fallimento e 2 warning.
+- [x] Individuare la causa del fallimento e dei due warning: accesso errato alla struttura JSON dell'albero nel test, senza l'involucro `data`.
+- [x] Applicare le due correzioni approvate in `TranslationControllerTest.php`: totale in `$tree['data']['tree']['total_translations']` ed estrazione del catalogo da `$response['data']` in `getMailThemeMessage()`.
+- [x] Riesaminare staticamente le due modifiche, mantenendo invariate le asserzioni sulle mappe dirette delle API POST, il codice applicativo e le deprecazioni preesistenti.
+- [x] Rieseguire i test nell'ambiente dell'utente e confermare anche le asserzioni successive al primo fallimento (29/29 test di integrazione, 153 asserzioni).
+
+Gli esiti sopra precedono la correzione; nessuna nuova esecuzione effettuata da Codex. L'approvazione iniziale riguardava esclusivamente le due correzioni; lo Step 3 è stato successivamente approvato dopo i controlli riportati sotto. Lo Step 4 non è avviato.
+
+#### Risultati complessivi e controlli da eseguire (05/12/2026)
+
+- [x] Registrare gli esiti complessivi comunicati dall'utente: unitari **24/24, 72 asserzioni**; integrazione **29/29, 153 asserzioni**; nessun fallimento, errore o warning; deprecazioni PHPUnit invariate.
+- [x] Documentare nel README i comandi PowerShell per selezionare i file PHP modificati rispetto a `upstream/develop` ed eseguire PHPStan e PHP CS Fixer con le configurazioni native, senza applicare correzioni automatiche.
+- [x] Documentare il controllo YAML limitato a `translation.yml`, mantenendo `--parse-tags` come nella CI.
+- [x] Eseguire PHPStan con `phpstan.neon.dist`: nessun errore.
+- [x] Eseguire PHP CS Fixer 3.54.0 con PHP 8.1.25, in modalità `--dry-run`: 9/9 file analizzati, 0 da correggere.
+- [x] Eseguire il lint YAML di `translation.yml` con `--parse-tags`: sintassi valida.
+
+I controlli sono stati eseguiti dall’utente con esito positivo. La versione PHP utilizzata per PHPStan non è confermata; PHP 8.1.25 è documentata per PHP CS Fixer. Nessuna correzione automatica applicata. Le prestazioni restano da valutare. Step 3 approvato; Step 4 non avviato.
 
 ### Step 4 — Revisione complessiva
 
