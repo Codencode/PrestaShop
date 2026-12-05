@@ -9,6 +9,7 @@ namespace PrestaShop\PrestaShop\Core\Translation\Storage\Provider;
 
 use PrestaShop\PrestaShop\Core\Translation\Exception\TranslationFilesNotFoundException;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\ExtraPropertyTranslationExtractor;
+use PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\MailThemeExtractor;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Loader\DatabaseTranslationLoader;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Provider\Finder\DefaultCatalogueFinder;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Provider\Finder\FileTranslatedCatalogueFinder;
@@ -73,24 +74,32 @@ class CoreCatalogueLayersProvider implements CatalogueLayersProviderInterface
     private $extraPropertyTranslationExtractor;
 
     /**
+     * Optional to preserve direct construction by existing callers.
+     */
+    private ?MailThemeExtractor $mailThemeExtractor;
+
+    /**
      * @param DatabaseTranslationLoader $databaseTranslationLoader
      * @param string $resourceDirectory
      * @param array<int, string> $filenameFilters
      * @param array<int, string> $translationDomains
      * @param ExtraPropertyTranslationExtractor $extraPropertyTranslationExtractor
+     * @param MailThemeExtractor|null $mailThemeExtractor
      */
     public function __construct(
         DatabaseTranslationLoader $databaseTranslationLoader,
         string $resourceDirectory,
         array $filenameFilters,
         array $translationDomains,
-        ExtraPropertyTranslationExtractor $extraPropertyTranslationExtractor
+        ExtraPropertyTranslationExtractor $extraPropertyTranslationExtractor,
+        ?MailThemeExtractor $mailThemeExtractor = null,
     ) {
         $this->databaseTranslationLoader = $databaseTranslationLoader;
         $this->resourceDirectory = $resourceDirectory;
         $this->filenameFilters = $filenameFilters;
         $this->translationDomains = $translationDomains;
         $this->extraPropertyTranslationExtractor = $extraPropertyTranslationExtractor;
+        $this->mailThemeExtractor = $mailThemeExtractor;
     }
 
     /**
@@ -120,7 +129,35 @@ class CoreCatalogueLayersProvider implements CatalogueLayersProviderInterface
             $defaultCatalogue->add($extraPropertyCatalogue->all($domain), $domain);
         }
 
+        if (null !== $this->mailThemeExtractor && $this->supportsMailBodyTranslations()) {
+            $mailThemeCatalogue = (new CatalogueDomainConverter())->normalizeAndFilter(
+                $this->mailThemeExtractor->extract($locale),
+                $this->filenameFilters
+            );
+            foreach ($mailThemeCatalogue->getDomains() as $domain) {
+                $newMessages = array_diff_key(
+                    $mailThemeCatalogue->all($domain),
+                    $defaultCatalogue->all($domain)
+                );
+                $defaultCatalogue->add($newMessages, $domain);
+            }
+        }
+
         return $defaultCatalogue;
+    }
+
+    /**
+     * Check the same filename filters used for the catalogue before scanning any mail themes.
+     */
+    private function supportsMailBodyTranslations(): bool
+    {
+        foreach ($this->filenameFilters as $filter) {
+            if (preg_match($filter, 'EmailsBody')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -62,6 +62,7 @@ services:
       - '%modules_dir%'
       - "%translations_dir%"
       - '@prestashop.translation.extractor.extra_property'
+      - '@prestashop.translation.extractor.mail_theme'
 
   prestashop.translation.backoffice_provider:
     class: PrestaShopBundle\Translation\Provider\BackOfficeProvider

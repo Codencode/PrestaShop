@@ -1,6 +1,6 @@
 # Roadmap — Traduzioni dei temi e-mail
 
-**Stato (05/12/2026): Step 1 implementato e revisionato staticamente con esito positivo; Step 2 da avviare. Verifiche runtime ancora da eseguire.**
+**Stato (05/12/2026): Step 1 approvato a livello statico; Step 2 implementato, in attesa di approvazione statica. Verifiche runtime ancora da eseguire.**
 
 ## Riferimenti
 
@@ -37,7 +37,7 @@ L'implementazione viene suddivisa in quattro step. Al termine degli Step 1, 2 e 
 | Step | Attività | Complessità stimata | Stato |
 | --- | --- | --- | --- |
 | 1 | Estrazione delle traduzioni e dipendenze Twig | Alta | Completato a livello statico; verifiche runtime rinviate |
-| 2 | Integrazione con il core | Media | Da avviare |
+| 2 | Integrazione con il core | Media | Implementato; approvazione statica in attesa |
 | 3 | Implementazione dei test automatici | Medio-alta | Da avviare |
 | 4 | Revisione complessiva e retrocompatibilità | Media | Da avviare |
 
@@ -60,15 +60,19 @@ Le complessità sono stime qualitative. I test verranno eseguiti dall'utente dop
 - [x] Preservare doppio parsing e memoizzazione, senza modificare TranslationToolsBundle o duplicare la logica di estrazione.
 - [ ] Verificare a runtime le correzioni, inclusi i metadati dei commenti di file omonimi e i due temi nativi.
 
-Le correzioni sono implementate e riesaminate staticamente; nessun test o PHPStan eseguito. La revisione statica dello Step 1 ha esito positivo; lo Step 2 non è avviato. La revisione personale è rinviata allo Step 4. Resta da confermare l'inclusione delle correzioni nel commit `STEP 1` (eventualmente tramite amend). Restano i limiti dell'analisi statica (riferimenti dinamici) e la registrazione esplicita di eventuali ulteriori estensioni Twig personalizzate.
+Le correzioni sono implementate e riesaminate staticamente; nessun test o PHPStan eseguito. Lo Step 1 è approvato a livello statico; l'integrazione dello Step 2 è descritta sotto. La revisione personale è rinviata allo Step 4. Resta da confermare l'inclusione delle correzioni nel commit `STEP 1` (eventualmente tramite amend). Restano i limiti dell'analisi statica (riferimenti dinamici) e la registrazione esplicita di eventuali ulteriori estensioni Twig personalizzate.
 
 ### Step 2 — Integrazione con il core
 
-- [ ] Integrare l'estrattore in `CoreCatalogueLayersProvider`, coprendo entrambi i percorsi di caricamento.
-- [ ] Adeguare la factory e la configurazione dei servizi.
-- [ ] Preservare retrocompatibilità, scope globale, XLF e traduzioni utente, evitando scansioni per domini estranei.
-- [ ] Revisionare staticamente il codice e il diff dello Step 2.
+- [x] Integrare l'estrattore in `CoreCatalogueLayersProvider`, coprendo entrambi i percorsi di caricamento.
+- [x] Adeguare la factory e la configurazione dei servizi.
+- [x] Preservare retrocompatibilità, scope globale, XLF e traduzioni utente, evitando scansioni per domini estranei.
+- [x] Revisionare staticamente il codice e il diff dello Step 2.
 - [ ] Approvare lo Step 2 a livello di revisione statica prima di passare allo Step 3.
+
+L'integrazione aggiunge soltanto chiavi mancanti al catalogo predefinito, riutilizzando `CatalogueDomainConverter::normalizeAndFilter()`. I filtri del provider devono comprendere `EmailsBody` prima di avviare l'estrazione. Le dipendenze aggiunte ai costruttori sono opzionali e in coda; lettura XLF, persistenza e scope globale restano invariati.
+
+Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache della factory include ora il nome del dominio, evitando di applicare i filtri di un dominio precedente sulla stessa istanza. Nessun test automatico implementato o eseguito; verifiche runtime e prestazioni restano da accertare. Lo Step 2 non è approvato e lo Step 3 non è avviato.
 
 ### Step 3 — Test automatici
 
