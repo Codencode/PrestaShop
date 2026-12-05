@@ -1,6 +1,6 @@
 # Roadmap — Traduzioni dei temi e-mail
 
-**Stato (05/12/2026): Step 1 approvato a livello statico; Step 2 implementato, in attesa di approvazione statica. Verifiche runtime ancora da eseguire.**
+**Stato (05/12/2026): Step 1 e Step 2 completati; revisione statica positiva e verifiche manuali principali superate. Step 3 da avviare.**
 
 ## Riferimenti
 
@@ -26,7 +26,7 @@
 - [x] Registrare il percorso della nuova root.
 - [ ] Verificare che il tema `temp` sia presente nel nuovo repository e che le cartelle di lavoro siano tracciabili temporaneamente da Git.
 - [ ] Verificare il rebase, il diff rispetto a `upstream/develop` e l’allineamento delle dipendenze Composer.
-- [ ] Riprodurre il problema anche su un tema nativo e verificare su `develop`.
+- [x] Riprodurre il problema anche su un tema nativo e verificare su `develop` (prove manuali riportate dall’utente).
 
 La documentazione di lavoro (`_note/README.md`, `_note/ROADMAP.md`, `_note/temp.zip`) e il tema di prova (`mails/themes/temp/`) possono essere tracciati e committati temporaneamente durante lo sviluppo. Rimuovere, se presenti, le relative esclusioni da `.git/info/exclude`, senza modificare il `.gitignore` del core. Entrambe le cartelle devono essere eliminate dal branch prima dello squash finale e della pubblicazione della PR, dopo aver archiviato la documentazione e `temp.zip` fuori dal repository.
 
@@ -36,8 +36,8 @@ L'implementazione viene suddivisa in quattro step. Al termine degli Step 1, 2 e 
 
 | Step | Attività | Complessità stimata | Stato |
 | --- | --- | --- | --- |
-| 1 | Estrazione delle traduzioni e dipendenze Twig | Alta | Completato a livello statico; verifiche runtime rinviate |
-| 2 | Integrazione con il core | Media | Implementato; approvazione statica in attesa |
+| 1 | Estrazione delle traduzioni e dipendenze Twig | Alta | Completato; verifiche runtime specifiche ancora da eseguire |
+| 2 | Integrazione con il core | Media | Completato; revisione statica e prove manuali positive |
 | 3 | Implementazione dei test automatici | Medio-alta | Da avviare |
 | 4 | Revisione complessiva e retrocompatibilità | Media | Da avviare |
 
@@ -68,16 +68,28 @@ Le correzioni sono implementate e riesaminate staticamente; nessun test o PHPSta
 - [x] Adeguare la factory e la configurazione dei servizi.
 - [x] Preservare retrocompatibilità, scope globale, XLF e traduzioni utente, evitando scansioni per domini estranei.
 - [x] Revisionare staticamente il codice e il diff dello Step 2.
-- [ ] Approvare lo Step 2 a livello di revisione statica prima di passare allo Step 3.
+- [x] Approvare lo Step 2 a livello di revisione statica e per gli scenari manuali verificati.
 
 L'integrazione aggiunge soltanto chiavi mancanti al catalogo predefinito, riutilizzando `CatalogueDomainConverter::normalizeAndFilter()`. I filtri del provider devono comprendere `EmailsBody` prima di avviare l'estrazione. Le dipendenze aggiunte ai costruttori sono opzionali e in coda; lettura XLF, persistenza e scope globale restano invariati.
 
-Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache della factory include ora il nome del dominio, evitando di applicare i filtri di un dominio precedente sulla stessa istanza. Nessun test automatico implementato o eseguito; verifiche runtime e prestazioni restano da accertare. Lo Step 2 non è approvato e lo Step 3 non è avviato.
+Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache della factory include ora il nome del dominio, evitando di applicare i filtri di un dominio precedente sulla stessa istanza. Nessun test automatico implementato o eseguito. Lo Step 2 è approvato; lo Step 3 non è ancora avviato.
+
+#### Verifiche manuali (05/12/2026)
+
+| Scenario | Senza modifica | Con modifica |
+| --- | --- | --- |
+| Nuove stringhe nel tema personalizzato `temp` | Non disponibili | Disponibili |
+| Nuovo layout `deliverd` in `modern` | Non disponibili | Disponibili |
+| Nuova stringa in un layout esistente di `modern` | Non disponibile | Disponibile |
+
+Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca, il salvataggio, la persistenza dopo il ricaricamento, la rigenerazione delle e-mail tradotte e il funzionamento delle traduzioni preesistenti. Restano da verificare reset, temi forniti dai moduli, casi limite, prestazioni e regressioni tramite i test automatici. Ripristinare eventuali modifiche dimostrative a `modern` prima della PR.
 
 ### Step 3 — Test automatici
 
 - [ ] Implementare i test unitari.
 - [ ] Implementare i test di integrazione.
+- [ ] Coprire la regressione della cache della factory per singolo dominio, l’isolamento del lexer/visitor, i commenti dei file omonimi e `raw_purified`.
+- [ ] Usare fixture autonome, senza dipendere da `_note/` o `mails/themes/temp/`.
 - [ ] Predisporre i comandi per l'esecuzione dei test.
 - [ ] Revisionare staticamente i test creati da Codex, la copertura e le asserzioni.
 - [ ] Approvare lo Step 3 a livello di revisione statica prima di passare allo Step 4.
@@ -86,7 +98,7 @@ Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache dell
 
 - [ ] Verificare la coerenza architetturale.
 - [ ] Valutare mediante analisi statica eventuali regressioni e criticità.
-- [ ] Valutare la complessità delle modifiche e riesaminare il diff.
+- [ ] Valutare la complessità delle modifiche e riesaminare il diff, inclusa l’eventuale inizializzazione lazy dell’estrattore.
 - [ ] Verificare personalmente tutto il codice creato e modificato durante gli Step 1, 2 e 3, inclusi i test.
 - [ ] Revisionare personalmente il diff complessivo rispetto a `upstream/develop`.
 - [ ] Approvare l'implementazione finale prima delle verifiche finali.
@@ -95,7 +107,8 @@ Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache dell
 
 - [ ] Eseguire i test automatici.
 - [ ] Eseguire PHPStan e gli altri controlli pertinenti.
-- [ ] Verificare manualmente ricerca, salvataggio, reset e rigenerazione delle e-mail con `temp`.
+- [x] Verificare manualmente ricerca, salvataggio, persistenza e rigenerazione delle e-mail (prime prove positive dopo lo Step 2).
+- [ ] Verificare il reset delle traduzioni e ripetere le prove manuali dopo le eventuali correzioni finali.
 - [ ] Verificare l'assenza di regressioni negli altri domini e valutare le prestazioni.
 
 **Modalità operativa:** Codex deve procedere uno step alla volta, fornire un riepilogo sintetico delle modifiche e delle criticità al termine di ogni step e attendere l'approvazione dello step a seguito della revisione statica prima di passare al successivo. La revisione personale completa del codice da parte dell'utente e l'approvazione definitiva dell'implementazione avvengono nello Step 4, prima delle verifiche finali. Deve scrivere i test ma non eseguirli, né avviare PHPStan o altri strumenti di verifica. Non deve eseguire commit, push, rinominare il branch o aprire issue e PR autonomamente. Il tema `temp` non deve essere modificato da Codex; può essere tracciato temporaneamente durante lo sviluppo, ma non deve essere incluso nella PR finale.
@@ -116,7 +129,7 @@ Corretto anche il riutilizzo dei provider `core_domain`: la chiave di cache dell
 4. Prima della correzione, la stringa non compare. Dopo la correzione, deve essere possibile impostare e salvare, ad esempio, `Il tuo ordine è stato consegnato!`.
 5. Rigenerare le e-mail nella lingua italiana e verificare che il layout `deliverd` contenga la traduzione salvata.
 
-L'esito dopo la correzione è atteso, non ancora verificato. L'archivio è materiale di riproduzione da allegare alla issue; può essere committato temporaneamente nella cartella `_note/`, ma non deve comparire nel commit definitivo.
+L'utente ha confermato il funzionamento della ricerca, del salvataggio e della rigenerazione delle e-mail tradotte dopo la correzione; acquisire eventuali screenshot reali per documentare l'esempio specifico. L'archivio è materiale di riproduzione da allegare alla issue; può essere committato temporaneamente nella cartella `_note/`, ma non deve comparire nel commit definitivo.
 
 ## 4. Rinomina del branch
 
@@ -133,6 +146,7 @@ Sostituire `XXXXX` con l'ID effettivo della issue. Il comando rinomina il branch
 
 - [ ] Confermare che la soluzione e i test siano pronti e che il branch sia basato sulla destinazione concordata.
 - [ ] Preparare i commit di sviluppo.
+- [ ] Ripristinare eventuali modifiche dimostrative ai template nativi `modern`/`classic`, preservando le fixture necessarie ai test.
 - [ ] Dopo le verifiche finali, archiviare fuori dal repository la documentazione aggiornata e `temp.zip`, conservando una copia per la review della PR.
 - [ ] Eliminare le cartelle `_note/` e `mails/themes/temp/` dal branch e registrare la rimozione in Git; mantenere le fixture dei test automatici necessarie.
 - [ ] Eseguire lo squash di tutti i commit di sviluppo in un unico commit finale con messaggio in inglese.

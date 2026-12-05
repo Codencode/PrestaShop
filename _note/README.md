@@ -5,7 +5,7 @@
 
 # PrestaShop — Traduzioni dei temi e-mail
 
-**Stato (05/12/2026): IN CORSO — Step 1 implementato e revisionato staticamente; Step 2 da avviare. Test e verifiche runtime ancora da eseguire.**
+**Stato (05/12/2026): IN CORSO — Step 1 e Step 2 completati e approvati per gli scenari verificati; Step 3 (test automatici) da avviare.**
 
 ## 1. Contesto e problema
 
@@ -44,17 +44,25 @@ Il primo testo è il titolo; gli altri due costituiscono il corpo della mail. È
 3. Selezionare una lingua di destinazione e cercare `Your order has been delivered!` (incluso il punto esclamativo).
 4. Verificare che la nuova stringa non sia disponibile. Cercare anche una stringa già presente nel dizionario `EmailsBody` e verificare che sia traducibile.
 
-**Risultato attuale:** le stringhe nuove non compaiono nell'editor, mentre quelle del dizionario sono disponibili.
+**Risultato prima della correzione:** le stringhe nuove non compaiono nell'editor, mentre quelle del dizionario sono disponibili.
 
 **Risultato atteso:** tutte le nuove stringhe traducibili dei temi e-mail disponibili devono poter essere cercate, modificate e salvate tramite l'editor esistente.
 
 ### Verifiche ulteriori
 
-Ripetere la prova aggiungendo un nuovo layout direttamente in `modern` e aggiungendo una stringa a un layout nativo esistente (`modern` o `classic`). L'analisi statica prevede lo stesso risultato negativo; queste prove a runtime non sono ancora documentate. Svuotare la cache non risolve l'assenza del meccanismo di estrazione.
+Verifiche manuali riportate dall’utente (05/12/2026):
+
+| Scenario | Senza modifica | Con modifica |
+| --- | --- | --- |
+| Nuove stringhe nel tema personalizzato `temp` | Non disponibili | Disponibili |
+| Nuovo layout `deliverd` in `modern` | Non disponibili | Disponibili |
+| Nuova stringa in un layout esistente di `modern` | Non disponibile | Disponibile |
+
+Sul branch di lavoro l'utente ha verificato con esito positivo anche la ricerca, il salvataggio, la persistenza dopo il ricaricamento, la rigenerazione delle e-mail tradotte e il funzionamento delle traduzioni preesistenti. Restano da verificare reset, temi forniti dai moduli, casi limite, prestazioni e regressioni tramite i test automatici. Ripristinare eventuali modifiche dimostrative a `modern` prima della PR.
 
 ## 3. Analisi tecnica di Codex
 
-### Flusso attuale
+### Flusso originale (prima della correzione)
 
 | Percorso | Definizione | Provider |
 | --- | --- | --- |
@@ -128,7 +136,15 @@ Non introdurre nella stessa PR la selezione del tema nell'editor, il pulsante *F
 - `MailThemeExtractor` enumera i temi, riutilizza l'estrattore esistente e memorizza il catalogo per istanza, restituendo un nuovo catalogo per la locale richiesta.
 - `translation.yml` configura un ambiente Twig dedicato, con loader condiviso e `RawPurifiedExtension`. Una `!service_closure` e servizi `shared: false` forniscono un estrattore, un ambiente e un'estensione di traduzione nuovi per ogni file, evitando contaminazioni dei commenti e interferenze con il renderer.
 
-Restano i limiti dei riferimenti dinamici e delle estensioni Twig personalizzate non registrate nell'ambiente dedicato. L'integrazione nel provider non è ancora avvenuta. La review statica è positiva; la compatibilità runtime e le prestazioni devono ancora essere verificate.
+Restano i limiti dei riferimenti dinamici e delle estensioni Twig personalizzate non registrate nell'ambiente dedicato. La review statica è positiva; le verifiche runtime specifiche dell'isolamento e le prestazioni restano da completare.
+
+### Implementazione effettiva dello Step 2
+
+- `CoreCatalogueLayersProvider` integra solo le chiavi mancanti mediante `CatalogueDomainConverter::normalizeAndFilter()`, attivando l'estrazione in base ai filtri `EmailsBody`.
+- `CatalogueProviderFactory` trasmette la dipendenza opzionale al provider comune e distingue i provider `core_domain` per nome del dominio nella cache.
+- `translation.yml` collega il nuovo estrattore alla factory. XLF, persistenza, scope globale e interfaccia restano invariati.
+
+Revisione statica positiva e prime prove manuali superate (vedi sezione 2). Da valutare nello Step 4 l'eventuale inizializzazione lazy dei servizi e il costo dell'estrazione.
 
 ## 5. Piano dei test
 
@@ -140,12 +156,15 @@ Aggiungere copertura per:
 - temi nativi, personalizzati e forniti tramite `actionListMailThemes`;
 - unione delle chiavi, filtri, assenza di scansione per domini estranei e conservazione delle traduzioni XLF/database;
 - memoizzazione nella stessa istanza e rilevamento delle modifiche in una nuova istanza;
+- cache della factory distinta per dominio e compatibilità dei costruttori precedenti;
 - isolamento del lexer e del visitor, assenza di contaminazione dei commenti tra file omonimi, filtro `raw_purified` nei temi nativi e funzionamento della factory di servizi.
 
 Mantenere i test esistenti di `TranslationCatalogueBuilder` e `CatalogueDomainConverter` come copertura di regressione, senza modificarli se il loro comportamento resta invariato. Eseguire inoltre la riproduzione manuale con `temp.zip`, verificare la traduzione salvata e la rigenerazione delle e-mail.
 
 ## 6. Roadmap e avanzamento
 
-Le attività operative, la risoluzione del problema, la preparazione e apertura della issue, la rinomina del branch e la pubblicazione della PR sono gestite nel file [ROADMAP.md](ROADMAP.md), da aggiornare durante il lavoro. Ogni step richiede una verifica personale del codice prodotto da Codex e approvazione esplicita prima di procedere al successivo. I test e i controlli saranno eseguiti dall’utente, non da Codex.
+Le attività operative, la risoluzione del problema, la preparazione e apertura della issue, la rinomina del branch e la pubblicazione della PR sono gestite nel file [ROADMAP.md](ROADMAP.md), da aggiornare durante il lavoro. Gli Step 1, 2 e 3 richiedono revisione statica e approvazione prima di procedere; la revisione personale completa è riservata allo Step 4. I test e i controlli saranno eseguiti dall’utente, non da Codex.
 
-**Stato delle evidenze:** prova manuale sul tema `temp` riportata dall'utente; analisi del codice svolta staticamente da Codex. Contenuto del template verificato direttamente nello ZIP durante la redazione di questa nota. Step 1 implementato da Codex (due nuove classi e modifica a `translation.yml`), committato, ribasato e trasferito secondo quanto confermato dall’utente. Le correzioni successive sono state revisionate staticamente con esito positivo; lo Step 2 è da avviare. Restano da confermare l’approvazione personale dell’utente, il commit delle correzioni e la compatibilità runtime con le dipendenze di `develop`. Nessun test automatico o benchmark risulta eseguito. Issue e PR non ancora documentate come aperte.
+**Stato delle evidenze:** Step 1 e Step 2 implementati e revisionati staticamente con esito positivo. Le prove manuali riportate dall’utente confermano rilevamento, salvataggio, persistenza e rigenerazione delle traduzioni; lo Step 3 è da avviare. Nessun test automatico, PHPStan o benchmark risulta eseguito. Restano da confermare i commit delle ultime modifiche e da completare la revisione personale nello Step 4. Issue e PR non ancora aperte secondo quanto documentato.
+
+La documentazione `_note/` e il tema `mails/themes/temp/` possono essere tracciati temporaneamente; archiviare la documentazione e `temp.zip` fuori dal repository, eliminare entrambe le cartelle e ripristinare eventuali modifiche di prova ai temi nativi prima dello squash finale. Conservare le fixture necessarie ai test automatici.
