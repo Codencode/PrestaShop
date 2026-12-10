@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler;
 
 use PrestaShop\PrestaShop\Adapter\Domain\AbstractObjectModelHandler;
+use PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationStorage;
 use PrestaShop\PrestaShop\Adapter\ImageThumbnailsRegenerator;
 use PrestaShop\PrestaShop\Core\CommandBus\Attributes\AsCommandHandler;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Command\RegenerateThumbnailsCommand;
@@ -31,6 +32,7 @@ final class RegenerateThumbnailsHandler extends AbstractObjectModelHandler imple
         private readonly ImageTypeRepository $imageTypeRepository,
         private readonly LanguageRepositoryInterface $langRepository,
         private readonly ImageThumbnailsRegenerator $imageThumbnailsRegenerator,
+        private readonly ?ThumbnailRegenerationStorage $thumbnailRegenerationStorage = null,
     ) {
     }
 
@@ -41,6 +43,20 @@ final class RegenerateThumbnailsHandler extends AbstractObjectModelHandler imple
      * @throws RegenerateThumbnailsException
      */
     public function handle(RegenerateThumbnailsCommand $command): void
+    {
+        $lock = $this->thumbnailRegenerationStorage?->acquire();
+        try {
+            $this->thumbnailRegenerationStorage?->assertAvailable();
+            $this->regenerate($command);
+        } finally {
+            $lock?->release();
+        }
+    }
+
+    /**
+     * Keep the full synchronous pipeline under the same lock as AJAX batches.
+     */
+    private function regenerate(RegenerateThumbnailsCommand $command): void
     {
         // Get all languages
         $languages = $this->langRepository->findAll();

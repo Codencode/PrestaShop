@@ -9,7 +9,7 @@
 - Commit analizzato: `61a8cbef88aaecd49b7317a0add100785577ebf5`.
 - Documentazione iniziale: 10 dicembre 2026.
 - Verifica della base: HEAD di sviluppo `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`, che differisce dal commit analizzato soltanto per i quattro documenti; `develop` è ancora a `61a8cbef88aaecd49b7317a0add100785577ebf5`.
-- Stato: approfondimento approvato; step 2 implementato e revisionato staticamente. Test pertinenti creati/aggiornati, tutti da eseguire dall'utente; nessuna rigenerazione o prova runtime eseguita da Codex.
+- Stato: approfondimento approvato; step 2 e 3 implementati e revisionati staticamente. Test pertinenti creati/aggiornati, tutti da eseguire dall'utente; nessuna rigenerazione o prova runtime eseguita da Codex. Step 2: commit `bbeb6cb56dd`; step 3 consegnato con commit dedicato.
 - Dipendenze: verifica del 10 dicembre 2026 conclusa con 286 versioni installate corrispondenti al lockfile, senza pacchetti mancanti o aggiuntivi; precedente disallineamento risolto dall'aggiornamento dell'utente.
 - Tutti i percorsi dei documenti sono relativi alla root del repository, salvo diversa indicazione.
 
@@ -137,3 +137,5 @@ Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica.
 Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.
 
 L'ultima richiesta autorizza implementazione, test minimi non eseguiti, revisione statica, aggiornamento del contesto e un commit dedicato per ciascuno degli step 2 e 3. Procedere allo step successivo solo senza criticità statiche rilevanti. Lo step 4 è condizionato alla disponibilità residua determinabile: poiché Codex non può rilevarla, fermarsi dopo lo step 3. Nessun push, squash o amend; nessuna modifica alle dipendenze/lockfile, esecuzione autonoma di test o verifica funzionale.
+
+Stato della consegna: primitive e guardia sincrona disponibili; storage con prenotazione, progressivi, marker e liste pronto per il futuro processore. Nessun orchestratore di fasi, comando batch, endpoint AJAX o modale è stato introdotto. Le regole di fingerprint, paginazione e avanzamento restano da collegare negli step successivi.

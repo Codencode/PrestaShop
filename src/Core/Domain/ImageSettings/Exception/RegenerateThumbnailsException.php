@@ -15,4 +15,11 @@ use PrestaShop\PrestaShop\Core\Domain\Exception\DomainException;
  */
 class RegenerateThumbnailsException extends DomainException
 {
+    public const PROCESS_ALREADY_RUNNING = 1;
+    public const PROCESS_NOT_FOUND = 2;
+    public const PROCESS_FORBIDDEN = 3;
+    public const INVALID_SEQUENCE = 4;
+    public const PROCESS_INTERRUPTED = 5;
+    public const STATE_STORAGE_ERROR = 6;
+    public const CONTEXT_CHANGED = 7;
 }

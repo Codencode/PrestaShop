@@ -1,5 +1,17 @@
 # Analisi tecnica
 
+## Aggiornamento implementativo: step 3
+
+Implementato e revisionato staticamente dopo il commit `bbeb6cb56dd` dello step 2; nessun test eseguito. Nuovo `src/Adapter/Image/ThumbnailRegenerationStorage.php`, con pool PSR-6 e `LockFactory` Symfony, un solo record corrente, due liste e nessun nuovo framework di job. Codici degli errori aggiunti alla base `RegenerateThumbnailsException`, senza nuove classi di eccezione.
+
+- `acquire()` restituisce il lock da mantenere per l'intera richiesta e rilasciare in `finally`; tutti gli accessi allo stato richiedono il lock. `assertAvailable()` controlla la prenotazione anche nel percorso completo.
+- `start()` riserva il run senza elaborare immagini, riconosce l'avvio duplicato e pulisce solo il pool dati prima di un nuovo run. `beginBatch()` salva il marker prima degli effetti; un duplicato completato restituisce `inProgress=false` e il risultato memorizzato. Il futuro processore dovrà riconoscerlo e non elaborare immagini.
+- `completeBatch()` salva progresso/risultato e aggiorna l'attività; `cancel()` richiede il proprietario ma non il contesto iniziale. Marker orfani e contesto cambiato fermano il run senza replay. Cleanup delle liste prima del checkpoint terminale, così un errore non diventa un successo memorizzato.
+- Scadenza logica di 900 secondi; entry cache senza scadenza fisica, namespace e directory condivisi tra ambienti e kernel. Il completamento sotto lock può superare la scadenza d'ingresso. Stato non valido, lista mancante e scritture fallite causano errori di dominio.
+- Guardia iniettata nel gestore CQRS, con ultimo argomento opzionale per preservare i chiamanti a quattro argomenti; le istanze manuali senza guardia restano escluse dalla garanzia. CLI e BO via bus condividono la protezione, senza modifiche alla CLI.
+- Registrazioni in `services/adapter/image.yml` e `services/core/domain/image_settings.yml`. Nessun caricamento del container, query, test o verifica funzionale eseguiti da Codex.
+- Quattro test di integrazione mirati su cache/filesystem e lock reali, più un test unit del gestore prenotato. Creati/aggiornati e revisionati staticamente, tutti da eseguire. Fingerprint, enumerazione batch e fasi sono ancora step 4; API HTTP e modale sono successive.
+
 ## Aggiornamento implementativo: step 2
 
 Implementato e revisionato staticamente il 10 dicembre 2026; test non eseguiti. Le sezioni storiche sotto descrivono la base sorgente analizzata, non lo stato corrente dei difetti corretti.
@@ -250,7 +262,7 @@ La sostituzione atomica richiederebbe temporaneo nella stessa directory, verific
 
 ## 8. Esito dell'approfondimento: decisioni approvate
 
-L'utente ha approvato tutte le proposte residue dell'ultima revisione il 10 dicembre 2026: approfondimento progettuale completato, nessuna soluzione ancora implementata. Le scelte sono il riferimento modificabile per lo sviluppo. Segnalare e valutare semplificazioni concrete prima di procedere, applicando KISS, DRY, YAGNI, riutilizzo del core, standard PrestaShop e minimo impatto architetturale. Restano valide le alternative rinviate e le verifiche non ancora eseguite.
+L'utente ha approvato tutte le proposte residue dell'ultima revisione il 10 dicembre 2026: approfondimento progettuale completato. Lo stato implementativo successivo è indicato nelle sezioni iniziali di questo documento. Le scelte sono il riferimento modificabile per lo sviluppo. Segnalare e valutare semplificazioni concrete prima di procedere, applicando KISS, DRY, YAGNI, riutilizzo del core, standard PrestaShop e minimo impatto architetturale. Restano valide le alternative rinviate e le verifiche non ancora eseguite.
 
 | Punto | Evidenza verificata | Soluzione approvata e limite |
 |---|---|---|
@@ -289,4 +301,4 @@ La verifica riguarda i metadati delle versioni, non l'integrità di ogni file ve
 
 Codex revisiona staticamente codice e test e fornisce comandi esatti, prerequisiti e istruzioni manuali con risultati attesi. Non esegue autonomamente test automatici o verifiche funzionali: li esegue l'utente. Lo step 7 completa i test necessari e la revisione complessiva, raccogliendo gli esiti delle verifiche dell'utente. Distinguere sempre test creati/aggiornati, ancora da eseguire ed effettivamente eseguiti con esito verificato; le evidenze statiche non sono prove runtime né test superati.
 
-Confermare durante l'implementazione: compilazione dei container, firma finale delle classi nuove, capienza/tempi delle liste, resize e hook costosi, permessi comuni utente web/CLI, funzionamento della guardia opzionale tramite DI, errori cache e lock, timer e conteggi con modifiche concorrenti. Le verifiche runtime non sono state eseguite da Codex; non eseguire autonomamente test o benchmark. Lo step 2 è ora implementato e revisionato staticamente; lo step 3 è il successivo autorizzato. Test e verifiche funzionali restano dell'utente.
+Confermare durante l'implementazione: compilazione dei container, firma finale delle classi nuove, capienza/tempi delle liste, resize e hook costosi, permessi comuni utente web/CLI, funzionamento della guardia opzionale tramite DI, errori cache e lock, timer e conteggi con modifiche concorrenti. Le verifiche runtime non sono state eseguite da Codex; non eseguire autonomamente test o benchmark. Gli step 2 e 3 sono ora implementati e revisionati staticamente; lo step 4 resta futuro. Test e verifiche funzionali restano dell'utente.

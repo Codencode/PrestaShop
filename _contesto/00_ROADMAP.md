@@ -19,7 +19,7 @@ Leggere anche le istruzioni applicabili del repository. Verificare branch, commi
 
 ## Stato e checklist
 
-Stato attuale: step 2 implementato e revisionato staticamente; test creati/aggiornati ma non eseguiti. Validazione funzionale a carico dell'utente; nessun esito runtime dichiarato.
+Stato attuale: step 2 e 3 implementati e revisionati staticamente; test creati/aggiornati ma non eseguiti. Validazione funzionale a carico dell'utente; nessun esito runtime dichiarato. Step 2 committato in `bbeb6cb56dd`; step 3 accompagnato dal proprio commit dedicato.
 
 Verifica del 10 dicembre 2026: branch `improvement/batch-thumbnail-regeneration`, HEAD `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`; rispetto al `develop` analizzato cambia soltanto la documentazione. Working tree pulito prima di questo aggiornamento.
 
@@ -29,7 +29,7 @@ Ogni step implementativo (2–6) comprende solo i test realmente necessari, pref
 
 - [x] **Step 1 — Confermare la base e chiudere il progetto minimo:** analisi, documentazione, principi, dipendenze e approvazione delle soluzioni completati.
 - [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti:** implementazione e revisione statica completate; test e verifiche funzionali da eseguire dall'utente.
-- [ ] **Step 3 — Implementare stato temporaneo e mutua esclusione:** cache, lock, prenotazione e duplicati.
+- [x] **Step 3 — Implementare stato temporaneo e mutua esclusione:** implementazione e revisione statica completate; test e verifiche funzionali da eseguire dall'utente.
 - [ ] **Step 4 — Implementare selezione, cursori e fasi:** tutte le operazioni in batch.
 - [ ] **Step 5 — Esporre il protocollo HTTP:** endpoint AJAX di avvio, continuazione e annullamento.
 - [ ] **Step 6 — Implementare modale e client sequenziale:** avanzamento e interruzione.
@@ -38,7 +38,7 @@ Ogni step implementativo (2–6) comprende solo i test realmente necessari, pref
 
 Richiesta corrente: implementare sequenzialmente step 2 e 3 con commit separati; test e verifiche funzionali solo dell'utente, nessun push. Step 4 facoltativo solo con quota residua determinabile: Codex non può rilevarla e si fermerà dopo lo step 3.
 
-Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e casi manuali dello step 2 in `03_IMPLEMENTATION_PLAN.md`.
+Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e casi manuali degli step 2 e 3 in `03_IMPLEMENTATION_PLAN.md`.
 
 ## Criticità aperte
 
@@ -49,7 +49,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Step 3 — Implementare stato temporaneo e mutua esclusione**, dopo il commit dedicato dello step 2. Le verifiche runtime dello step 2 restano pendenti e non sono sostituite dalla revisione statica.
+**Step 4 — Implementare selezione, cursori e fasi**, in una successiva attività dopo la revisione dell'utente. Non avviato: quota residua non determinabile. Prima raccogliere gli esiti delle verifiche degli step 2 e 3; la revisione statica non sostituisce la validazione runtime.
 
 ## Manutenzione
 
