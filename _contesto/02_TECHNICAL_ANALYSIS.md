@@ -1,0 +1,282 @@
+# Analisi tecnica
+
+## Base dell'analisi e legenda
+
+Analisi statica del `develop` locale, commit `61a8cbef88aaecd49b7317a0add100785577ebf5`, svolta il 10 dicembre 2026. Non sono state eseguite rigenerazioni o prove runtime. Prima di implementare verificare eventuali differenze rispetto a questo commit.
+
+Verifica successiva, stessa data: branch corrente `improvement/batch-thumbnail-regeneration`, HEAD `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`; `develop` invariato. Il diff rispetto alla base sorgente contiene solo i quattro documenti `_contesto/`; working tree inizialmente pulito. Recepita la decisione sull'unità per immagine; dipendenze ora allineate come descritto sotto. Nessuna modifica ai sorgenti, test, commit o push in questa attività.
+
+**Verificato** indica evidenze nel codice; **Approvato** indica soluzioni accettate dall'utente, ancora da implementare; **Da verificare** indica verifiche e limiti aperti. Tutte le proposte residue dell'ultima revisione sono state approvate il 10 dicembre 2026. Requisiti e decisioni sono in [01_CONTEXT.md](01_CONTEXT.md); sequenza e file previsti in [03_IMPLEMENTATION_PLAN.md](03_IMPLEMENTATION_PLAN.md).
+
+## 1. Rigenerazione attuale: percorso verificato
+
+| File/classe | Metodi o responsabilità |
+|---|---|
+| `src/PrestaShopBundle/Form/Admin/Improve/Design/ImageSettings/RegenerateThumbnailsType.php` | `buildForm()`: dominio `image`, tipo `image-type`, switch `erase-previous-images`, inizialmente `false`. |
+| `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSettings/form-regenerate-thumbnails.html.twig` | Form POST, avvisi e dati della conferma. |
+| `admin-dev/themes/new-theme/js/pages/image-settings/index.ts` | Filtra i tipi in base al dominio; apre `ConfirmModal` e poi esegue il normale submit. Nessun batch o progresso. |
+| `src/PrestaShopBundle/Resources/config/routing/admin/improve/design/image_settings.yml` | Rotta POST `admin_image_settings_regenerate_thumbnails`, collegata a `AdminImages`. |
+| `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php` | `regenerateThumbnailsAction()`: legge il form, invia il comando, aggiunge flash, redirect. Permesso `update`. |
+| `src/Core/Domain/ImageSettings/Command/RegenerateThumbnailsCommand.php` | Costruttore con dominio, ID tipo e flag eliminazione; getters; nessun cursore. |
+| `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php` | `handle(): void`, orchestrazione sincrona. Il concreto è in Core, non in Adapter. |
+| `src/Core/Domain/ImageSettings/ImageDomain.php` | Enum `ALL`, `CATEGORIES`, `MANUFACTURERS`, `SUPPLIERS`, `PRODUCTS`, `STORES`; directory e ordine dei domini. |
+| `src/Adapter/ImageThumbnailsRegenerator.php` | Operazioni filesystem, resize, filigrana e placeholder. |
+
+Per ciascun dominio selezionato, il gestore legge i tipi applicabili tramite `ImageTypeRepository::findBy()` e svolge:
+
+1. `deletePreviousImages()`, se richiesto.
+2. `regenerateNewImages()`.
+3. `regenerateWatermark()`, soltanto per i prodotti.
+4. `regenerateNoPictureImages()`.
+
+La cancellazione è quindi preventiva **per dominio**, non una cancellazione iniziale di tutti i domini prima di qualunque generazione. Errori di generazione vengono convertiti in eccezioni; il flusso si ferma prima dei passaggi successivi. Il controller cattura `Exception` e mostra un messaggio.
+
+### Cancellazione
+
+`deletePreviousImages()`:
+
+- Scandisce la directory principale, comprese le miniature dei placeholder.
+- Seleziona i nomi dei tipi richiesti, le estensioni di `ImageFormatConfiguration::SUPPORTED_FORMATS` e gli eventuali suffissi `2x`.
+- Comprende nomi standard numerici e `_thumb`; i placeholder seguono l'espressione regolare corrente per l'ISO.
+- Nei prodotti itera tutte le immagini del database e scandisce le rispettive directory tramite `ProductImagePathFactory`.
+- Non filtra per shop e non esegue una ricerca generale delle directory orfane.
+- Non verifica il risultato di `unlink()`; restituisce `false` se la directory iniziale non esiste, ma il gestore ignora il valore restituito.
+
+La selezione delle miniature da eliminare non coincide con quella degli originali: nella directory principale può essere cancellata una miniatura riconosciuta anche se il suo originale manca. Non perdere questa semantica passando ai batch.
+
+`deleteImagesFromType()` è un'operazione distinta: visita ricorsivamente i percorsi ricevuti e usa già `ImageNotDeletedException` quando `unlink()` fallisce. Non sostituirla automaticamente alla cancellazione preventiva: selezione e attraversamento sono diversi.
+
+### Generazione
+
+`regenerateNewImages()`:
+
+- Nei domini non prodotto usa `scandir()` e originali che corrispondono alla regex corrente per `ID.jpg` o `ID_thumb.jpg`.
+- Nei prodotti usa `ProductImageRepository::iterateImagesForThumbnailGeneration()` e `ProductImagePathFactory`.
+- Genera soltanto destinazioni per cui `file_exists()` è falso.
+- Usa dimensioni e `imageFitment` del tipo, delegando a `ImageManager::resize()`.
+- Raccoglie errori per originali mancanti/vuoti o resize falliti.
+
+`src/Core/Image/ImageFormatConfiguration.php` mantiene i formati: JPG sempre incluso, più PNG/WebP/AVIF se configurati. La cancellazione considera tutti i formati supportati, anche quelli non più attivi; la generazione soltanto quelli attivi. Le varianti `2x` riconosciute dalla cancellazione non vengono ricreate dai cicli di generazione esaminati.
+
+`classes/ImageManager.php`:
+
+- `resize()` controlla sorgente e memoria, applica orientamento e fitment, genera e scrive l'immagine.
+- Il contenuto di un file con estensione `.jpg` può essere PNG in base a `PS_IMAGE_QUALITY`.
+- `write()` usa qualità configurate e scrive direttamente sulla destinazione.
+- Dopo la scrittura, `resize()` invoca `actionOnImageResizeAfter` con `dst_file` e `file_type`.
+
+Non aggiungere logica alternativa che deduca il contenuto soltanto dall'estensione o aggiri l'hook.
+
+### Filigrana e placeholder
+
+`regenerateWatermark()` esegue una query sui moduli attivi associati ad `actionWatermark`, poi ripercorre tutte le immagini prodotto. Invoca direttamente `hookActionWatermark` sul modulo, passando `id_image`, `id_product`, `image_type` (i tipi selezionati).
+
+Questa modalità non è equivalente a una generica chiamata `Hook::exec()`. Ordine, selezione dei moduli, numero di invocazioni e parametri vanno preservati. La fase viene eseguita anche se la generazione ha saltato miniature già presenti; non limitarla ai soli file appena creati senza dichiarare una modifica funzionale. Non assumere idempotenza dei moduli.
+
+`regenerateNoPictureImages()` considera tutti i tipi selezionati e tutte le lingue restituite dal repository. Cerca l'originale della lingua nel dominio, poi quello della lingua predefinita e infine `img/noimageavailable.jpg`. Genera soltanto placeholder mancanti nei formati attivi. Restituisce un booleano che indica la presenza di errori.
+
+### Timeout e criticità verificate
+
+- Il costruttore del rigeneratore tenta `max_execution_time = 7200`, legge il valore effettivo e registra l'ora di avvio.
+- Alcuni cicli di generazione e filigrana interrompono circa quattro secondi prima del limite PHP.
+- Cancellazione e placeholder non hanno un controllo temporale equivalente.
+- Questi controlli non proteggono dai timeout HTTP di web server/proxy.
+- `regenerateThumbnailsAction()` non controlla `isSubmitted()`/`isValid()` dopo `handleRequest()`. Omissione verificata; l'effetto complessivo sulle protezioni CSRF non è stato dimostrato con una prova runtime.
+- Cancellazioni fallite possono lasciare file vecchi che la generazione salta perché esistenti.
+- `file_exists()` non verifica l'integrità: file parziali prodotti da un'interruzione possono essere saltati alla ripresa.
+
+## 2. Importazione CSV: distinguere i percorsi
+
+### Percorso BO effettivamente attivo, verificato
+
+`src/PrestaShopBundle/Controller/Admin/Configure/AdvancedParameters/ImportController.php::importAction()` gestisce il primo form Symfony ma inoltra ancora al controller legacy tramite `forwardRequestToLegacyResponse()`. Il redirect alla nuova pagina di configurazione è commentato come WIP.
+
+Il percorso ordinario continua quindi con:
+
+- `controllers/admin/AdminImportController.php`: `ajaxProcessImport()`, `importByGroups()`, metodi per entità, `openCsvFile()` e `closeCsvFile()`.
+- `js/admin/import.js`: `importNow()`, inizializzazione e aggiornamento della modale, errori, conferma warning e flag di arresto.
+- `admin-dev/themes/default/template/controllers/import/modal_import_progress.tpl`: modale effettivamente usata dal percorso legacy.
+
+Il client invia POST sequenziali con `offset`, `limit`, `validateOnly`, `moreStep` e `crossStepsVars`. Inizia con cinque righe. Misura il tempo e adatta il limite verso cinque secondi, con crescita massima quattro volte e intervallo 5–100.
+
+Il server restituisce `doneCount`, `totalCount` al primo batch della fase, `isFinished`, errori/warning/informazioni e variabili da ritrasmettere. Il completamento usa il numero di righe elaborate rispetto al limite; può richiedere un'ulteriore richiesta se l'ultimo batch è pieno.
+
+Prima si valida, poi si importa. I warning di validazione richiedono conferma; gli errori interrompono la catena. Esistono ulteriori fasi, per esempio gli accessori, indicate con `oneMoreStep` e `moreStepLabel`. Sono presenti avvisi sulla dimensione del POST dovuti allo stato ritrasmesso.
+
+L'arresto imposta un flag e impedisce la prosecuzione tra batch; non annulla le scritture del batch in corso. Gli errori HTTP/JSON hanno una gestione distinta dagli errori funzionali.
+
+Limiti da non copiare: `openCsvFile()` rilegge le righe precedenti per raggiungere l'offset; il client incrementa l'offset di `limit`. Le immagini devono usare il cursore effettivo del server, specialmente quando il budget temporale termina prima del limite numerico.
+
+### Componenti presenti ma non collegati al percorso ordinario
+
+- `admin-dev/themes/new-theme/js/pages/import-data/Importer.ts`: orchestrazione della pagina Symfony; non confonderla con `js/admin/import.js`.
+- Nella stessa directory: `ImportProgressModal.js`, `ImportBatchSizeCalculator.ts`, `PostSizeChecker.ts`.
+- `src/Core/Import/Importer.php`, configurazioni e vecchi handler migrati: non usarli come base del nuovo sviluppo; il contesto `.ai/Component/Import/CONTEXT.md` li identifica come percorso deprecato/non attivato.
+- Nuovo motore: `src/Core/Import/Engine/`, `src/Core/Domain/Import/`, `src/Adapter/Import/Job/` e relativi handler.
+- Persistenza: `src/PrestaShopBundle/Entity/ImportJob.php`, `ImportJobStatus.php` e repository; comando `ImportJobPurgeCommand`.
+
+Nel motore nuovo, `ImportJobSequencer::run()` gestisce fasi e budget, porzioni fino a `MAX_UNITS_PER_STEP = 20`, persistenza dei cursori e controllo dello stato tra porzioni. `ContinueImportJobHandler` acquisisce il lock prima di caricare lo stato; `CancelImportJobHandler` usa transizioni condizionali. Il progresso deriva dalle fasi e dalla frazione della fase corrente. Si tratta di codice specifico dell'importazione, non di un framework di job già generico.
+
+### Riutilizzo ragionevole
+
+- `ConfirmModal` già usato dalla pagina immagini.
+- Meccanismo di POST sequenziali, arresto cooperativo e presentazione del progresso.
+- `ImportBatchSizeCalculator`: proprietà pubbliche consentono minimo uno senza cambiare i default CSV.
+- Template comune Bootstrap della modale, come usato da `src/PrestaShopBundle/Resources/views/Admin/Configure/AdvancedParameters/ImportDataConfiguration/Blocks/import_modal.html.twig`.
+- Componenti Symfony Cache e Lock già presenti.
+
+Non riutilizzare direttamente `Importer`, `ImportProgressModal` o il template legacy: includono selettori, fasi e azioni specifiche del CSV. Non generalizzarli in questa PR.
+
+## 3. Multistore, CLI e retrocompatibilità
+
+**Verificato:** l'iteratore delle immagini legge `image`, ordinato per `id_image`, senza join/filtro `image_shop`. I percorsi immagine sono condivisi; il comando non contiene `ShopConstraint`. Lingua predefinita, formati, qualità e moduli possono invece dipendere dal contesto/configurazione.
+
+**Approvato:** mantenere l'effetto globale sui file e il contesto iniziale tra richieste; rifiutare continuazioni con contesto cambiato. Non introdurre implicitamente un filtro shop. Per le impostazioni rilevanti valutare una firma della configurazione e un arresto se cambia: uno snapshot dei soli tipi/formati non congela le letture statiche di `ImageManager` o quelle dei moduli.
+
+`src/PrestaShopBundle/Command/RegenerateThumbnailsCommand.php` espone `prestashop:thumbnails:regenerate`, argomento `image`, `image-type` opzionale e `--delete`/`-d`. Invia lo stesso comando CQRS del BO e restituisce successo/errore sincroni. Preservare argomenti, opzioni, messaggi e codici d'uscita. Il rifiuto di una rigenerazione concorrente sarebbe una differenza intenzionale da documentare.
+
+Gli unici call site di produzione trovati per le quattro operazioni complete del rigeneratore sono nel gestore CQRS. I metodi restano comunque pubblici: considerare moduli/decoratori esterni. Estrarre primitive, lasciando i metodi completi effettivamente usati; non modificare le firme esistenti senza necessità.
+
+## 4. Stato temporaneo e protezione dell'esecuzione: progetto approvato
+
+### Componenti disponibili
+
+- `FilesystemAdapter` è già usato, per esempio, in `services/bundle/cache.yml` e `services/extra_property/common.yml`.
+- `services/adapter/import.yml` definisce `FlockStore` e `LockFactory` per l'importazione sotto `var/cache/locks/import`, fuori dalla cache del singolo ambiente.
+- `ImportJobLock` fornisce il pattern non bloccante. Non riutilizzare il servizio concreto con chiavi dell'importazione.
+- `src/Core/Util/CacheClearLocker.php` protegge la pulizia delle cache; non è il lock della rigenerazione.
+- `src/Adapter/Order/OrderCreationLock.php` usa lock MySQL nominativi per gli ordini: alternativa esistente, non componente direttamente riutilizzabile per questo processo.
+
+Pool filesystem dedicato, stato e lock fuori da `%kernel.cache_dir%`; scadenza per inattività e pulizia dei dati temporanei. Non usare la sessione: non coordina CLI/altri utenti e, in base all'handler, può trattenere un lock lungo. Non usare tabelle di configurazione come registro del processo né introdurre una tabella di job.
+
+**Precisazione approvata:** directory `%kernel.project_dir%/var/cache/thumbnail_regeneration/state` e `.../locks`, namespace esplicito comune a kernel e ambienti. Definire il pool come servizio `FilesystemAdapter`, senza includerlo nel clearer generale `cache.pool`; le due directory non vanno confuse o cancellate insieme durante un'esecuzione.
+
+**Verificato nel repository:** `config/defines.inc.php` colloca `_PS_CACHE_DIR_` in `var/cache/<env>/`; `LegacyCacheClearer` pulisce quella directory e `FilesystemKernelCacheClearer` il cache dir del kernel. `services.yml` importa `services/adapter/*.yml` in tutti gli ambienti Symfony. `bin/console` usa normalmente `AdminKernel`; il container FO legacy importa solo file selezionati e non `adapter/image.yml`. Non serve aggiungere i nuovi servizi al container FO legacy. Queste evidenze supportano un percorso esterno all'ambiente, non una garanzia contro cancellazioni manuali di tutta `var/cache/`.
+
+Dati minimi: identificativo casuale, dipendente proprietario, contesto, selezione iniziale, dominio/fase/cursore, massimo ID iniziale, contatori, scadenza, progressivo richiesta, batch in corso e ultima risposta. Liste di lavoro immutabili in elementi separati. Non salvare entità Doctrine o cronologie illimitate di messaggi.
+
+**Scadenza/cleanup approvati:** un solo record corrente, con `lastActivity` e scadenza logica dopo 15 minuti di inattività. Pool con lifetime fisico zero: le liste non devono scadere indipendentemente dallo stato in una rigenerazione lunga. Al massimo due liste del dominio corrente (originali non prodotto e cancellazione della directory principale); eliminarle a fine dominio/termine. Conservare logicamente l'ultima risposta terminale per 15 minuti. Prima di un nuovo avvio esplicito, sotto lock e senza prenotazione valida, pulire il pool dedicato e creare il nuovo stato. Nessun cron, nuovo comando di purge o sistema di chunk nella prima versione. A sito inattivo possono restare residui su disco fino al successivo avvio; non sono elaborazioni attive. Il numero di esecuzioni conservate è limitato a una, ma il volume della lista dipende dai file.
+
+Un singolo batch che superi 15 minuti rimane protetto dal lock: controllare la scadenza all'ingresso sotto lock, aggiornare `lastActivity` dopo un batch riuscito e non interpretare il trascorrere del tempo come revoca del processo ancora attivo. Il limite di inattività è una costante approvata, non un nuovo campo BO.
+
+### Concorrenza e duplicati
+
+- Una sola rigenerazione attiva per installazione, senza distinguere shop o domini.
+- Lock non bloccante per tutta la richiesta e prenotazione temporanea nello stato tra richieste.
+- Ogni avvio usa un identificativo riutilizzato nei retry; ogni continuazione un numero progressivo.
+- Sotto lock: verificare proprietario, contesto e sequenza; registrare il batch iniziato prima degli effetti; elaborare; salvare cursore e risposta prima di rispondere.
+- Duplicato dell'ultima richiesta completata: restituire la risposta conservata; richieste vecchie/future o estranee: rifiutare senza lavoro.
+- Il risultato terminale resta brevemente disponibile; una nuova esecuzione non deve consentire la riattivazione di richieste vecchie.
+- Se cache/stato mancano o scadono, non ricostruire automaticamente una fase di cancellazione.
+- Se un batch risulta iniziato ma non concluso e il lock non è più occupato, segnalare arresto anomalo; nessun replay automatico di watermark o altri effetti non idempotenti.
+
+La mutua esclusione non rende atomici filesystem, hook e salvataggio della cache: nessuna garanzia di esecuzione esattamente una volta dopo fatal error. Un errore di persistenza deve essere visibile e impedire la prosecuzione.
+
+**Protocollo minimo approvato:** l'avvio è preparatorio, senza cancellazioni/resize, e riserva il run. Il browser genera una chiave di avvio riutilizzata solo per lo stesso tentativo; il server restituisce il run e lo lega al dipendente. Le continuazioni contengono run, progressivo e limite; fase/cursore restano autoritativi sul server. L'avvio duplicato dello stesso tentativo restituisce lo stato corrente; un altro tentativo trova occupato. La garanzia di riconoscimento vale per il record corrente e la sua finestra di conservazione: non esiste uno storico illimitato delle chiavi. Dopo scadenza o sostituzione del record, vecchie continuazioni sono rifiutate; un nuovo avvio richiede un'azione esplicita, senza retry automatico del client.
+
+Scrivere e controllare il risultato del salvataggio del marker prima degli effetti. Se fallisce, non lavorare. Se fallisce il salvataggio finale, non mandare successo né ricostruire il cursore; il marker precedente rende il batch incerto. Anche stato illeggibile/schema invalido è errore, non una richiesta di ripartire. Restituire conflitto per lock occupato/fuori sequenza, errore di stato scaduto per run perso, errore server per persistenza fallita. Codici approvati come riferimento: 409, 410, 500; 422 per form invalido e 403 per permessi/CSRF. Adeguare il formato al comportamento effettivo degli attributi di sicurezza, evitando redirect HTML scambiati per JSON.
+
+Annullamento del proprietario consentito anche se il contesto/configurazione è cambiato: non esegue lavoro sulle immagini e deve poter liberare la prenotazione. Il client lo invia dopo la risposta corrente; se il lock è ancora occupato, non attende e non dichiara un annullamento già completato. Configurazione cambiata o errore funzionale rendono terminale il run; risposta completata conservata, nessuna cancellazione ricominciata.
+
+Anche il gestore CQRS sincrono deve acquisire lo stesso lock, verificare la prenotazione AJAX e rilasciare in `finally`. I percorsi diretti di moduli e altre operazioni sulle immagini non sono automaticamente protetti: definire e documentare il perimetro reale.
+
+**Compatibilità approvata:** il gestore sincrono non crea liste né uno stato di avanzamento; usa soltanto il lock comune e verifica la prenotazione. Un'eventuale dipendenza aggiuntiva nel suo costruttore può essere un ultimo parametro opzionale, preservando i quattro argomenti esistenti, con iniezione esplicita nella definizione DI. La costruzione manuale senza guardia resta fuori dalla garanzia di esclusione. Non introdurre service locator, setter globali o decorator del bus per aggirare il problema. Il grafo resta aciclico: handler batch → processore → rigeneratore/storage; handler sincrono → rigeneratore/storage; storage → pool/lock, mai verso i processori.
+
+**Limiti:** `FlockStore` e filesystem cache locale coordinano una macchina. Su più nodi servono entrambi gli store condivisi; sostituire solo il lock non basta. Non costruire infrastruttura distribuita nella prima PR e non presentare una garanzia multi-nodo non verificata. Upload, eliminazione dei tipi e invocazioni dirette dei moduli non partecipano automaticamente al lock. Anche una cancellazione esterna dello stato/lock non è un evento di ripresa trasparente.
+
+## 5. Paginazione, fasi e batch: progetto approvato
+
+Mantenere per dominio: cancellazione opzionale, generazione, watermark prodotti, placeholder. Saltare le fasi senza lavoro. Non richiamare l'intero comando a ogni batch.
+
+- Prodotti: query `ultimo_id < id_image <= massimo_id_iniziale`, ordine crescente e limite; conteggio iniziale. Nuovi upload oltre il massimo restano per una nuova esecuzione; il massimo non è uno snapshot transazionale e non congela modifiche/cancellazioni né inserimenti forzati sotto il massimo. Fine fase dall'esaurimento della query, non dal raggiungimento del conteggio iniziale; contatori presentati come previsione se i dati cambiano.
+- Altri domini: elenco iniziale dei soli originali in cache, comprendendo `_thumb`; cursore sull'elenco stabile. Non cambiare silenziosamente la regex degli originali durante l'estrazione.
+- Cancellazione principale: elenco dei file che corrispondono ai criteri attuali, anche senza originale. Cancellazione prodotti: batch sulle directory delle immagini censite. Non ampliare il cleanup agli orfani.
+- Watermark: cursore per immagine; tipi e parametri uguali al percorso attuale, dopo la generazione del dominio.
+- Placeholder: unità per tipo/lingua; generazione dei formati attivi e fallback invariati.
+
+### Alternative al manifest
+
+Un cursore sull'ultimo nome originale, ordinamento e nuova scansione a ogni richiesta evita gli spostamenti causati dalle miniature, ma ripete attraversamento e ordinamento. Con K batch e N file non offre un costo di scansione proporzionale al solo batch. Gli originali aggiunti/rimossi durante il processo non costituiscono uno snapshot stabile.
+
+Un offset sullo `scandir()` completo o sulla posizione di `DirectoryIterator` non è una soluzione stabile durante le mutazioni. Enumerare soltanto entità SQL cambia la selezione rispetto al filesystem.
+
+La proposta evita un file manifest dedicato, **non la lista di lavoro logica**: elenco in cache, scansionato una volta. Resta un costo di memoria/deserializzazione proporzionale agli originali; misurarlo su directory grandi. Anche l'enumerazione iniziale può essere costosa: non dichiarare l'intera procedura temporalmente limitata senza verifica.
+
+**Semplificazione approvata:** preparare gli elenchi solo all'ingresso nel dominio e prima delle sue cancellazioni; persistirli interamente prima di dichiarare la preparazione riuscita. Non serve un elenco prodotto globale. La scansione può classificare originali e file cancellabili nello stesso passaggio, conservando esattamente i filtri attuali. Dopo l'avvio distruttivo una lista mancante causa arresto, mai nuova enumerazione automatica. La preparazione è un passaggio visibile, eventualmente indeterminato, senza effetti sulle immagini; non può garantire un limite di cinque secondi. Nessun benchmark su cataloghi reali è stato eseguito: se questo costo risulta critico, serve una revisione mirata dell'enumerazione, non l'affermazione che la cache lo abbia eliminato.
+
+### Adattamento dinamico
+
+Riferimento CSV: obiettivo 5.000 ms, crescita massima ×4, limite 5–100. Soluzione approvata per le immagini: iniziare da una unità, minimo uno, massimo iniziale 100, reset per fase e limiti server non aggirabili dal client.
+
+Calcolare usando unità effettivamente elaborate e durata del batch, proteggendo il caso di durata nulla. Il cursore successivo arriva sempre dal server. Se il budget temporale viene raggiunto, è una normale fine batch, non un errore.
+
+**Unità iniziale concordata:** singola immagine sorgente con tutti i tipi e formati interessati. Il cursore di generazione identifica l'immagine o il nome originale, senza indici di tipo/formato; il contatore misura immagini elaborate, non resize. Anche per la filigrana l'unità è l'immagine, con tutti i moduli previsti nell'ordine e nella modalità attuali, preservando eventuali righe ripetute senza deduplicazioni o nuovi ordinamenti impliciti. Placeholder: tipo/lingua; cancellazione principale: file; cancellazione prodotti: immagine/directory. La decisione privilegia comportamento attuale dei prodotti, semplicità dello stato e riutilizzo.
+
+**Alternative valutate e rinviate:** sorgente/tipo, sorgente/tipo/formato e watermark immagine/modulo ridurrebbero il lavoro fra controlli temporali, ma richiedono sottocursori e contatori più complessi. Il codice esegue più resize/moduli per immagine: una singola immagine può superare il tempo obiettivo. Conservare il limite come rischio da verificare; introdurre una suddivisione più fine soltanto in presenza di una necessità concreta rilevata durante sviluppo/verifiche e dopo valutazione della modifica al piano. Nessun sottocursore preventivo, neppure per cancellazione prodotti, senza evidenza della necessità.
+
+Budget approvato: cinque secondi misurati dal processore batch con orologio monotono, controllati tra immagini/unità e con margine rispetto al limite PHP effettivo se finito. Il costruttore del rigeneratore imposta già un limite di due ore: non usarlo come misura del budget AJAX. Continuare finché resta budget, almeno una unità quando ammissibile; poi salvare il cursore effettivo. Il limite 1–100 resta server-side. Il budget è un obiettivo, non interrompe la singola immagine: resize e hook non sono preemptibili e non è garantita l'assenza di timeout. **Concordato:** lasciare invariati i controlli temporali del percorso sincrono esistente, anche durante l'estrazione delle primitive. Nessuna modifica del calcolatore CSV per il caso durata zero: saltare quel calcolo e mantenere il limite corrente; creare una nuova istanza a ogni fase per azzerare le misure.
+
+## 6. Modale, interruzione ed errori
+
+Soluzione approvata: modale coerente con il CSV, mostrando dominio, fase, barra e contatore della fase corrente, messaggi e pulsanti di arresto/chiusura. Non attribuire pesi arbitrari a cancellazione, resize e hook. Il 100% complessivo è raggiunto soltanto quando tutte le fasi sono concluse. Gestire il totale zero senza divisioni per zero; distinguere immagini esaminate e miniature create.
+
+Interruzione: disabilitare ulteriori invii, aspettare la risposta corrente, inviare annullamento per liberare la prenotazione. Nessun `abort()` HTTP usato come garanzia di arresto PHP. Se il browser scompare, interviene la scadenza della prenotazione; verificare che un batch ancora sotto lock non possa essere affiancato da un altro processo.
+
+Errori funzionali, errori HTTP/JSON e scadenza/perdita dello stato devono avere messaggi distinti. Non adottare retry automatici indiscriminati. Per minimo impatto mantenere l'arresto sugli errori reali, senza introdurre una nuova politica generale di skip-and-continue. Non mostrare messaggi di successo per cancellazioni o salvataggi falliti; inserire i testi come testo, non HTML arbitrario.
+
+## 7. Eliminazione preventiva e alternativa progressiva
+
+| Aspetto | Preventiva, mantenuta | Progressiva, rimandata |
+|---|---|---|
+| Front Office | Le miniature eliminate mancano fino alla ricreazione. | Le precedenti restano fino alla sostituzione riuscita. |
+| Ripresa | Le destinazioni mancanti individuano il residuo dopo cancellazione completata. | L'esistenza non distingue file vecchi da aggiornati; serve checkpoint o rigenerazione completa. |
+| Errore | Può lasciare una destinazione assente. | Con temporaneo e sostituzione corretta può conservare il vecchio file. |
+| Obsoleti | Elimina formati supportati disattivati e `2x` riconosciuti per i tipi selezionati. | Richiede cleanup esplicito dopo successo. |
+| Complessità | Minore, conserva la semantica attuale. | Overwrite, temporanei, pubblicazione, cleanup, checkpoint e hook. |
+
+La ripresa con eliminazione disattivata non garantisce un aggiornamento completo se la precedente cancellazione è stata interrotta: i vecchi file rimasti vengono saltati. Anche un file parziale già esistente può essere saltato. L'interfaccia/documentazione devono esplicitare questi limiti senza promettere ripresa precisa.
+
+La sostituzione atomica richiederebbe temporaneo nella stessa directory, verifica del risultato e sostituzione senza eliminare prima la destinazione. L'atomicità sarebbe per file, non per l'insieme dei formati, e dipenderebbe dal filesystem. `actionOnImageResizeAfter` riceverebbe il nome temporaneo; il watermark arriva successivamente sui nomi definitivi. Per questo la sostituzione progressiva non è una semplice reinterpretazione dello switch attuale.
+
+## 8. Esito dell'approfondimento: decisioni approvate
+
+L'utente ha approvato tutte le proposte residue dell'ultima revisione il 10 dicembre 2026: approfondimento progettuale completato, nessuna soluzione ancora implementata. Le scelte sono il riferimento modificabile per lo sviluppo. Segnalare e valutare semplificazioni concrete prima di procedere, applicando KISS, DRY, YAGNI, riutilizzo del core, standard PrestaShop e minimo impatto architetturale. Restano valide le alternative rinviate e le verifiche non ancora eseguite.
+
+| Punto | Evidenza verificata | Soluzione approvata e limite |
+|---|---|---|
+| Base del repository | HEAD aggiunge solo `_contesto/` al `develop` esaminato. | Analisi del sorgente ancora applicabile; annotare separatamente base sorgente e HEAD documentale. |
+| Servizi e container | Import globali dei servizi Symfony; CLI normalmente AdminKernel; FO legacy non carica `adapter/image.yml`. | Definizioni condivise sotto `services/adapter/image.yml`, handler nel dominio esistente; nessun caricamento FO legacy. Iniezioni esplicite; verifica del container prevista, non eseguita. |
+| Integrazione HTTP/CQRS | `.ai/Component/Controller/CONTEXT.md` richiede il bus per le scritture. L'importazione Symfony contiene un servizio chiamato direttamente, ma è il percorso non attivato/deprecato. | Tre comandi/handler sottili per avvio, batch, annullamento, risultato scalare tipizzato comune. Nessun nuovo aggregato. Più file rispetto al piano iniziale, ma conformità alle istruzioni; non assumere un'eccezione basandosi sul CSV non attivo. |
+| Scadenza e pulizia | La pulizia dell'ambiente non include la directory proposta; il pool dedicato può usare lifetime zero come altri pool esistenti. | Scadenza logica 15 minuti, nessun TTL autonomo delle liste, cleanup esplicito del solo pool dati. Residui possibili finché non arriva un nuovo avvio. |
+| Lock BO/CLI | Il lock import è non bloccante; la CLI cattura già `Exception` intorno al comando. | Guardia comune all'ingresso del gestore completo, `finally`; costruttore preservato con dipendenza opzionale iniettata da DI. Istanza manuale senza guardia e upload esterni esclusi. |
+| Duplicati/errore cache | Salvataggio del progresso separato dagli effetti sulle immagini; nessuna transazione comune. | Marker persistito prima del lavoro, ultimo risultato dopo; batch incerto terminale senza replay. Identificazione dei duplicati limitata al record corrente, non storica. |
+| Liste e paginazione | Filesystem diverso da SQL; il filtro di cancellazione non richiede un originale. | Due liste massime per dominio e cursore SQL per prodotti; deserializzazione delle liste ancora lineare. Nessuna misura prestazionale, chunk/file manifest rinviati salvo evidenze. |
+| Unità e budget | Cicli annidati tipi/formati e filigrana per più righe modulo. | Concordato: un'immagine con tutti i tipi/formati o tutti i moduli; nessun sottocursore iniziale. Approvati: cinque secondi e limite 1–100. Controlli sincroni invariati, possibile superamento dell'obiettivo da parte di una sola immagine. |
+| Configurazione/multistore | `ShopContext` espone constraint, ID shop rappresentativo e gruppo; `Configuration` usa fallback di contesto. `ImageManager` legge chiavi statiche. | Confrontare prima dei batch constraint e shop rappresentativo, chiavi core e metadati sotto elencati; arresto se cambiano, senza forzare un contesto storico. Annullamento comunque possibile. |
+| Test e compatibilità | I tre test attuali del gestore mockano il rigeneratore e provano solo categorie senza eliminazione. | Negli step 2–6 estendere i test esistenti o aggiungere solo i casi minimi per funzionalità nuove e rischi concreti; revisione statica di Codex, comandi e istruzioni per esecuzione dell'utente. Step 7: completamento necessario e revisione complessiva. Nessun test creato o eseguito nella progettazione. |
+
+### Firma minima della configurazione approvata
+
+Confrontare valori effettivi nel contesto iniziale di `PS_IMAGE_FORMAT`, `PS_IMAGE_QUALITY`, `PS_PNG_QUALITY`, `PS_JPEG_QUALITY`, `PS_WEBP_QUALITY`, `PS_AVIF_QUALITY`, `PS_IMAGE_GENERATION_METHOD`, `PS_LANG_DEFAULT`; tipi selezionati con ID, nome, dimensioni, fitment e domini; lingue con ID/ISO. Usare array scalari canonici, nessuna entità serializzata o nuova classe generica di fingerprint. Confrontare l'elenco completo applicabile se la selezione è «tutti», per rilevare anche nuovi tipi. Ricostruire i dati effettivi a ogni richiesta, prima degli effetti, preservando i fallback; non usare un hash delle sole chiavi esplicite di uno shop.
+
+Per il watermark, acquisire la lista all'ingresso della fase e verificarne la composizione prima dei batch, preservando molteplicità e ordine di esecuzione acquisito. Nessuna firma universale delle configurazioni dei moduli: resize hook e watermark possono leggere dati arbitrari. Non congelare né scansionare le configurazioni di tutti i moduli. Cambiamenti ai sorgenti, agli hook o al codice durante un batch restano una concorrenza esterna non atomica; documentare il limite, senza promettere isolamento.
+
+### Validazione, cancellazione e compatibilità: precisazioni
+
+Confermata l'opportunità di correggere entrambe nella prima PR. Per il form aggiungere controlli di validità prima di leggere/eseguire; nessuna migrazione del form rigenerazione al sistema delle configurazioni key/value, perché non salva una configurazione. Permesso `update` di `AdminImages` preservato anche se lo switch cancella file; non aggiungere silenziosamente un requisito `delete` diverso da quello attuale. CSRF e proprietà del run verificati a ogni azione; sicurezza demo da applicare secondo le convenzioni BO.
+
+La mancanza di directory resta errore nel flusso completo, dove la generazione già fallisce; non serve un nuovo albero di eccezioni. Non anticipare il controllo degli originali nel ramo non prodotto quando tutte le destinazioni esistono: oggi vengono saltate prima di tale verifica. Non saltare il watermark soltanto perché non ci sono nuovi resize o perché l'elenco dei tipi è vuoto: l'array passato ai moduli fa parte del comportamento attuale. Il refactoring non deve aggiungere nuove deduplicazioni, filtri shop o validazioni delle coppie dominio/tipo senza dichiararle.
+
+### Dipendenze locali: criticità risolta, verifica delle versioni
+
+**Verificato il 10 dicembre 2026 dopo l'aggiornamento dell'utente:** confronto completo per nome/versione fra `composer.lock` (`packages` e `packages-dev`) e `vendor/composer/installed.json`. Tutti i 286 pacchetti previsti risultano installati nella versione richiesta, senza pacchetti mancanti, versioni discordanti o pacchetti aggiuntivi. In particolare `symfony/cache` è v6.4.52 e `symfony/lock` v6.4.51 in entrambi i file. Il precedente vendor v6.4.50 era disallineato; la criticità ambientale è ora **risolta**.
+
+La verifica riguarda i metadati delle versioni, non l'integrità di ogni file vendor, i requisiti della piattaforma o il funzionamento runtime. Nessuna installazione, modifica di dipendenze/lockfile o esecuzione di test in questa attività. Le precedenti letture ausiliarie del vendor illustravano deserializzazione completa, scrittura tramite temporaneo, `prune()` esplicito e lock `FlockStore` senza scadenza temporale; non sostituiscono le verifiche implementative. L'esclusione proposta non dipende dall'atomicità multi-elemento della cache: tutti gli accessi partecipano al medesimo lock e controllano gli esiti delle scritture.
+
+### Verifiche rinviate, non punti dichiarati risolti con misure
+
+**Strategia aggiornata e concordata:** negli step 2–6 creare o aggiornare esclusivamente test semplici, mirati e realmente necessari ai comportamenti modificati e ai rischi concreti di regressione, riutilizzando infrastrutture PrestaShop. Gli elenchi dell'analisi sono rischi da valutare, non una richiesta di testare ogni combinazione. Evitare mock complessi, framework o astrazioni dedicate, duplicazioni e copertura fine a sé stessa; preferire il livello minimo sufficiente, con file/lock reali soltanto quando necessari.
+
+Codex revisiona staticamente codice e test e fornisce comandi esatti, prerequisiti e istruzioni manuali con risultati attesi. Non esegue autonomamente test automatici o verifiche funzionali: li esegue l'utente. Lo step 7 completa i test necessari e la revisione complessiva, raccogliendo gli esiti delle verifiche dell'utente. Distinguere sempre test creati/aggiornati, ancora da eseguire ed effettivamente eseguiti con esito verificato; le evidenze statiche non sono prove runtime né test superati.
+
+Confermare durante l'implementazione: compilazione dei container, firma finale delle classi nuove, capienza/tempi delle liste, resize e hook costosi, permessi comuni utente web/CLI, funzionamento della guardia opzionale tramite DI, errori cache e lock, timer e conteggi con modifiche concorrenti. Queste verifiche non autorizzano ora sorgenti, installazioni, benchmark o test. Il prossimo step è il 2 del piano: estrazione delle primitive e correzione dei difetti direttamente coinvolti, soltanto dopo autorizzazione all'implementazione.

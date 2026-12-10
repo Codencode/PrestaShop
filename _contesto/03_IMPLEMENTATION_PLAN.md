@@ -1,0 +1,203 @@
+# Piano di implementazione
+
+## Stato e riferimenti
+
+Piano per `develop`, basato sul commit sorgente `61a8cbef88aaecd49b7317a0add100785577ebf5`. Branch corrente `improvement/batch-thumbnail-regeneration`, HEAD documentale `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`; nessuna differenza nei sorgenti. **Non implementato.** Tutte le proposte progettuali residue approvate dall'utente il 10 dicembre 2026; approfondimento completato. Dipendenze allineate; test e verifiche runtime sotto sono previsti, non eseguiti. Nessun nuovo commit o push.
+
+Leggere [00_ROADMAP.md](00_ROADMAP.md), [01_CONTEXT.md](01_CONTEXT.md) e [02_TECHNICAL_ANALYSIS.md](02_TECHNICAL_ANALYSIS.md) prima di applicare il piano. I nomi delle nuove classi sono proposti; adattarli alle convenzioni locali senza ampliare lo scope.
+
+Il piano è modificabile: applicare KISS, DRY, YAGNI e gli altri principi di `01_CONTEXT.md`. Ogni nuova classe, servizio, metodo o dipendenza richiede una giustificazione concreta. Segnalare e valutare semplificazioni prima di procedere; nessun refactoring accessorio, astrazione preventiva o estensione dello scope senza approvazione.
+
+**Test minimi per step:** ogni step implementativo (2–6) comprende creazione o aggiornamento dei soli test realmente necessari a funzionalità introdotte e rischi concreti di regressione, preferendo i test esistenti. Codex revisiona staticamente codice e test, senza eseguire autonomamente test o verifiche funzionali. Fornisce all'utente comandi esatti, directory di lavoro, prerequisiti e indicazioni manuali con risultati attesi. Usare infrastrutture PrestaShop, test semplici e manutenibili; evitare duplicazioni, mock complessi, astrazioni dedicate superflue e copertura fine a sé stessa. L'utente esegue le verifiche; registrare separatamente preparazione, esecuzione pendente ed esiti verificati. Gli otto step non cambiano e questa regola vale anche allo step 7.
+
+## Strategia
+
+Separare tre responsabilità: primitive di elaborazione condivise, orchestrazione batch, conservazione/protezione dello stato temporaneo. Il percorso sincrono continua a usare i propri metodi completi, delegando alle medesime primitive del batch.
+
+Il BO aggiunge avvio, continuazione e annullamento POST. Non convertire il comando CQRS esistente in un comando parziale e non creare un framework generico di job. **Soluzione approvata:** tre piccoli comandi e relativi handler invocano il processore, con un unico risultato tipizzato condiviso. `.ai/Component/Controller/CONTEXT.md` richiede il bus per le scritture. Le classi aggiuntive rispondono a questa convenzione, non all'introduzione di un aggregato `ImportJob`; eventuali semplificazioni concrete vanno segnalate e valutate prima di procedere.
+
+Per dominio preservare: eliminazione opzionale completa del dominio, generazione, watermark prodotti, placeholder. Aggiungere una preparazione senza effetti sulle immagini per creare le liste del dominio corrente. Una richiesta elabora una fase alla volta, facilitando cursori, contatori e adattamento della dimensione. Il passaggio di fase è registrato lato server, non dedotto dal browser.
+
+## Sequenza delle attività
+
+### 1. Confermare la base e chiudere il progetto minimo
+
+- **Completato staticamente:** branch, commit, pulizia iniziale, confronto con `develop`, call site, servizi, test e istruzioni pertinenti. Sorgenti invariati; solo documentazione nel commit aggiuntivo.
+- **Soluzioni approvate:** directory, scadenza logica e cleanup; protocollo di concorrenza/duplicati; unità e budget; controllo della configurazione; integrazione CQRS e compatibilità.
+- **Concordato:** singola immagine con tutti i tipi/formati come unità iniziale, singola immagine anche per la filigrana, controlli temporali sincroni invariati e principi guida. Nessuna suddivisione più fine prima di una necessità concreta.
+- **Approvazione registrata:** tutte le proposte residue delle sezioni 4, 5 e 8 dell'analisi tecnica, comprese integrazione CQRS, scadenze e guardia BO/CLI. Lo step 1 è completato; restano le verifiche da svolgere negli step implementativi.
+- **Rinviato alle verifiche implementative:** compilazione dei container, capienza/tempi degli elenchi, costo singolo resize/hook e permessi web/CLI. È stata verificata la configurazione sorgente dei container, non il loro avvio.
+- **Criticità ambientale risolta:** dopo l'aggiornamento dell'utente, le versioni di tutti i 286 pacchetti installati corrispondono al lockfile, senza mancanti o aggiuntivi. Cache v6.4.52 e Lock v6.4.51 allineati; nessuna modifica a dipendenze/lockfile in questa attività. Rimangono future le verifiche runtime/piattaforma.
+
+**Prossimo step: 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti.** Le attività 2–8 sono future: l'approvazione del progetto non autorizza la loro implementazione nella richiesta corrente, limitata ai documenti. Non scrivere scaffolding, test o sorgenti.
+
+### 2. Estrarre le primitive e correggere i difetti direttamente coinvolti
+
+- Estrarre dai cicli del rigeneratore le operazioni per sorgente, immagine watermark, placeholder tipo/lingua e file/gruppo di cancellazione.
+- Per generazione e filigrana completare tutti i tipi/formati o tutti i moduli dell'immagine prima di avanzare il cursore. Preservare ordine/modalità delle invocazioni e lasciare invariati i controlli temporali del percorso sincrono, compresa la loro collocazione nei cicli esistenti.
+- Riutilizzare path factory, `ImageManager::resize()`, formati, fitment e selezione dei file esistenti.
+- Mantenere le firme e il percorso effettivo dei metodi pubblici completi; evitare copie dei cicli di resize in un secondo servizio.
+- Verificare gli esiti di cancellazione, riutilizzando `ImageNotDeletedException` dove appropriato. Un file già scomparso non deve provocare un errore spurio; un file che rimane non eliminabile deve fermare il processo.
+- Gestire nel chiamante il `false` restituito dal metodo di cancellazione esistente.
+- Aggiungere `isSubmitted()`/`isValid()` al percorso del form esistente. Preservare scelta iniziale dello switch e semantica dei campi.
+- **Test dello step:** aggiornare prioritariamente i test del gestore; aggiungere solo i casi mancanti necessari per preservare generazione/selezione e verificare cancellazione fallita e form invalido. Revisione statica, comandi mirati e istruzioni all'utente; nessuna esecuzione autonoma o duplicazione delle coperture esistenti.
+
+### 3. Implementare stato temporaneo e mutua esclusione
+
+- Pool filesystem in `var/cache/thumbnail_regeneration/state` e lock in `var/cache/thumbnail_regeneration/locks`, namespace indipendente da ambiente/kernel; niente tag di pulizia generale del pool. Nessuna tabella, sessione o servizio concreto dell'importazione.
+- Lifetime fisico zero, prenotazione con `lastActivity` e scadenza logica di 15 minuti; stessa finestra approvata per l'ultima risposta terminale. Nessuna durata massima della rigenerazione mentre arrivano batch validi.
+- Solo il record corrente e le due liste del dominio corrente. Rimozione liste dopo il dominio/termine; pulizia del pool dedicato prima di un nuovo avvio esplicito, sotto lock e senza prenotazione attiva. Residui possibili fino al prossimo avvio, senza cron/purge dedicato.
+- Una sola rigenerazione attiva per installazione; prenotazione tra richieste e lock non bloccante durante l'intera richiesta operativa.
+- Validare proprietà dell'esecuzione, contesto, scadenza e progressivo sempre sotto lock.
+- Registrare l'inizio del batch prima degli effetti; registrare risultato e cursore prima della risposta HTTP.
+- Restituire l'ultima risposta ai duplicati completati, senza rieseguire; rifiutare richieste fuori sequenza o estranee.
+- Se il batch precedente resta incerto, interrompere con messaggio esplicito; non ritentare automaticamente filigrane.
+- Conservare brevemente la risposta terminale e rilasciare la prenotazione al termine/annullamento; prevedere scadenza per browser scomparso.
+- Fare partecipare il gestore sincrono alla stessa protezione, senza alterare la sua natura sincrona. Rilasciare in `finally`.
+- Per preservare costruzioni dirette esistenti, proporre l'ultima dipendenza del gestore opzionale con iniezione esplicita da YAML; le istanze manuali senza guardia non sono coordinate. La CLI già cattura l'eccezione e restituisce errore: nessuna modifica prevista alla sua classe.
+- Tutti gli accessi allo stato, anche avvio/annullamento, usano il medesimo lock. Non revocare un processo ancora sotto lock perché ha superato la scadenza logica; aggiornare l'attività a fine batch riuscito.
+- Cache mancante/illeggibile o lista persa: rifiuto della continuazione, mai ricostruzione dopo effetti distruttivi. Salvataggio pre-batch fallito: zero effetti; salvataggio finale fallito: errore e batch incerto, senza successo o replay.
+- La deduplicazione riguarda solo il run corrente: nessuno storico illimitato. Un vecchio run sostituito/scaduto non riparte tramite continuazione; nuovi avvii solo espliciti, senza retry automatici del client.
+- **Test dello step:** creare/aggiornare pochi casi mirati che dimostrino esclusione concorrente e assenza di replay distruttivo dopo duplicati o stato incerto. Aggiungere casi di scadenza/persistenza soltanto dove rappresentano rischi distinti non già coperti. Nessuna simulazione articolata: lock reale solo se necessario, con infrastruttura esistente. Revisione statica e comandi per l'utente, senza esecuzione autonoma.
+
+Non dichiarare supporto multi-nodo sulla base del solo `FlockStore`. Per distribuirlo servono stato e lock entrambi condivisi; predisporre soltanto la possibilità di configurarli senza implementare nuova infrastruttura.
+
+### 4. Implementare selezione, cursori e fasi
+
+- Prodotti: massimo ID iniziale, conteggio e query limitate per ID crescente; conservare l'iteratore completo esistente per gli altri chiamanti.
+- Domini non prodotto: elenco iniziale degli originali nel pool, con `_thumb`, separato dallo stato aggiornato a ogni batch.
+- Cancellazione nella directory principale: elenco dei file riconosciuti dalle regole attuali, inclusi quelli senza originale e i placeholder.
+- Cancellazione prodotti: batch sulle directory delle immagini censite; nessun cleanup generale degli orfani.
+- Generazione: creare solo le destinazioni mancanti; completamento da cursore effettivo, non da `offset + limite`.
+- Watermark: fase separata per tutte le immagini previste, stessi moduli e parametri, dopo la generazione.
+- Placeholder: suddivisione tipo/lingua, stessi fallback e formati.
+- Totali calcolati una volta quando possibile; fase vuota saltata senza loop o divisioni per zero.
+- Budget numerico e temporale server; fine del budget come normale risposta parziale. Preservare i limiti del flusso sincrono.
+- Verificare il contesto iniziale e le modifiche a impostazioni/tipi rilevanti prima di scrivere. Non simulare uno snapshot che `ImageManager` o i moduli non rispettano.
+- Unità concordata per generazione: immagine sorgente con tutti i tipi/formati; cursore limitato all'immagine/nome originale e contatori per immagini. Watermark: immagine con tutti i moduli nell'ordine attuale, preservando eventuali ripetizioni e modalità di invocazione. Placeholder: tipo/lingua; cancellazione: file o directory prodotto. Nessun sottocursore iniziale.
+- Budget iniziale cinque secondi monotoni, con margine sul limite PHP se finito; limite server 1–100 e almeno una unità quando ammissibile. Conteggio iniziale non autoritativo se il dataset SQL cambia: completamento dall'esaurimento della selezione, non dal contatore.
+- Il budget AJAX approvato è verificato tra immagini: una sola immagine può superarlo. Conservare sorgente/tipo, sorgente/tipo/formato e immagine/modulo come alternative da valutare soltanto in caso di necessità concreta emersa da sviluppo e verifiche, prima di cambiare il piano. Non modificare per questo i controlli temporali sincroni.
+- Per la firma core usare le otto chiavi, i tipi e le lingue elencati nell'analisi; confrontare constraint e shop rappresentativo senza applicare filtri shop alle immagini. Configurazioni arbitrarie dei moduli e mutazioni degli originali restano fuori dall'isolamento.
+- Non aggiungere chunking delle liste, cursori persistenti di directory o snapshot transazionali SQL senza una necessità dimostrata. La preparazione e la deserializzazione restano costi da verificare.
+- **Test dello step:** creare/aggiornare i casi minimi per avanzamento senza salti/ripetizioni e preservazione delle fasi, riutilizzando i casi filesystem dello step 2. Aggiungere solo regressioni concrete per filigrana, placeholder o contesto che le modifiche espongono; non verificare la struttura dei cicli. Revisione statica e comandi per l'utente, senza esecuzione autonoma.
+
+### 5. Esporre il protocollo HTTP
+
+- Aggiungere tre azioni POST sottili: avvio, continuazione batch e annullamento.
+- Preservare rotta e comportamento del POST sincrono esistente come percorso disponibile.
+- Verificare permessi `AdminImages` e protezione CSRF; all'avvio validare il form, nelle richieste successive token, run e proprietario.
+- Non accettare percorsi filesystem arbitrari dal client; ricavare directory e nomi dalle selezioni validate.
+- Restituire una forma JSON coerente: run, progressivo, stato, dominio, fase, contatori, unità effettive, cursore/progressione server e messaggi del batch.
+- Distinguere conflitto, form invalido, stato scaduto, errore funzionale e risposta tecnica. Fissare i codici HTTP durante l'implementazione.
+- Non ritrasmettere al browser liste complete o oggetti interni; nessuna dipendenza da `crossStepsVars` del CSV.
+- Codici approvati come riferimento: 409 conflitto, 410 run perso/scaduto, 422 form invalido, 403 permessi/CSRF, 500 persistenza/errore interno. Verificare che gli attributi di sicurezza non producano redirect HTML nel percorso JSON.
+- Mantenere il permesso `update` di `AdminImages` anche per l'eliminazione, come oggi. Valutare `DemoRestricted` coerentemente con le altre azioni mutanti; nessuna migrazione di questo form operativo al sistema delle configurazioni.
+- Consentire l'annullamento del proprietario anche dopo cambio di shop/configurazione, perché non produce lavoro sulle immagini. In caso di lock occupato non dichiarare l'annullamento completato.
+- **Test dello step:** creare/aggiornare i casi essenziali del contratto degli endpoint e del rifiuto di richieste non valide/non autorizzate, riutilizzando quanto coperto allo step 2. Non duplicare la matrice di storage dello step 3. Revisione statica e comandi per l'utente, senza esecuzione autonoma.
+
+### 6. Implementare modale e client sequenziale
+
+- Riutilizzare `ConfirmModal` per la conferma iniziale.
+- Creare il contenuto della modale attraverso il template comune Bootstrap, coerente con il CSV, senza riutilizzarne selettori e azioni specifici.
+- Mostrare dominio, fase, contatore e barra della fase corrente; successo solo alla fine di tutte le fasi.
+- Riutilizzare `ImportBatchSizeCalculator` con minimo uno, massimo iniziale 100 e obiettivo 5.000 ms. Reset a ogni fase, crescita massima ×4, durata nulla gestita.
+- Nessuna modifica al calcolatore CSV: nuova istanza a ogni fase e, se durata nulla o fase senza unità, mantenere il limite invece di invocare il calcolo che oggi solleva un errore.
+- Calcolare il limite successivo sulle unità effettive e usare sempre l'avanzamento restituito dal server.
+- Una sola richiesta operativa in corso; disabilitare doppio avvio e invii ripetuti. Le protezioni client non sostituiscono quelle server.
+- Interruzione: attendere il batch corrente, non inviarne altri, annullare la prenotazione; indicare l'attesa nell'interfaccia.
+- Mostrare errori HTTP/JSON e funzionali senza retry indiscriminati né HTML non controllato.
+- Conservare l'arresto sugli errori reali; non introdurre una nuova modalità generale di prosecuzione.
+- **Test dello step:** con gli strumenti frontend/UI esistenti creare/aggiornare solo i casi necessari per sequenzialità, interruzione e gestione dell'errore; verificare il dimensionamento solo per logica nuova non coperta dal componente riusato. Niente nuovo framework, mock complessi o test della sola struttura DOM. Revisione statica, comandi e brevi istruzioni manuali per l'utente; nessuna esecuzione autonoma.
+
+### 7. Verificare e chiudere
+
+Completare solo le lacune di test realmente necessarie dopo i casi creati/aggiornati negli step 2–6 e svolgere la revisione statica complessiva. Preparare comandi e istruzioni essenziali per flussi BO/CLI, integrazione, regressioni e verifiche funzionali/manuali; l'esecuzione rimane esclusivamente dell'utente. Non presumere che i test dei passi precedenti siano stati eseguiti, non duplicarli né richiedere riesecuzioni senza un rischio concreto.
+
+Registrare test creati/aggiornati e revisione statica separatamente dai comandi forniti ancora da eseguire e dai risultati effettivamente verificati tramite riscontri dell'utente. Nessun test può risultare superato sulla sola base della revisione statica. Esaminare il diff e ogni variazione rispetto alla semantica precedente. Nessuna modifica di lockfile, configurazioni locali o codice estraneo.
+
+Aggiornare roadmap e contesto al completamento di ogni attività. Predisporre una sintesi dei risultati che possa entrare nella PR. Non aprire PR, fare commit o push senza relativa autorizzazione.
+
+### 8. Rimuovere la documentazione temporanea
+
+Ultima attività, dopo tutte le verifiche e prima della preparazione definitiva della PR: rimuovere `_contesto/`. Trasferire prima nella sintesi della PR le informazioni necessarie al revisore. Non escludere la directory tramite Git e non rimuoverla durante l'attuale aggiornamento documentale.
+
+## Mappa dei file prevista
+
+I prefissi `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSettings/` e `src/PrestaShopBundle/Resources/config/` sono abbreviati nella tabella soltanto dove indicato.
+
+| Stato | Percorso | Responsabilità |
+|---|---|---|
+| Nuovo, nome proposto | `src/Adapter/Image/ThumbnailRegenerationProcessor.php` | Orchestrazione di avvio/fasi/batch/annullamento, senza logica HTTP o framework generico. |
+| Nuovo, nome proposto | `src/Adapter/Image/ThumbnailRegenerationStorage.php` | Pool temporaneo, prenotazione, lock e controllo delle richieste; protezione condivisa con il percorso sincrono. |
+| Nuovi, previsti dal piano approvato | `src/Core/Domain/ImageSettings/Command/StartThumbnailRegenerationCommand.php`, `RegenerateThumbnailsBatchCommand.php`, `CancelThumbnailRegenerationCommand.php` | Dati scalari delle tre intenzioni; nessun framework di job o modifica del comando completo esistente. |
+| Nuovi, previsti dal piano approvato | Handler corrispondenti sotto `src/Core/Domain/ImageSettings/CommandHandler/`, con interfacce secondo le convenzioni del dominio | Adapter sottili verso il processore, attributo `AsCommandHandler`, senza chiamate tra handler. |
+| Nuovo, previsto dal piano approvato | `src/Core/Domain/ImageSettings/QueryResult/ThumbnailRegenerationState.php` | Unico risultato tipizzato a proprietà scalari per risposte di avvio/batch/annullamento, come il pattern di stato dell'importazione; nessuna query aggiuntiva necessaria. |
+| Modifica | `src/Adapter/ImageThumbnailsRegenerator.php` | Primitive condivise e metodi completi preservati; errori di cancellazione. |
+| Modifica | `src/Adapter/Product/Image/Repository/ProductImageRepository.php` | Query paginata, conteggio e massimo ID; nessun filtro shop nuovo. |
+| Modifica | `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php` | Lock/prenotazione del flusso completo e propagazione degli errori di cancellazione. |
+| Modifica | `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php` | Validazione sincrona e azioni AJAX sottili. |
+| Modifica | `src/PrestaShopBundle/Resources/config/routing/admin/improve/design/image_settings.yml` | Nuove rotte POST; rotta esistente conservata. |
+| Modifica | `src/PrestaShopBundle/Resources/config/services/adapter/image.yml` | Processore, storage, pool e lock; verificare disponibilità nei container necessari. |
+| Adeguamento DI previsto | `src/PrestaShopBundle/Resources/config/services/core/domain/image_settings.yml` | Registrare nuovi handler e iniettare esplicitamente la guardia nel gestore completo; autoconfigure già attivo. |
+| Eventuale adeguamento DI | `src/PrestaShopBundle/Resources/config/services/adapter/services.yml` | Solo se necessario per l'estrazione del rigeneratore; evitare registrazioni duplicate. |
+| Nuovo, nome proposto | `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts` | Client sequenziale, dimensionamento, rendering e arresto. |
+| Modifica | `admin-dev/themes/new-theme/js/pages/image-settings/index.ts` | Collegare conferma e nuovo client, conservando il filtro dei tipi. |
+| Nuovo | `Blocks/regeneration_progress_modal.html.twig` sotto la root viste indicata | Contenuto della modale basato sul template comune. |
+| Modifica | `index.html.twig` e `form-regenerate-thumbnails.html.twig` sotto la root viste indicata | Inclusione della modale, URL, testi e dati di collegamento. |
+| Test esistente | `tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php` | Verificare flusso completo, errori e protezione concorrente. |
+| Nuovi test mirati, percorsi da confermare | Suite unit/integration PHP e suite frontend/UI pertinenti | Primitive reali, cursori, stato, duplicati, validazione, modale e CLI. |
+
+Non prevedere modifiche allo schema database, alla classe CLI, al comando CQRS esistente o al codice CSV. La build dell'asset immagini e l'eventuale aggiornamento del bundle seguono il workflow del repository, da verificare prima di eseguirli.
+
+## Contratti da preservare
+
+- `RegenerateThumbnailsCommand` e interfaccia del relativo gestore; esecuzione completa e sincrona.
+- `prestashop:thumbnails:regenerate`: argomenti, opzioni, messaggi e codici d'uscita.
+- Firme e utilizzo reale dei metodi pubblici del rigeneratore.
+- Selezione per dominio/tipo, ordine dei domini e cancellazione prima della generazione del dominio.
+- Formati attivi e supportati, nomi/path, `_thumb`, fitment, qualità, fallback lingua e selezione dei placeholder.
+- Generazione dei soli mancanti; nessuna sostituzione progressiva o nuova generazione `2x` implicita.
+- Hook resize e watermark, parametri e modalità di invocazione; nessuna filigrana limitata ai soli file appena creati.
+- Effetto globale sui file condivisi; non limitare per shop la query delle immagini.
+
+Differenze intenzionali da descrivere nella PR: form invalido rifiutato, cancellazione fallita segnalata, esecuzione concorrente rifiutata, avanzamento e arresto cooperativo nel BO.
+
+## Test automatici previsti
+
+Gli ambiti sotto indicano i comportamenti a rischio, non una matrice obbligatoria di nuovi test. Per ogni modifica selezionare soltanto i casi realmente necessari, preferendo l'aggiornamento di test esistenti; un caso può coprire più comportamenti senza duplicazioni fra livelli. Nessun obiettivo percentuale di copertura. Questa attività rimane esclusivamente documentale: nessun test viene creato o eseguito ora.
+
+Applicare KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo. Test semplici e facilmente manutenibili su contratti, risultati ed errori osservabili; niente mock eccessivamente articolati, fixture/helper ridondanti o astrazioni di testing superflue. Non modificare API di produzione per accedere a dettagli interni. File e lock reali solo quando indispensabili a verificare il comportamento.
+
+- Batch: avanzamento e conclusione senza saltare o ripetere immagini; unità per immagine e ordine delle fasi preservati.
+- File: selezione corretta, generazione dei soli mancanti ed errori di cancellazione rilevati; coprire varianti/placeholder solo dove il refactoring introduce un rischio non già verificato.
+- Stato: nessuna elaborazione concorrente o ripetizione distruttiva dopo duplicati/stato incerto; casi di scadenza o perdita dei dati solo se necessari a dimostrare questa garanzia.
+- HTTP/client: richieste non autorizzate senza effetti, invii sequenziali, arresto dopo il batch e errore visibile, senza duplicare test dei servizi.
+- Compatibilità: percorso sincrono/CLI e hook preservati nei punti effettivamente modificati; nessuna nuova suite completa del comportamento preesistente.
+
+## Consegna delle verifiche e registrazione dello stato
+
+Per ogni step consegnare comandi esatti per i test selezionati, ricavati dalle configurazioni del repository e riferiti a file/filtri reali, con directory di lavoro e prerequisiti. Per eventuali verifiche manuali fornire solo azioni pertinenti e risultato atteso. I comandi per test futuri non ancora definiti saranno indicati durante lo step: non inventarli ora e non eseguirli autonomamente.
+
+Aggiornare i documenti distinguendo: **previsto/non ancora creato**, **creato o aggiornato e revisionato staticamente**, **da eseguire dall'utente**, **eseguito con esito verificato**. Riportare comando, risultato ed evidenza disponibile per gli ultimi; esiti soltanto riferiti vanno qualificati come tali. Lavoro implementato e validazione pendente devono restare distinti. Stato attuale: nessun nuovo test creato e nessuna esecuzione effettuata.
+
+## Verifiche manuali previste
+
+Eseguite dall'utente, non da Codex. L'elenco è un riferimento dei rischi: selezionare durante lo step soltanto le verifiche pertinenti, evitando una matrice esaustiva se i test esistenti o altri riscontri sono già sufficienti.
+
+- Rigenerazione di un dominio e di tutti, tipo singolo e tutti i tipi, eliminazione sì/no.
+- Catalogo sufficientemente grande da produrre più batch in cancellazione, generazione e filigrana.
+- JPG con qualità/configurazioni diverse, formati aggiuntivi, categorie con `_thumb`, lingue con e senza originale placeholder.
+- Arresto in ciascuna fase, chiusura del browser, nuova apertura e scadenza della prenotazione.
+- Errore di rete dopo un batch, errore di scrittura/cancellazione e originale mancante: nessun falso successo o retry distruttivo.
+- Due schede, due dipendenti, BO contro CLI; messaggi comprensibili e nessuna elaborazione parallela autorizzata.
+- Multistore: cambio contesto durante il processo, file condivisi, configurazioni differenti e moduli watermark.
+- Modulo reale su `actionOnImageResizeAfter` e watermark: nomi definitivi, parametri e numero di invocazioni.
+- CLI completa con e senza `--delete`, controllo dei codici d'uscita e della semantica sincrona.
+- Permessi comuni dei file cache/lock quando utente CLI e web sono diversi; costruzione diretta del gestore con la firma precedente e controllo che la DI inietti realmente la guardia.
+- Pulizia cache dell'ambiente durante il processo: verificare collocazione e comportamento dello stato/lock.
+
+## Rischi e criteri di accettazione
+
+Il processo deve coprire tutte le fasi senza ripetere operazioni complete a ogni richiesta, rispettare la selezione storica e non generare successo in presenza di errori reali. Duplicati completati non devono ripetere effetti; arresti incerti non devono essere presentati come riprendibili senza rischi.
+
+Restano limiti dichiarati: indisponibilità FO dopo cancellazione, ripresa incompleta se la cancellazione si interrompe, file parziali saltati da `file_exists()`, singola chiamata GD/hook costosa, memoria delle liste, modifiche concorrenti esterne e infrastruttura multi-nodo non automaticamente coordinata. Non risolverli ampliando silenziosamente lo scope: registrare evidenze e concordare eventuali interventi successivi.

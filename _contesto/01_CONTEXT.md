@@ -1,0 +1,139 @@
+# Contesto della PR: rigenerazione delle miniature in batch
+
+## Riferimento e stato
+
+- Repository: `D:/cms/Prestashop/_Github/PrestaShop-dev`.
+- Branch analizzato: `develop`.
+- Branch di destinazione della PR: `develop`.
+- Branch di sviluppo: `improvement/batch-thumbnail-regeneration`.
+- Commit analizzato: `61a8cbef88aaecd49b7317a0add100785577ebf5`.
+- Documentazione iniziale: 10 dicembre 2026.
+- Verifica della base: HEAD di sviluppo `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`, che differisce dal commit analizzato soltanto per i quattro documenti; `develop` è ancora a `61a8cbef88aaecd49b7317a0add100785577ebf5`.
+- Stato: tutte le proposte progettuali residue approvate dall'utente il 10 dicembre 2026; approfondimento progettuale completato. Nessuna implementazione, rigenerazione o esecuzione di test. Nessun nuovo commit/push durante questa attività.
+- Dipendenze: verifica del 10 dicembre 2026 conclusa con 286 versioni installate corrispondenti al lockfile, senza pacchetti mancanti o aggiuntivi; precedente disallineamento risolto dall'aggiornamento dell'utente.
+- Tutti i percorsi dei documenti sono relativi alla root del repository, salvo diversa indicazione.
+
+Leggere prima [00_ROADMAP.md](00_ROADMAP.md), poi questo file, [02_TECHNICAL_ANALYSIS.md](02_TECHNICAL_ANALYSIS.md) e [03_IMPLEMENTATION_PLAN.md](03_IMPLEMENTATION_PLAN.md).
+
+## Obiettivo e motivazione
+
+La rigenerazione BO attuale avviene in una sola richiesta sincrona. Su cataloghi grandi può superare i timeout PHP o HTTP e non fornisce avanzamento né interruzione controllata.
+
+La PR deve distribuire il lavoro su richieste AJAX sequenziali, prendendo come riferimento l'importazione CSV effettivamente attiva. Privilegiare semplicità, codice condiviso, convenzioni upstream e minimo impatto; non trasformare la funzionalità in un sistema generico di job.
+
+## Principi guida concordati
+
+Da rispettare durante tutte le attività:
+
+- **KISS:** massima semplicità implementativa.
+- **DRY:** massimo riutilizzo del codice esistente, senza duplicazioni.
+- **YAGNI:** nessuna funzionalità o complessità non strettamente necessaria.
+- Rispettare standard, convenzioni e pattern architetturali di PrestaShop.
+- Preferire soluzioni e componenti già adottati nel core.
+- Ridurre al minimo l'impatto sul codice esistente e preservare la retrocompatibilità.
+- Evitare astrazioni premature e overengineering.
+- Non effettuare refactoring non strettamente necessari.
+- Non estendere lo scope senza preventiva approvazione.
+
+Ogni nuova classe, servizio, metodo o dipendenza deve avere una giustificazione concreta. Il piano non è immutabile: segnalare e valutare eventuali opportunità di semplificazione **prima di procedere**, senza introdurle silenziosamente o considerare obbligatorie tutte le classi proposte.
+
+## Strategia dei test concordata
+
+Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. La richiesta corrente autorizza solo documentazione.
+
+Applicare anche ai test KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo di suite, fixture, helper e strumenti disponibili. Scegliere test semplici, mirati e manutenibili su comportamenti osservabili e casi limite con rischio concreto. Evitare duplicazioni fra livelli, mock eccessivamente articolati, infrastrutture/astrazioni dedicate non necessarie e dettagli interni senza impatto funzionale. Non modificare API o produzione soltanto per facilitare un test; scegliere un solo livello adeguato quando sufficiente, anche di integrazione se indispensabile.
+
+Codex effettua una revisione statica del codice e dei test; **non esegue autonomamente test automatici o verifiche funzionali**, nemmeno allo step 7. L'utente li esegue manualmente. Per ogni step fornire comandi esatti ricavati dalle configurazioni effettive, directory di lavoro e prerequisiti; per le verifiche manuali indicare azioni e risultati attesi. Non inventare comandi per test non ancora definiti. L'autorizzazione a implementare uno step non equivale ad autorizzare l'esecuzione dei test.
+
+Documentare separatamente: test previsti ma non creati; test creati/aggiornati e revisionati staticamente; test ancora da eseguire; test effettivamente eseguiti, con comando, esito ed evidenza disponibile. Una revisione statica non dimostra che un test passi. Registrare i riscontri dell'utente distinguendo esiti verificabili da risultati soltanto riferiti; non dichiarare mai superato un test non eseguito. Separare lavoro implementato e validazione pendente.
+
+Lo step 7 completa soltanto la copertura necessaria e la revisione finale, prepara le verifiche complessive e raccoglie gli esiti delle esecuzioni dell'utente. Nessun ampliamento o ripetizione senza una ragione concreta di rischio o regressione.
+
+## Come leggere le affermazioni
+
+- **Verificato**: comportamento osservato nel sorgente locale, documentato nell'analisi tecnica; non implica una prova runtime.
+- **Concordato**: requisito o direzione accettata nella conversazione.
+- **Proposto**: dettaglio progettuale del piano, ancora da confermare nel codice durante lo sviluppo.
+- **Da verificare**: limite o scelta non risolta; non presentarla come implementata o garantita.
+
+## Requisiti funzionali concordati
+
+- Una richiesta di elaborazione alla volta, con batch di dimensione adattiva.
+- Avanzamento visibile e possibilità di interrompere dopo il batch corrente; nessun rollback.
+- Preservare selezione dei domini e dei tipi immagine, generazione dei mancanti, formati configurati, dimensioni e `imageFitment`.
+- Preservare filigrane, hook e immagini sostitutive per le lingue.
+- Preservare l'eliminazione preventiva: per ciascun dominio selezionato, cancellazione prima della generazione, senza convertirla in sostituzione progressiva.
+- Suddividere anche cancellazione, filigrana e placeholder: non lasciare una fase lunga in una sola richiesta.
+- Evitare rigenerazioni, cancellazioni e hook ripetuti a ogni batch.
+- Impedire esecuzioni concorrenti e duplicati del protocollo, senza promettere esecuzione esattamente una volta dopo un arresto anomalo.
+- Preservare comportamento sincrono del comando CQRS e della CLI.
+- Usare inizialmente una singola immagine sorgente con tutti i tipi/formati interessati come unità di generazione e una singola immagine con tutti i moduli previsti come unità di filigrana. Preservare ordine e modalità delle invocazioni e i controlli temporali sincroni esistenti.
+
+## Decisioni e motivazioni
+
+| Stato | Decisione | Motivazione |
+|---|---|---|
+| Concordato | Eliminazione preventiva nella prima PR; sostituzione progressiva rimandata. | Riduce cambiamenti semantici, problemi di hook, cleanup e ripresa. |
+| Concordato | Riutilizzare primitive e componenti esistenti, evitando nuove astrazioni generiche. | Coerenza upstream e minore rischio di regressioni. |
+| Concordato | Prima di implementare, conservare analisi e piano in questi quattro documenti. | Riprendere in nuove chat senza perdere contesto. |
+| Approvato | Cache filesystem dedicata senza scadenza fisica degli elementi attivi; prenotazione con scadenza logica dopo 15 minuti di inattività e lock Symfony. | Evita la scadenza indipendente delle liste; cleanup esplicito, senza tabella, cron o nuovo comando. |
+| Approvato | Una sola rigenerazione attiva per installazione, condivisa da BO e CLI. | File condivisi; evita il calcolo delle sovrapposizioni fra domini, tipi e shop. |
+| Approvato | Nessun file manifest dedicato; due elenchi separati in cache al massimo per il dominio corrente: originali e file da cancellare nella directory principale. | Stato ridotto e cleanup semplice; le liste rimangono logicamente un manifest e hanno costo di deserializzazione lineare. |
+| Approvato | Cursore SQL per `id_image` e massimo iniziale per i prodotti. | Evita liste complete e query con offset crescente. |
+| Concordato | Singola immagine sorgente con tutti i tipi e formati; singola immagine anche per la filigrana. | Aderenza al comportamento prodotti attuale, cursori/contatori più semplici, riutilizzo e minore manutenzione. |
+| Approvato | Riutilizzare il calcolatore CSV con minimo uno e reset per fase; budget server iniziale di cinque secondi, controllato tra immagini. | Adattamento del numero di immagini senza introdurre sottocursori preventivi; il budget non è un limite rigido per la singola immagine. |
+| Approvato | Barra della fase corrente e messaggi coerenti con il CSV. | Evita una percentuale globale basata su pesi arbitrari. |
+| Approvato | Correggere validazione del form e cancellazioni fallite nella stessa PR. | Necessario perché la conclusione del processo sia attendibile. |
+
+Le proposte residue dell'ultima revisione sono state approvate dall'utente: costituiscono il riferimento per lo sviluppo, non API già esistenti o funzionalità implementate. Non restano approvazioni progettuali pendenti; restano le verifiche e i rischi documentati. Il piano può essere semplificato quando emergono opportunità concrete, da segnalare e valutare prima di procedere secondo i principi guida.
+
+**Alternative conservate:** la suddivisione sorgente/tipo o sorgente/tipo/formato e quella della filigrana per immagine/modulo sono state valutate per limitare il lavoro prima del controllo temporale. Non sono la soluzione iniziale: valutarle soltanto se sviluppo e verifiche mostrano una necessità concreta, documentando evidenze e impatto prima di modificare il piano. I controlli temporali del percorso sincrono rimangono invariati.
+
+Approfondimento progettuale del 10 dicembre 2026, **approvato e completato**:
+
+- Stato e lock sotto `var/cache/thumbnail_regeneration/`, indipendenti da ambiente/kernel; un solo record corrente, risposta terminale conservata logicamente per 15 minuti. Pulizia delle liste a fine dominio/termine e del pool al nuovo avvio autorizzato; nessun timer o cron. Se il sito non riceve altre richieste, i residui scaduti possono restare su disco fino al successivo avvio.
+- Registrare un batch iniziato prima degli effetti; non rigiocare batch incerti. I duplicati sono riconosciuti per l'esecuzione corrente; non mantenere uno storico illimitato. Stato mancante non autorizza una continuazione o una ricostruzione delle liste.
+- Controllare prima dei batch contesto shop, otto configurazioni core individuate, tipi selezionati e lingue. Non tentare di congelare la configurazione arbitraria dei moduli o i file sorgente.
+- Nuove azioni attraverso tre piccoli comandi/handler CQRS (avvio, batch, annullamento), con un solo risultato tipizzato condiviso. È una revisione della preferenza iniziale per l'iniezione diretta del processore: le istruzioni `.ai/Component/Controller/CONTEXT.md` richiedono il bus per le scritture. Nessun nuovo aggregato o framework di job.
+- Protezione nel gestore completo; valutare un ultimo argomento opzionale per la dipendenza di storage, preservando la costruzione diretta esistente. La garanzia di esclusione copre i servizi configurati tramite DI/bus, non istanze legacy costruite manualmente o upload/modifiche esterni.
+
+Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica. I valori temporali approvati sono costanti interne, non nuove impostazioni BO.
+
+## Scope della prima PR
+
+- Orchestrazione AJAX, stato temporaneo, proprietà dell'esecuzione, lock e numerazione delle richieste.
+- Batch di tutte le fasi, cursori stabili e contatori.
+- Primitive di elaborazione condivise con il percorso sincrono.
+- Modale, dimensionamento adattivo, interruzione cooperativa e gestione degli errori.
+- Verifica della validità del form/CSRF e degli esiti della cancellazione.
+- Test mirati, verifiche manuali e revisione della retrocompatibilità.
+
+## Esclusioni
+
+- Sostituzione progressiva, file temporanei per pubblicazione atomica e revisione del contratto degli hook.
+- Pulizia generale degli orfani o dei tipi immagine già eliminati.
+- Worker, code, esecuzione in background e batch paralleli.
+- Job durevoli, storico, ripresa precisa garantita dopo chiusura del browser o perdita della cache.
+- Generalizzazione o migrazione del motore di importazione CSV.
+- Trasformazione della rigenerazione in un'operazione filtrata per shop.
+- Nuova politica generalizzata di prosecuzione dopo errori sulle immagini.
+
+## Vincoli e indicazioni per lo sviluppo
+
+- Basarsi esclusivamente sul codice del `develop` locale; verificare nuovamente le evidenze se cambia commit.
+- Leggere `AGENTS.md` e i contesti `.ai/` pertinenti. Seguire le convenzioni upstream; non applicare automaticamente convenzioni di progetti cliente.
+- Controller sottili; elaborazione nei servizi. Conservare il comando CQRS esistente e la sua firma, senza convertirlo in un comando che esegue soltanto un batch.
+- Mantenere i metodi pubblici esistenti del rigeneratore nel percorso sincrono reale, delegando alle primitive comuni. Non basta lasciarli formalmente presenti ma inutilizzati.
+- Non duplicare resize, selezione dei file o gestione dei placeholder in implementazioni parallele.
+- Non modificare la selezione dei moduli watermark o sostituire automaticamente l'invocazione diretta con `Hook::exec()`.
+- Conservare il contesto iniziale tra richieste; il filesystem resta globale e condiviso tra shop.
+- Non assumere che `file_exists()` certifichi l'integrità di una miniatura o che i moduli siano idempotenti.
+- Non promettere assenza assoluta di timeout: un singolo resize o hook può essere costoso.
+- Rendere esplicite le differenze intenzionali: errore per rigenerazione concorrente, errori di cancellazione finalmente rilevati, rifiuto di form non validi.
+- Nomi e organizzazione delle classi restano indicativi; soluzioni e valori approvati sono il riferimento da verificare nello sviluppo, non un obbligo di introdurre componenti superflui. Motivare e valutare prima di procedere eventuali semplificazioni.
+
+## Gestione di questa documentazione
+
+Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.
+
+Le proposte progettuali residue sono approvate. L'ultima richiesta aggiorna la strategia dei test e autorizza esclusivamente la documentazione, senza modificare gli otto step. Il prossimo step resta il 2: estrazione delle primitive, correzione dei difetti direttamente coinvolti e relativi test, da avviare con una successiva autorizzazione. Non iniziare l'implementazione, modificare sorgenti/dipendenze/lockfile, creare o eseguire test, effettuare commit/push in questa attività.
