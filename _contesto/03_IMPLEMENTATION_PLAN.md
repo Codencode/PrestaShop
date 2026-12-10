@@ -1,8 +1,12 @@
 # Piano di implementazione
 
+## Stato operativo corrente
+
+Step 2 implementato e revisionato staticamente; step 3 successivo autorizzato. Test creati/aggiornati, non eseguiti. La richiesta corrente autorizza un commit separato per ciascuno step completato staticamente; nessun push. Lo step 4 non verrà avviato perché la quota residua non è determinabile. Le indicazioni documentali delle revisioni precedenti non limitano questa nuova autorizzazione.
+
 ## Stato e riferimenti
 
-Piano per `develop`, basato sul commit sorgente `61a8cbef88aaecd49b7317a0add100785577ebf5`. Branch corrente `improvement/batch-thumbnail-regeneration`, HEAD documentale `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`; nessuna differenza nei sorgenti. **Non implementato.** Tutte le proposte progettuali residue approvate dall'utente il 10 dicembre 2026; approfondimento completato. Dipendenze allineate; test e verifiche runtime sotto sono previsti, non eseguiti. Nessun nuovo commit o push.
+Piano per `develop`, basato sul commit sorgente `61a8cbef88aaecd49b7317a0add100785577ebf5`. Branch corrente `improvement/batch-thumbnail-regeneration`, HEAD documentale `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`; base documentale precedente alle modifiche sorgente. **Step 2 implementato; step 3 da completare.** Tutte le proposte progettuali residue approvate dall'utente il 10 dicembre 2026; approfondimento completato. Dipendenze allineate; test e verifiche runtime sotto sono previsti, non eseguiti. Nessun nuovo commit o push.
 
 Leggere [00_ROADMAP.md](00_ROADMAP.md), [01_CONTEXT.md](01_CONTEXT.md) e [02_TECHNICAL_ANALYSIS.md](02_TECHNICAL_ANALYSIS.md) prima di applicare il piano. I nomi delle nuove classi sono proposti; adattarli alle convenzioni locali senza ampliare lo scope.
 
@@ -29,7 +33,7 @@ Per dominio preservare: eliminazione opzionale completa del dominio, generazione
 - **Rinviato alle verifiche implementative:** compilazione dei container, capienza/tempi degli elenchi, costo singolo resize/hook e permessi web/CLI. È stata verificata la configurazione sorgente dei container, non il loro avvio.
 - **Criticità ambientale risolta:** dopo l'aggiornamento dell'utente, le versioni di tutti i 286 pacchetti installati corrispondono al lockfile, senza mancanti o aggiuntivi. Cache v6.4.52 e Lock v6.4.51 allineati; nessuna modifica a dipendenze/lockfile in questa attività. Rimangono future le verifiche runtime/piattaforma.
 
-**Prossimo step: 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti.** Le attività 2–8 sono future: l'approvazione del progetto non autorizza la loro implementazione nella richiesta corrente, limitata ai documenti. Non scrivere scaffolding, test o sorgenti.
+Lo step 1 è completato. Lo step 2 è implementato e revisionato staticamente; i test restano da eseguire dall'utente. Prossimo step operativo: 3, dopo il commit dedicato dello step 2. Gli step 4–8 restano futuri.
 
 ### 2. Estrarre le primitive e correggere i difetti direttamente coinvolti
 
@@ -164,7 +168,7 @@ Differenze intenzionali da descrivere nella PR: form invalido rifiutato, cancell
 
 ## Test automatici previsti
 
-Gli ambiti sotto indicano i comportamenti a rischio, non una matrice obbligatoria di nuovi test. Per ogni modifica selezionare soltanto i casi realmente necessari, preferendo l'aggiornamento di test esistenti; un caso può coprire più comportamenti senza duplicazioni fra livelli. Nessun obiettivo percentuale di copertura. Questa attività rimane esclusivamente documentale: nessun test viene creato o eseguito ora.
+Gli ambiti sotto indicano i comportamenti a rischio, non una matrice obbligatoria di nuovi test. Per ogni modifica selezionare soltanto i casi realmente necessari, preferendo l'aggiornamento di test esistenti; un caso può coprire più comportamenti senza duplicazioni fra livelli. Nessun obiettivo percentuale di copertura. I test dello step 2 sono creati/aggiornati e revisionati staticamente; nessun test viene eseguito da Codex.
 
 Applicare KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo. Test semplici e facilmente manutenibili su contratti, risultati ed errori osservabili; niente mock eccessivamente articolati, fixture/helper ridondanti o astrazioni di testing superflue. Non modificare API di produzione per accedere a dettagli interni. File e lock reali solo quando indispensabili a verificare il comportamento.
 
@@ -178,7 +182,23 @@ Applicare KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo. Test sempl
 
 Per ogni step consegnare comandi esatti per i test selezionati, ricavati dalle configurazioni del repository e riferiti a file/filtri reali, con directory di lavoro e prerequisiti. Per eventuali verifiche manuali fornire solo azioni pertinenti e risultato atteso. I comandi per test futuri non ancora definiti saranno indicati durante lo step: non inventarli ora e non eseguirli autonomamente.
 
-Aggiornare i documenti distinguendo: **previsto/non ancora creato**, **creato o aggiornato e revisionato staticamente**, **da eseguire dall'utente**, **eseguito con esito verificato**. Riportare comando, risultato ed evidenza disponibile per gli ultimi; esiti soltanto riferiti vanno qualificati come tali. Lavoro implementato e validazione pendente devono restare distinti. Stato attuale: nessun nuovo test creato e nessuna esecuzione effettuata.
+Aggiornare i documenti distinguendo: **previsto/non ancora creato**, **creato o aggiornato e revisionato staticamente**, **da eseguire dall'utente**, **eseguito con esito verificato**. Riportare comando, risultato ed evidenza disponibile per gli ultimi; esiti soltanto riferiti vanno qualificati come tali. Lavoro implementato e validazione pendente devono restare distinti. Stato attuale: test dello step 2 creati/aggiornati e revisionati staticamente; nessuna esecuzione effettuata.
+
+### Consegna step 2 — implementato, validazione pendente
+
+File di produzione modificati: `src/Adapter/ImageThumbnailsRegenerator.php`, `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php`, `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php`. Estratte primitive senza cambiare firme complete, ordine delle operazioni o controlli temporali sincroni; corretti form invalido ed errori di cancellazione/lettura directory. Nessun endpoint AJAX o orchestratore batch introdotto.
+
+Test creati: `tests/Unit/Adapter/ImageThumbnailsRegeneratorTest.php` (tre casi con file temporanei, senza resize reale), `tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php` (form invalido non invia il comando). Test aggiornato: `tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php` (cancellazione fallita impedisce la generazione). Tutti revisionati staticamente, **da eseguire dall'utente**; nessun esito verificato.
+
+Eseguire dalla root del repository con PHP e dipendenze installate coerenti con il progetto; configurazione unit esistente, senza avviare un negozio o preparare una nuova suite:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/ImageThumbnailsRegeneratorTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php
+```
+
+Verifiche manuali minime, su installazione di sviluppo e poche immagini: (1) rigenerazione categorie/prodotti con eliminazione disattivata: miniature esistenti conservate, mancanti generate; (2) eliminazione attiva: solo tipi selezionati cancellati/ricreati, originali e altri tipi conservati; (3) POST del form con token CSRF invalido: errore e nessuna elaborazione; (4) destinazione non eliminabile: errore senza falso successo; (5) se presente un modulo watermark, confrontare invocazioni e placeholder con il percorso precedente. Validazione CLI tramite `php bin/console prestashop:thumbnails:regenerate categories 0` e, solo sul campione sacrificabile, stessa chiamata con `--delete`: completamento sincrono e codici d'uscita invariati. Non eseguiti da Codex.
 
 ## Verifiche manuali previste
 

@@ -19,7 +19,7 @@ Leggere anche le istruzioni applicabili del repository. Verificare branch, commi
 
 ## Stato e checklist
 
-Stato attuale: tutte le proposte progettuali residue approvate dall'utente; fase di approfondimento progettuale completata. Implementazione non iniziata; nessun test eseguito in questa attività.
+Stato attuale: step 2 implementato e revisionato staticamente; test creati/aggiornati ma non eseguiti. Validazione funzionale a carico dell'utente; nessun esito runtime dichiarato.
 
 Verifica del 10 dicembre 2026: branch `improvement/batch-thumbnail-regeneration`, HEAD `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`; rispetto al `develop` analizzato cambia soltanto la documentazione. Working tree pulito prima di questo aggiornamento.
 
@@ -28,7 +28,7 @@ Gli step corrispondono alla sequenza di `03_IMPLEMENTATION_PLAN.md`:
 Ogni step implementativo (2–6) comprende solo i test realmente necessari, preferibilmente aggiornando quelli esistenti, e la revisione statica di codice e test. Codex fornisce comandi esatti e indicazioni manuali, senza eseguire autonomamente test o verifiche funzionali: l'esecuzione spetta all'utente. Distinguere test creati/aggiornati, da eseguire ed eseguiti con esito verificato. Nessuna copertura fine a sé stessa, suite elaborata o duplicazione.
 
 - [x] **Step 1 — Confermare la base e chiudere il progetto minimo:** analisi, documentazione, principi, dipendenze e approvazione delle soluzioni completati.
-- [ ] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti:** validazione del form e cancellazione.
+- [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti:** implementazione e revisione statica completate; test e verifiche funzionali da eseguire dall'utente.
 - [ ] **Step 3 — Implementare stato temporaneo e mutua esclusione:** cache, lock, prenotazione e duplicati.
 - [ ] **Step 4 — Implementare selezione, cursori e fasi:** tutte le operazioni in batch.
 - [ ] **Step 5 — Esporre il protocollo HTTP:** endpoint AJAX di avvio, continuazione e annullamento.
@@ -36,9 +36,9 @@ Ogni step implementativo (2–6) comprende solo i test realmente necessari, pref
 - [ ] **Step 7 — Verificare e chiudere:** completare i test necessari, revisione complessiva, istruzioni per verifiche di integrazione/regressione e funzionali/manuali a carico dell'utente, sintesi degli esiti disponibili.
 - [ ] **Step 8 — Rimuovere `_contesto/`: ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.**
 
-Nessuna attività di implementazione è in corso. L'approvazione progettuale non autorizza l'avvio dei sorgenti nella richiesta corrente, limitata ai documenti. Nessun nuovo commit o push.
+Richiesta corrente: implementare sequenzialmente step 2 e 3 con commit separati; test e verifiche funzionali solo dell'utente, nessun push. Step 4 facoltativo solo con quota residua determinabile: Codex non può rilevarla e si fermerà dopo lo step 3.
 
-Strategia aggiornata: test minimi e mirati per step, revisione statica di Codex ed esecuzione manuale dell'utente. Sequenza degli otto step invariata; nessun test creato o eseguito in questo aggiornamento.
+Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e casi manuali dello step 2 in `03_IMPLEMENTATION_PLAN.md`.
 
 ## Criticità aperte
 
@@ -49,7 +49,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Step 2 — Estrarre le primitive condivise e correggere i difetti direttamente coinvolti**, alla successiva autorizzazione all'implementazione. Le soluzioni approvate sono il riferimento, non un piano immutabile: segnalare e valutare prima di procedere eventuali semplificazioni coerenti con KISS, DRY, YAGNI, riutilizzo e minimo impatto. Non iniziare lo step in questa attività.
+**Step 3 — Implementare stato temporaneo e mutua esclusione**, dopo il commit dedicato dello step 2. Le verifiche runtime dello step 2 restano pendenti e non sono sostituite dalla revisione statica.
 
 ## Manutenzione
 

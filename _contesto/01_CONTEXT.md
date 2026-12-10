@@ -9,7 +9,7 @@
 - Commit analizzato: `61a8cbef88aaecd49b7317a0add100785577ebf5`.
 - Documentazione iniziale: 10 dicembre 2026.
 - Verifica della base: HEAD di sviluppo `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`, che differisce dal commit analizzato soltanto per i quattro documenti; `develop` è ancora a `61a8cbef88aaecd49b7317a0add100785577ebf5`.
-- Stato: tutte le proposte progettuali residue approvate dall'utente il 10 dicembre 2026; approfondimento progettuale completato. Nessuna implementazione, rigenerazione o esecuzione di test. Nessun nuovo commit/push durante questa attività.
+- Stato: approfondimento approvato; step 2 implementato e revisionato staticamente. Test pertinenti creati/aggiornati, tutti da eseguire dall'utente; nessuna rigenerazione o prova runtime eseguita da Codex.
 - Dipendenze: verifica del 10 dicembre 2026 conclusa con 286 versioni installate corrispondenti al lockfile, senza pacchetti mancanti o aggiuntivi; precedente disallineamento risolto dall'aggiornamento dell'utente.
 - Tutti i percorsi dei documenti sono relativi alla root del repository, salvo diversa indicazione.
 
@@ -39,7 +39,7 @@ Ogni nuova classe, servizio, metodo o dipendenza deve avere una giustificazione 
 
 ## Strategia dei test concordata
 
-Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. La richiesta corrente autorizza solo documentazione.
+Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. L'autorizzazione corrente riguarda step 2 e 3, con commit separati e senza esecuzione dei test.
 
 Applicare anche ai test KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo di suite, fixture, helper e strumenti disponibili. Scegliere test semplici, mirati e manutenibili su comportamenti osservabili e casi limite con rischio concreto. Evitare duplicazioni fra livelli, mock eccessivamente articolati, infrastrutture/astrazioni dedicate non necessarie e dettagli interni senza impatto funzionale. Non modificare API o produzione soltanto per facilitare un test; scegliere un solo livello adeguato quando sufficiente, anche di integrazione se indispensabile.
 
@@ -136,4 +136,4 @@ Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica.
 
 Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.
 
-Le proposte progettuali residue sono approvate. L'ultima richiesta aggiorna la strategia dei test e autorizza esclusivamente la documentazione, senza modificare gli otto step. Il prossimo step resta il 2: estrazione delle primitive, correzione dei difetti direttamente coinvolti e relativi test, da avviare con una successiva autorizzazione. Non iniziare l'implementazione, modificare sorgenti/dipendenze/lockfile, creare o eseguire test, effettuare commit/push in questa attività.
+L'ultima richiesta autorizza implementazione, test minimi non eseguiti, revisione statica, aggiornamento del contesto e un commit dedicato per ciascuno degli step 2 e 3. Procedere allo step successivo solo senza criticità statiche rilevanti. Lo step 4 è condizionato alla disponibilità residua determinabile: poiché Codex non può rilevarla, fermarsi dopo lo step 3. Nessun push, squash o amend; nessuna modifica alle dipendenze/lockfile, esecuzione autonoma di test o verifica funzionale.

@@ -12,6 +12,7 @@ use PrestaShop\PrestaShop\Adapter\Domain\AbstractObjectModelHandler;
 use PrestaShop\PrestaShop\Adapter\ImageThumbnailsRegenerator;
 use PrestaShop\PrestaShop\Core\CommandBus\Attributes\AsCommandHandler;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Command\RegenerateThumbnailsCommand;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\ImageNotDeletedException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\ImageTypeException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsTimeoutException;
@@ -67,11 +68,13 @@ final class RegenerateThumbnailsHandler extends AbstractObjectModelHandler imple
 
             // If user asked to erase images, let's do it first
             if ($command->erasePreviousImages()) {
-                $this->imageThumbnailsRegenerator->deletePreviousImages(
+                if (!$this->imageThumbnailsRegenerator->deletePreviousImages(
                     $imageDomain->getDirectory(),
                     $imageTypes,
                     $imageDomain->isProduct()
-                );
+                )) {
+                    throw new ImageNotDeletedException(sprintf('Unable to delete images in "%s"', $imageDomain->getDirectory()));
+                }
             }
 
             // Regenerate images

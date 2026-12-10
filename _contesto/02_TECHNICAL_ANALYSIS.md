@@ -1,5 +1,15 @@
 # Analisi tecnica
 
+## Aggiornamento implementativo: step 2
+
+Implementato e revisionato staticamente il 10 dicembre 2026; test non eseguiti. Le sezioni storiche sotto descrivono la base sorgente analizzata, non lo stato corrente dei difetti corretti.
+
+- `ImageThumbnailsRegenerator` ora espone primitive per enumerazione di originali/miniature, cancellazione del singolo file/directory prodotto, generazione per sorgente/prodotto, moduli watermark e applicazione per immagine, placeholder tipo/lingua. I metodi completi esistenti delegano alle primitive e restano nel percorso sincrono.
+- Controlli temporali preservati: dopo il tipo per sorgenti non prodotto, dopo l'immagine prodotto, dopo il modulo per watermark. Le primitive non interrompono la singola immagine quando chiamate per il futuro batch; nessun cursore/batch implementato allo step 2.
+- Selezioni regex, formati, fitment, parametri del resize, fallback lingua e query/modalità watermark conservati. Lettura directory fallita e cancellazione non riuscita generano eccezioni di dominio; file già scomparsi sono accettati. Il gestore controlla anche il `false` della cancellazione.
+- Il controller verifica `isSubmitted()`/`isValid()` e mostra gli errori del form senza inviare il comando per un form invalido.
+- Test aggiunti: selezione/cancellazione e mancanti, errore `unlink`, blocco del comando con form invalido; aggiornato il test del gestore per arresto su cancellazione fallita. Stato: creati/aggiornati e revisionati staticamente, tutti da eseguire. Comandi e verifiche in `03_IMPLEMENTATION_PLAN.md`.
+
 ## Base dell'analisi e legenda
 
 Analisi statica del `develop` locale, commit `61a8cbef88aaecd49b7317a0add100785577ebf5`, svolta il 10 dicembre 2026. Non sono state eseguite rigenerazioni o prove runtime. Prima di implementare verificare eventuali differenze rispetto a questo commit.
@@ -279,4 +289,4 @@ La verifica riguarda i metadati delle versioni, non l'integrità di ogni file ve
 
 Codex revisiona staticamente codice e test e fornisce comandi esatti, prerequisiti e istruzioni manuali con risultati attesi. Non esegue autonomamente test automatici o verifiche funzionali: li esegue l'utente. Lo step 7 completa i test necessari e la revisione complessiva, raccogliendo gli esiti delle verifiche dell'utente. Distinguere sempre test creati/aggiornati, ancora da eseguire ed effettivamente eseguiti con esito verificato; le evidenze statiche non sono prove runtime né test superati.
 
-Confermare durante l'implementazione: compilazione dei container, firma finale delle classi nuove, capienza/tempi delle liste, resize e hook costosi, permessi comuni utente web/CLI, funzionamento della guardia opzionale tramite DI, errori cache e lock, timer e conteggi con modifiche concorrenti. Queste verifiche non autorizzano ora sorgenti, installazioni, benchmark o test. Il prossimo step è il 2 del piano: estrazione delle primitive e correzione dei difetti direttamente coinvolti, soltanto dopo autorizzazione all'implementazione.
+Confermare durante l'implementazione: compilazione dei container, firma finale delle classi nuove, capienza/tempi delle liste, resize e hook costosi, permessi comuni utente web/CLI, funzionamento della guardia opzionale tramite DI, errori cache e lock, timer e conteggi con modifiche concorrenti. Le verifiche runtime non sono state eseguite da Codex; non eseguire autonomamente test o benchmark. Lo step 2 è ora implementato e revisionato staticamente; lo step 3 è il successivo autorizzato. Test e verifiche funzionali restano dell'utente.

@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use PrestaShop\PrestaShop\Adapter\ImageThumbnailsRegenerator;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Command\RegenerateThumbnailsCommand;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\RegenerateThumbnailsHandler;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\ImageNotDeletedException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsTimeoutException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsWriteException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\ImageDomain;
@@ -109,5 +110,19 @@ class RegenerateThumbnailsHandlerTest extends TestCase
         $this->handler->handle($command);
 
         $this->addToAssertionCount(1); // Assert no exceptions were thrown
+    }
+
+    public function testFailedDeletionStopsBeforeGeneration(): void
+    {
+        $this->languageRepository->method('findAll')->willReturn([]);
+        $this->imageTypeRepository->method('findBy')->willReturn([]);
+        $this->imageThumbnailsRegenerator->expects($this->once())
+            ->method('deletePreviousImages')
+            ->willReturn(false);
+        $this->imageThumbnailsRegenerator->expects($this->never())->method('regenerateNewImages');
+
+        $this->expectException(ImageNotDeletedException::class);
+
+        $this->handler->handle(new RegenerateThumbnailsCommand(ImageDomain::CATEGORIES->value, 0, true));
     }
 }
