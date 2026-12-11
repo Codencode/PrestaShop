@@ -28,6 +28,8 @@ Ogni ulteriore cambiamento richiede una ragione funzionale concreta: applicare K
 
 ## Sequenza delle attività
 
+**Nove semplificazioni approvate — gruppo frontend implementato:** ciclo delle conferme condiviso, callback `settled` ridotta, aggiornamento barra e lookup DOM concentrati, filtro senza `else` e commenti ovvi rimossi; normalizzazione comune dei messaggi e tabella unica dei tre casi di errore dei listener. Ordine degli eventi e transizioni conservato. Autorizzazione limitata ai tre commit in `01_CONTEXT.md`; stato e verifiche in `04_TEST_E_VERIFICHE.md` e `05_REFACTORING.md`.
+
 ### 1. Confermare la base e chiudere il progetto minimo
 
 Decisioni approvate su directory, scadenze, cleanup, deduplicazione, unità/budget, fingerprint, CQRS e guardia sincrona. Base e call site nell'analisi; checklist ed evidenze nel registro centrale.

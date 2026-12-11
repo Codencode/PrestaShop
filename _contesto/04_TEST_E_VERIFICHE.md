@@ -8,7 +8,7 @@ Unica fonte per checklist, comandi, coperture ed esiti. Principi di testing in [
 
 - [ ] **N — Chiusura step 7:** raccogliere gli esiti delle voci N ancora aperte e delle sole C applicabili; riepilogare eventuali limiti accettati. I test aggiornati sono confermati, ma non risultano confermati build aggiornata e completamento delle prove funzionali/integrative. La rimozione finale di `_contesto/` appartiene allo step 8.
 
-## Verifiche conseguenti al refactoring approvato
+## Verifiche dei cinque refactoring iniziali
 
 11 dicembre 2026: implementati i cinque interventi di `05_REFACTORING.md`. Revisione statica complessiva delle modifiche: blocco UI trasferito integralmente, grid e ordine di inizializzazione conservati; nei tre PHP e nel client sequenziale cambiano soltanto commenti/PHPDoc/JSDoc. Controllati diff, import, listener, UTF-8/LF e newline finale. Nessun test, build o verifica funzionale eseguito da Codex; step 7 aperto e step 8 non avviato.
 
@@ -18,6 +18,20 @@ Le sole verifiche da effettuare sulla versione rifattorizzata sono:
 - [ ] **N — Sessione BO mirata sulla UI trasferita:** filtro dominio/tipi e grid; conferma iniziale, progresso e cambio fase/dominio; Stop/chiusura; reset dopo successo, Stop ed errore; conflitto del run precedente, rifiuto/chiusura/conferma e notifiche senza riaprire il progresso; controlli del form e `beforeunload` durante e dopo l'operazione. Riutilizzare azioni ed esiti attesi delle voci BO già sotto, senza duplicare le prove nella stessa sessione.
 
 Non occorre ripetere le suite PHP né `thumbnail-regenerator.spec.js`: la logica PHP e del trasporto non cambia e questi test non coprono il DOM estratto. Non servono nuove verifiche DI, rotte, CLI, sicurezza HTTP o pulizia cache Symfony per questo refactoring. Le precedenti verifiche ancora aperte restano tali, senza nuovi obblighi backend.
+
+## Verifiche dei nove refactoring successivi
+
+Questa sezione aggiorna gli obblighi della sola estrazione iniziale sopra; i risultati storici restano riferiti alle versioni allora eseguite. Nessun test/build eseguito da Codex. Step 7 aperto e step 8 non avviato.
+
+### Gruppo 1 — Frontend
+
+Implementati i cinque interventi frontend. Revisione statica: un solo ciclo di conferma; azione dopo chiusura, guardie dei doppi invii e listener locali conservati; reset/attesa/progresso, ARIA e notifiche coerenti; messaggi con stesse precedenze e fallback. Tabella dei listener con gli stessi tre casi e le stesse asserzioni; nessun nuovo test aggiunto. Controllati diff, UTF-8/LF e newline finale.
+
+- [ ] **N — Rieseguire `thumbnail-regenerator.spec.js`** con il comando della sezione «Test automatici frontend»: è cambiata la normalizzazione dei messaggi e sono stati consolidati tre casi del test.
+- [ ] **N — Build standard e asset BO aggiornati**, con i comandi già sotto.
+- [ ] **N — Sessione BO mirata:** conferma iniziale e del run precedente (assenso, rifiuto, chiusura, risposte rapide), nessun doppio invio o riavvio implicito; reset dopo successo/Stop/errore, cambio fase/dominio, totale zero, contatori e ARIA; filtro tipi, form, notifiche e `beforeunload`. Riutilizzare le azioni e gli esiti attesi delle voci BO esistenti, senza ripeterli nella stessa sessione.
+
+Nessuna ripetizione PHP richiesta dal solo gruppo frontend.
 
 ## Test automatici PHP
 

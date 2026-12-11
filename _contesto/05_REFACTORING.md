@@ -60,7 +60,7 @@ Tutti e cinque gli interventi sono stati approvati e implementati. Esiti della r
     quando abilitato. Sostituito il commento vago `Hook watermark optimization`
     con la sola documentazione utile del contratto.
 
-## Nuova revisione qualitativa — proposte da approvare
+## Nuova revisione qualitativa — interventi approvati
 
 Revisione dell'intera modifica dalla base `61a8cbef88aaecd49b7317a0add100785577ebf5`
 all'HEAD `c1a4b3ae88f719fe101aa6e1ebf5673485f37a5d`: 33 file, di cui 26 sorgenti,
@@ -74,10 +74,21 @@ Le cinque osservazioni sulla UI sono fondate, con due precisazioni: i tre
 aggiornamenti della barra hanno semantiche diverse; i selettori delle etichette
 sono già concentrati in `showPhase()`, ma vengono risolti a ogni chiamata.
 L'estrazione precedente ha separato le responsabilità senza semplificare
-duplicazioni e flusso interno. Le proposte sotto intervengono su questi aspetti;
-non sono approvate né implementate. Nessun test o build eseguito.
+duplicazioni e flusso interno. I nove interventi sotto sono ora approvati,
+con implementazione sequenziale e un commit per gruppo. Nessun test o build eseguito.
 
-- [ ] **Conferme e callback `settled` — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
+| Gruppo | Stato |
+|---|---|
+| 1 — Frontend, cinque interventi | Implementato e revisionato staticamente. |
+| 2 — Backend, tre interventi | Da implementare. |
+| 3 — Controller, un intervento | Da implementare. |
+
+Verifiche da ripetere soltanto in `04_TEST_E_VERIFICHE.md`. La prima checkbox
+include la separazione dell'attesa di chiusura dalla conferma condivisa;
+barra e riferimenti DOM hanno un unico punto di aggiornamento. Conservati
+API, eventi, modalità di notifica e compatibilità `beforeunload` concordati.
+
+- [x] **Conferme e callback `settled` — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
   Le due conferme duplicano creazione, flag `confirmed`, ripristino di `confirming`
   e azione successiva alla chiusura. Condividere questo ciclo in una funzione
   locale che riceva opzioni native di `ConfirmModal` e azione confermata.
@@ -93,7 +104,7 @@ non sono approvate né implementate. Nessun test o build eseguito.
   del solo listener locale e blocco dei doppi invii. Nessun nuovo componente o
   wrapper asincrono generico.
 
-- [ ] **Barra e riferimenti DOM — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
+- [x] **Barra e riferimenti DOM — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
   Concentrare la scrittura di larghezza, animazione, ARIA e testo, oggi ripetuta
   in `started`, `phaseStarted` e `progress`, in una piccola funzione locale.
   Conservare esplicitamente reset a 0%, attesa indeterminata a 100% e progresso
@@ -103,7 +114,7 @@ non sono approvate né implementate. Nessun test o build eseguito.
   medio:** i tre stati non sono intercambiabili, soprattutto per contatori,
   `aria-valuenow` e totale zero. Nessun beneficio prestazionale misurato rivendicato.
 
-- [ ] **Filtro tipi e commenti — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
+- [x] **Filtro tipi e commenti — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
   Nel listener `change`, terminare dopo il ramo `all`, rimuovendo l'`else` e
   l'indentazione del filtro specifico. Eliminare commenti come `First hide`,
   `Reset format selector` e `Else show`, che ripetono le istruzioni.
@@ -111,7 +122,7 @@ non sono approvate né implementate. Nessun test o build eseguito.
   reset a tipo 0, visibilità dell'opzione «tutti» e ordine degli aggiornamenti.
   Conservare le spiegazioni di compatibilità `beforeunload` e transizioni Bootstrap.
 
-- [ ] **Messaggi delle risposte — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts`.**
+- [x] **Messaggi delle risposte — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts`.**
   `request()` ripete controllo array, filtro delle stringhe, concatenazione e
   fallback tecnico per lo stato `failed` e per il payload jqXHR. Condividere
   soltanto questa normalizzazione in un piccolo metodo privato.
@@ -161,7 +172,7 @@ non sono approvate né implementate. Nessun test o build eseguito.
   letterali rimangono nei chiamanti per l'estrazione dei cataloghi; nessun
   nuovo servizio o modifica al controller base.
 
-- [ ] **Casi duplicati dei listener — `admin-dev/themes/new-theme/tests/pages/image-settings/thumbnail-regenerator.spec.js`.**
+- [x] **Casi duplicati dei listener — `admin-dev/themes/new-theme/tests/pages/image-settings/thumbnail-regenerator.spec.js`.**
   Il test di errore del listener `started` di start e la tabella dei listener
   di cancel ripetono setup e asserzioni di ripristino. Usare un'unica tabella
   locale con operazione/evento, mantenendo tre casi nominati e le asserzioni
@@ -174,7 +185,7 @@ non sono approvate né implementate. Nessun test o build eseguito.
 Controllo statico sullo stesso intervallo base/HEAD e su tutti i 33 file della
 PR, con verifica delle dichiarazioni richiamate, dei tipi TypeScript locali e
 delle dipendenze installate. Nessuna esecuzione dei sorgenti della PR, test o
-build. Le nove proposte precedenti restano da approvare; questo approfondimento
+build. Le nove proposte precedenti sono state successivamente approvate; questo approfondimento
 non aggiunge una migrazione di componente.
 
 ### `ConfirmModal`: origine e significato dell'avviso
@@ -228,7 +239,7 @@ non aggiunge una migrazione di componente.
   conferma iniziale e nuova conferma del run precedente usano un solo oggetto
   opzioni; il form viene intercettato con `.on('submit', ...)`.
 - **`BeforeUnloadEvent.returnValue`: nuovo uso legacy deliberato**, in
-  `js/pages/image-settings/thumbnail-regeneration-ui.ts:63`. La
+  `js/pages/image-settings/thumbnail-regeneration-ui.ts`, nel listener `beforeUnload`. La
   [documentazione MDN](https://developer.mozilla.org/en-US/docs/Web/API/BeforeUnloadEvent/returnValue)
   lo dichiara deprecato, ma ne raccomanda ancora l'impostazione insieme a
   `preventDefault()` per i casi legacy. Il codice segue già questa combinazione

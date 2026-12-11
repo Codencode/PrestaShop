@@ -170,32 +170,20 @@ describe('thumbnail regeneration requests', () => {
     expect(events).to.deep.equal([['started', true], ['stopping'], ['settled']]);
   });
 
-  it('restores start state when the started listener throws', async () => {
-    window.$.ajax = ({url}) => { calls.push(url); return Promise.resolve(state()); };
-    client.on('started', () => { throw new Error('Listener failure'); });
-    let failure;
-    let settled = false;
-    client.on('failed', (message) => { failure = message; });
-    client.on('settled', () => { settled = true; });
-
-    await client.start([]);
-
-    expect(calls).to.deep.equal([]);
-    expect(failure).to.equal('Listener failure');
-    expect(settled).to.equal(true);
-    expect(client.isRunning()).to.equal(false);
-  });
-
-  ['started', 'stopping'].forEach((event) => {
-    it(`restores cancellation state when the ${event} listener throws`, async () => {
-      window.$.ajax = ({url}) => { calls.push(url); return Promise.resolve(state({status: 'cancelled'})); };
+  [
+    {operation: 'start', event: 'started', argument: []},
+    {operation: 'cancel', event: 'started', argument: 'a'.repeat(32)},
+    {operation: 'cancel', event: 'stopping', argument: 'a'.repeat(32)},
+  ].forEach(({operation, event, argument}) => {
+    it(`restores ${operation} state when the ${event} listener throws`, async () => {
+      window.$.ajax = ({url}) => { calls.push(url); return Promise.resolve(state()); };
       client.on(event, () => { throw new Error('Listener failure'); });
       let failure;
       let settled = false;
       client.on('failed', (message) => { failure = message; });
       client.on('settled', () => { settled = true; });
 
-      await client.cancel('a'.repeat(32));
+      await client[operation](argument);
 
       expect(calls).to.deep.equal([]);
       expect(failure).to.equal('Listener failure');

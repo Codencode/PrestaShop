@@ -174,10 +174,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
         throw new Error(this.options.technicalError);
       }
       if (state.status === 'failed') {
-        const messages = Array.isArray(state.errors)
-          ? state.errors.filter((message) => typeof message === 'string').join('\n')
-          : '';
-        throw new Error(messages || this.options.technicalError);
+        throw new Error(this.responseErrorMessage(state.errors));
       }
       if (!/^[a-f0-9]{32}$/.test(state.runId) || !Number.isInteger(state.sequence)
         || state.sequence < 0 || !Number.isFinite(state.processed) || !Number.isFinite(state.total)
@@ -192,11 +189,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
         throw error;
       }
       const response = (error as JQuery.jqXHR | null)?.responseJSON;
-      const messages = response?.errors ?? [response?.message];
-      const message = Array.isArray(messages)
-        ? messages.filter((value: unknown) => typeof value === 'string').join('\n')
-        : '';
-      const requestError: ThumbnailRequestError = new Error(message || this.options.technicalError);
+      const requestError: ThumbnailRequestError = new Error(this.responseErrorMessage(response?.errors ?? [response?.message]));
       if (
         url === this.options.startUrl && (error as JQuery.jqXHR | null)?.status === 409
         && response?.status === 'failed' && response.errorCode === 1
@@ -206,5 +199,13 @@ export default class ThumbnailRegenerator extends EventEmitter {
       }
       throw requestError;
     }
+  }
+
+  private responseErrorMessage(messages: unknown): string {
+    const message = Array.isArray(messages)
+      ? messages.filter((value: unknown) => typeof value === 'string').join('\n')
+      : '';
+
+    return message || this.options.technicalError;
   }
 }

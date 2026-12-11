@@ -4,6 +4,8 @@ Checklist, coperture, comandi ed esiti sono mantenuti esclusivamente in [04_TEST
 
 ## Reset della modale e avviso prima dell'abbandono
 
+Il refactoring frontend successivo condivide il ciclo delle due conferme in `showConfirmation()`, sempre tramite opzioni native di `ConfirmModal`. `afterProgressHidden()` conserva l'attesa `hidden` e il recupero su `shown`, rimuovendo soltanto il proprio listener. `updateProgressBar()` centralizza larghezza, animazione, ARIA e testo, distinguendo reset, attesa e checkpoint; i riferimenti alle etichette sono acquisiti una volta. `responseErrorMessage()` normalizza soltanto i messaggi: precedenze, fallback, validazione e protocollo restano invariati.
+
 La gestione UI descritta qui è ora in `thumbnail-regeneration-ui.ts`, richiamata una sola volta da `index.ts` dopo l'inizializzazione della grid. L'estrazione trasferisce integralmente form, filtro tipi, conferme, progresso, notifiche e `beforeunload`; il client resta indipendente dal DOM. I PHPDoc/JSDoc precisano i contratti esistenti senza modificare la logica.
 
 Causa del testo residuo verificata: `started` aggiornava soltanto `.js-thumbnail-phase`, mentre `.progress-details-text` manteneva l'ultima fase. Ora la pagina richiama `showPhase('', 'prepare')`, con gestione del dominio assente, prima dell'apertura; azzera contatore/barra, rimuove animazione e `aria-valuenow`, ripristina limiti ARIA 0–100, messaggi e pulsanti. Il ramo `cancellingPrevious` continua a uscire prima del reset e non aggiorna né apre la modale.

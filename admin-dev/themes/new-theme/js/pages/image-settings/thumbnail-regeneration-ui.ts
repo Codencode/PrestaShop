@@ -3,7 +3,7 @@
  * docs/licenses/LICENSE.txt file that was distributed with this source code.
  */
 
-import ConfirmModal from '@components/modal/confirm-modal';
+import ConfirmModal, {InputConfirmModalParams} from '@components/modal/confirm-modal';
 import ThumbnailRegenerator, {ThumbnailRegenerationState} from './thumbnail-regenerator';
 
 const {$} = window;
@@ -16,30 +16,23 @@ export default function initThumbnailRegenerationUI(): void {
   const $parentImageFormat = $selectImageType.parents('.form-group');
   const formatsByTypes = $selectImage.data('formats');
 
-  // First hide the image format select
   $parentImageFormat.hide();
 
-  // On image type change, show the image format by the type selected
   $selectImage.on('change', () => {
     const selectedImage: string = ($selectImage.val() ?? 'all').toString();
 
-    // Reset format selector
     $selectImageType.val(0);
     $selectImageType.children('option').hide();
 
-    // If all is selected, hide the format selector
     if (selectedImage === 'all') {
       $parentImageFormat.hide();
-    } else {
-      // Else show the format selector...
-      $parentImageFormat.show();
-      // and the formats by the type selected
-      formatsByTypes[selectedImage].forEach((formatId: number) => {
-        $selectImageType.children(`option[value="${formatId}"]`).show();
-      });
-      // Don't forget to show the "all" option
-      $selectImageType.children('option[value="0"]').show();
+      return;
     }
+    $parentImageFormat.show();
+    formatsByTypes[selectedImage].forEach((formatId: number) => {
+      $selectImageType.children(`option[value="${formatId}"]`).show();
+    });
+    $selectImageType.children('option[value="0"]').show();
   });
 
   const $progressModal = $('#thumbnail-regeneration-progress');
@@ -47,6 +40,9 @@ export default function initThumbnailRegenerationUI(): void {
   const domains: Record<string, string> = $labels.data('domain-labels');
   const phases: Record<string, string> = $labels.data('phase-labels');
   const $bar = $progressModal.find('.progress-bar');
+  const $barText = $bar.find('span');
+  const $phase = $progressModal.find('.js-thumbnail-phase');
+  const $phaseDetails = $progressModal.find('.progress-details-text');
   const $status = $progressModal.find('.js-thumbnail-status');
   const $stop = $progressModal.find('.js-stop-thumbnail-regeneration');
   const $close = $progressModal.find('.js-close-thumbnail-regeneration');
@@ -72,8 +68,44 @@ export default function initThumbnailRegenerationUI(): void {
   };
   const showPhase = (domain: string, phase: string): void => {
     const label = phases[phase] ?? '';
-    $progressModal.find('.js-thumbnail-phase').text(domains[domain] ? `${domains[domain]} — ${label}` : label);
-    $progressModal.find('.progress-details-text').text(label);
+    $phase.text(domains[domain] ? `${domains[domain]} — ${label}` : label);
+    $phaseDetails.text(label);
+  };
+  const updateProgressBar = (width: number, text: string, value: number | null = null, animated = false): void => {
+    $bar.css('width', `${width}%`).toggleClass('progress-bar-animated', animated)
+      .attr({'aria-valuemin': 0, 'aria-valuemax': 100});
+    if (value === null) {
+      $bar.removeAttr('aria-valuenow');
+    } else {
+      $bar.attr('aria-valuenow', value);
+    }
+    $barText.text(text);
+  };
+  const showConfirmation = (options: InputConfirmModalParams, onConfirm: () => void): void => {
+    confirming = true;
+    let confirmed = false;
+    new ConfirmModal({
+      ...options,
+      closable: true,
+      confirmCallback: () => { confirmed = true; },
+      closeCallback: () => {
+        confirming = false;
+        // Wait for hidden.bs.modal before opening progress or sending cancellation.
+        if (confirmed) {
+          onConfirm();
+        }
+      },
+    }).show();
+  };
+  const afterProgressHidden = (callback: () => void): void => {
+    const hideProgress = (): void => { $progressModal.modal('hide'); };
+    $progressModal.one('hidden.bs.modal', () => {
+      $progressModal.off('shown.bs.modal', hideProgress);
+      callback();
+    });
+    // Bootstrap ignores hide while the opening transition is still running.
+    $progressModal.one('shown.bs.modal', hideProgress);
+    hideProgress();
   };
 
   regenerator.on('started', (cancelling = false) => {
@@ -86,8 +118,7 @@ export default function initThumbnailRegenerationUI(): void {
     }
     $status.removeClass('alert-info alert-success alert-warning alert-danger').addClass('d-none').text('');
     showPhase('', 'prepare');
-    $bar.css('width', '0%').removeClass('progress-bar-animated').removeAttr('aria-valuenow')
-      .attr({'aria-valuemin': 0, 'aria-valuemax': 100}).find('span').text('');
+    updateProgressBar(0, '');
     $close.addClass('d-none');
     $stop.removeClass('d-none').prop('disabled', false);
     $progressModal.modal('show');
@@ -97,8 +128,7 @@ export default function initThumbnailRegenerationUI(): void {
       return;
     }
     showPhase(domain, phase);
-    $bar.css('width', '100%').addClass('progress-bar-animated')
-      .removeAttr('aria-valuenow').find('span').text('');
+    updateProgressBar(100, '', null, true);
   });
   regenerator.on('progress', (state: ThumbnailRegenerationState) => {
     if (cancellingPrevious) {
@@ -106,14 +136,12 @@ export default function initThumbnailRegenerationUI(): void {
     }
     showPhase(state.domain, state.phase);
     const percent = state.total > 0 ? Math.min(100, Math.max(0, (state.processed / state.total) * 100)) : 100;
-    $bar.css('width', `${percent}%`)
-      .toggleClass('progress-bar-animated', state.total === 0 && state.status === 'running');
-    if (state.total > 0) {
-      $bar.attr({'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent});
-    } else {
-      $bar.removeAttr('aria-valuenow');
-    }
-    $bar.find('span').text(state.total > 0 ? `${state.processed}/${state.total}` : phases[state.phase]);
+    updateProgressBar(
+      percent,
+      state.total > 0 ? `${state.processed}/${state.total}` : phases[state.phase],
+      state.total > 0 ? percent : null,
+      state.total === 0 && state.status === 'running',
+    );
   });
   regenerator.on('stopping', () => {
     if (cancellingPrevious) {
@@ -155,34 +183,18 @@ export default function initThumbnailRegenerationUI(): void {
     $bar.removeClass('progress-bar-animated');
     $stop.addClass('d-none');
     $close.removeClass('d-none');
-    if (cancellableRunId !== null) {
-      const runId = cancellableRunId;
-      cancellableRunId = null;
-      const hideProgress = (): void => { $progressModal.modal('hide'); };
-      $progressModal.one('hidden.bs.modal', () => {
-        $progressModal.off('shown.bs.modal', hideProgress);
-        let confirmed = false;
-        const modal = new ConfirmModal({
-          id: 'regeneration-cancel-confirm-modal',
-          confirmTitle: $regenerateThumbnailsForm.data('cancel-title'),
-          confirmMessage: $regenerateThumbnailsForm.data('cancel-message'),
-          closeButtonLabel: $regenerateThumbnailsForm.data('cancel-keep'),
-          confirmButtonLabel: $regenerateThumbnailsForm.data('cancel-apply'),
-          closable: true,
-          confirmCallback: () => { confirmed = true; },
-          closeCallback: () => {
-            confirming = false;
-            if (confirmed) {
-              void regenerator.cancel(runId);
-            }
-          },
-        });
-        modal.show();
-      });
-      // Bootstrap ignores hide while the opening transition is still running.
-      $progressModal.one('shown.bs.modal', hideProgress);
-      hideProgress();
+    if (cancellableRunId === null) {
+      return;
     }
+    const runId = cancellableRunId;
+    cancellableRunId = null;
+    afterProgressHidden(() => showConfirmation({
+      id: 'regeneration-cancel-confirm-modal',
+      confirmTitle: $regenerateThumbnailsForm.data('cancel-title'),
+      confirmMessage: $regenerateThumbnailsForm.data('cancel-message'),
+      closeButtonLabel: $regenerateThumbnailsForm.data('cancel-keep'),
+      confirmButtonLabel: $regenerateThumbnailsForm.data('cancel-apply'),
+    }, () => { void regenerator.cancel(runId); }));
   });
   $stop.on('click', () => regenerator.stop());
   $close.on('click', () => $progressModal.modal('hide'));
@@ -197,27 +209,12 @@ export default function initThumbnailRegenerationUI(): void {
     if (confirming || regenerator.isRunning()) {
       return;
     }
-    confirming = true;
-    let confirmed = false;
-
-    const modal = new ConfirmModal(
-      {
-        id: 'regeneration-confirm-modal',
-        confirmTitle: $regenerateThumbnailsButton.data('confirm-title'),
-        confirmMessage: $regenerateThumbnailsButton.data('confirm-message'),
-        closeButtonLabel: $regenerateThumbnailsButton.data('confirm-cancel'),
-        confirmButtonLabel: $regenerateThumbnailsButton.data('confirm-apply'),
-        closable: true,
-        confirmCallback: () => { confirmed = true; },
-        closeCallback: () => {
-          confirming = false;
-          if (confirmed) {
-            // Wait for the confirmation modal to close before opening progress.
-            void regenerator.start($regenerateThumbnailsForm.serializeArray());
-          }
-        },
-      },
-    );
-    modal.show();
+    showConfirmation({
+      id: 'regeneration-confirm-modal',
+      confirmTitle: $regenerateThumbnailsButton.data('confirm-title'),
+      confirmMessage: $regenerateThumbnailsButton.data('confirm-message'),
+      closeButtonLabel: $regenerateThumbnailsButton.data('confirm-cancel'),
+      confirmButtonLabel: $regenerateThumbnailsButton.data('confirm-apply'),
+    }, () => { void regenerator.start($regenerateThumbnailsForm.serializeArray()); });
   });
 }

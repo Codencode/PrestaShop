@@ -8,6 +8,8 @@ Staging e creazione dei commit sono esclusivamente dell'utente. Codex lascia le 
 
 ## Riferimento del progetto
 
+**Eccezione autorizzata per i nove refactoring:** l'utente ha approvato l'implementazione completa, in sequenza frontend → backend → controller, autorizzando staging e tre commit dedicati con titoli in italiano. Ogni gruppo include revisione statica e aggiornamento documentale. L'eccezione riguarda soltanto questa attività: niente test/build, push, amend, rebase o squash; step 7 aperto e step 8 non avviato.
+
 - Root: `D:/cms/Prestashop/_Github/PrestaShop-dev`.
 - Base sorgente e destinazione PR: `develop`; commit sorgente analizzato `61a8cbef88aaecd49b7317a0add100785577ebf5`.
 - Branch di sviluppo: `improvement/batch-thumbnail-regeneration`.
