@@ -75,6 +75,11 @@ $(() => {
     token: $regenerateThumbnailsForm.data('token'),
     technicalError: $regenerateThumbnailsForm.data('technical-error'),
   });
+  const beforeUnload = (event: BeforeUnloadEvent): void => {
+    event.preventDefault();
+    // Legacy compatibility; the browser supplies the displayed message.
+    event.returnValue = ' ';
+  };
   let confirming = false;
   let cancellingPrevious = false;
   let cancellableRunId: string | null = null;
@@ -84,20 +89,23 @@ $(() => {
       .addClass(`alert-${type}`).text(message);
   };
   const showPhase = (domain: string, phase: string): void => {
-    $progressModal.find('.js-thumbnail-phase').text(`${domains[domain] ?? ''} — ${phases[phase] ?? ''}`);
-    $progressModal.find('.progress-details-text').text(phases[phase] ?? '');
+    const label = phases[phase] ?? '';
+    $progressModal.find('.js-thumbnail-phase').text(domains[domain] ? `${domains[domain]} — ${label}` : label);
+    $progressModal.find('.progress-details-text').text(label);
   };
 
   regenerator.on('started', (cancelling = false) => {
+    window.addEventListener('beforeunload', beforeUnload);
     cancellingPrevious = cancelling;
     $enabledControls = $regenerateThumbnailsForm.find(':input:enabled');
     $enabledControls.prop('disabled', true);
     if (cancellingPrevious) {
       return;
     }
-    $status.addClass('d-none').text('');
-    $progressModal.find('.js-thumbnail-phase').text(phases.prepare);
-    $bar.css('width', '0%').find('span').text('');
+    $status.removeClass('alert-info alert-success alert-warning alert-danger').addClass('d-none').text('');
+    showPhase('', 'prepare');
+    $bar.css('width', '0%').removeClass('progress-bar-animated').removeAttr('aria-valuenow')
+      .attr({'aria-valuemin': 0, 'aria-valuemax': 100}).find('span').text('');
     $close.addClass('d-none');
     $stop.removeClass('d-none').prop('disabled', false);
     $progressModal.modal('show');
@@ -156,6 +164,7 @@ $(() => {
     cancellableRunId = runId;
   });
   regenerator.on('settled', () => {
+    window.removeEventListener('beforeunload', beforeUnload);
     $enabledControls.prop('disabled', false);
     if (cancellingPrevious) {
       cancellingPrevious = false;

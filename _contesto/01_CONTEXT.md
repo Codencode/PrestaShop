@@ -1,5 +1,11 @@
 # Contesto della PR: rigenerazione delle miniature in batch
 
+## Reset del progresso e avviso nativo di abbandono — aggiornamento approvato
+
+La nuova rigenerazione ripristina entrambe le etichette della fase, barra, contatori, ARIA, messaggi e pulsanti prima di aprire il progresso, riusando `showPhase()` anche senza dominio. Durante un'operazione del regenerator, compreso cancel del run precedente, un listener locale `beforeunload` richiede l'avviso nativo; viene rimosso all'inizio di `settled` in ogni esito senza rimuovere listener di altri componenti. `started` di `start()` è ora dentro il `try`, come in cancel, affinché errori iniziali attraversino il `finally`. L'annullamento precedente continua senza popup di progresso e senza aggiornarne gli indicatori. Nessun backend, protocollo, lock, evento o utility condivisa modificato.
+
+Il browser controlla testo/lingua e disponibilità del dialogo; servono un'interazione precedente e il supporto della piattaforma. Non è garantito l'avviso in tutte le chiusure, soprattutto su mobile; nessun blocco forzato, annullamento automatico o salvataggio all'uscita. Test frontend adeguato ma non eseguito; verifiche BO pendenti nel piano. Modalità permanente su staging/commit e divieto di esecuzioni autonome invariati.
+
 ## Modalità operativa permanente — precedenza sulle indicazioni storiche
 
 Da questa consegna, staging e creazione dei commit sono esclusivamente dell'utente. Codex lascia le modifiche nel working tree, senza staging o commit, e non effettua push, squash, rebase o amend. Suggerisce un titolo di commit in italiano, consegna comandi e verifiche e si ferma per revisione. Non esegue test, build o verifiche funzionali salvo esplicita autorizzazione dell'utente. Questa disposizione sostituisce tutte le precedenti autorizzazioni/istruzioni di commit automatici riportate nei documenti, che rimangono soltanto come storico.

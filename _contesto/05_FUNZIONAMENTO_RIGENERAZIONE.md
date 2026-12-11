@@ -73,11 +73,17 @@ Una singola immagine può comportare più resize o moduli e superare il budget. 
 
 La modale `Regenerate thumbnails` mostra entità, etichetta della fase corrente e rapporto **unità elaborate/totale della fase**. La percentuale è `elaborate / totale × 100`, limitata all'intervallo 0–100; non esiste una percentuale complessiva ottenuta sommando fasi con costi diversi.
 
+Prima di ogni apertura per una nuova rigenerazione, entrambe le etichette tornano a `Preparing images...`; barra, contatori, attributi ARIA, messaggi e pulsanti vengono ripristinati. Non vengono mostrate temporaneamente la fase o le informazioni finali dell'esecuzione precedente. Questo reset non viene eseguito durante l'annullamento di un run precedente, che non apre la modale.
+
 All'avvio effettivo di una nuova fase, l'etichetta cambia e la barra diventa indeterminata, senza ereditare i contatori precedenti. Alla risposta vengono mostrati i dati confermati dal server. Preparazione e fasi con totale zero non mostrano una percentuale numerica significativa. Il 100% di una fase non equivale al completamento dell'esecuzione: il messaggio finale positivo compare soltanto con stato server `finished`.
 
 I totali delle liste sono fissati nella preparazione dell'entità; quelli prodotti sono stime del database. La selezione prodotti procede per ID crescente fino al massimo acquisito nella preparazione, senza offset: nuovi ID superiori sono esclusi. La fine deriva dall'esaurimento della selezione, anche se il conteggio iniziale non coincide più; può servire un'ultima richiesta vuota.
 
 ## Arresto, concorrenza e refresh
+
+**Avviso prima dell'uscita:** durante un'operazione attiva, dall'avvio fino al termine, il browser può chiedere conferma prima di aggiornare, chiudere o abbandonare la pagina. L'avviso resta attivo anche nell'attesa dopo Stop e durante la richiesta di annullamento del run precedente; viene rimosso dopo successo, annullamento, errore o conflitto concluso, senza rimuovere eventuali gestori di altri componenti BO. Non viene mantenuto durante le sole conferme dopo un tentativo concluso. Scegliendo di restare, l'operazione prosegue; scegliendo di uscire, non viene inviato un annullamento automatico.
+
+Il testo e la lingua della conferma sono controllati dal browser, senza messaggi personalizzabili o nuove traduzioni applicative. Serve un'interazione precedente dell'utente e l'evento non è affidabile in tutte le chiusure, specialmente su mobile. È una precauzione, non un blocco forzato o una garanzia di continuità; i limiti di refresh, stato e prenotazione rimangono invariati. Riferimento: [documentazione MDN di `beforeunload`](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event).
 
 **Stop durante la rigenerazione:** il browser attende la risposta del batch corrente, non ne avvia altri e invia cancel. Non interrompe forzatamente PHP e non annulla le modifiche già effettuate. L'esito resta nella modale, con chiusura disponibile al termine; se il batch ha già concluso tutta l'esecuzione, può risultare completata.
 

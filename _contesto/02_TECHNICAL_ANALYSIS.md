@@ -1,5 +1,17 @@
 # Analisi tecnica
 
+## Reset della modale e avviso prima dell'abbandono
+
+Causa del testo residuo verificata: `started` aggiornava soltanto `.js-thumbnail-phase`, mentre `.progress-details-text` manteneva l'ultima fase. Ora la pagina richiama `showPhase('', 'prepare')`, con gestione del dominio assente, prima dell'apertura; azzera contatore/barra, rimuove animazione e `aria-valuenow`, ripristina limiti ARIA 0–100, messaggi e pulsanti. Il ramo `cancellingPrevious` continua a uscire prima del reset e non aggiorna né apre la modale.
+
+Ricerca nel core: nessun `beforeunload` individuato nei percorsi CSV legacy/Symfony esaminati. `ImportProgressModal::reset()` ripristina anche la relativa etichetta, ma dipende dai selettori CSV e non viene riutilizzato direttamente. I gestori `beforeunload` trovati nella gestione moduli (`initPageChangeProtection`), uploader legacy, traduzioni e iframe sono specifici dei rispettivi flussi; nessuna utility generica adatta individuata.
+
+Implementazione minima approvata: handler locale nella pagina immagini, con `preventDefault()` e `returnValue` non vuoto per compatibilità; nessun messaggio applicativo personalizzato. Registrazione con `addEventListener` su `started`, prima del ramo cancel precedente, rimozione con lo stesso riferimento all'inizio di `settled`. Non usa `window.onbeforeunload`, rimozioni generiche o stop della propagazione, preservando gli altri listener. Copre l'intera sequenza, l'attesa dopo Stop e il cancel esplicito; non resta durante le sole conferme dopo un conflitto concluso.
+
+`ThumbnailRegenerator::start()` emette ora `started` dentro il `try`, come `cancel()`: un errore sincrono del rendering iniziale passa da catch/finally, ripristina `running` ed emette `settled`, consentendo la rimozione dell'handler. Nessun nuovo evento o modifica al protocollo. Il test esistente include un caso di eccezione sul listener iniziale di start; non aggiunta infrastruttura DOM. Reset, dialogo e coesistenza dei listener restano da verificare nel BO.
+
+Limiti: testo e lingua del dialogo sono del browser; necessaria un'interazione precedente; evento non affidabile in tutte le chiusure, specialmente mobile. L'utente può comunque uscire: nessun reset del lock, HTTP abort, retry, persistenza o cancel durante unload. Sola revisione statica, nessun test/build/verifica funzionale eseguiti; modifiche senza staging/commit.
+
 ## Correzione UI successiva a `a8325c2cc108`
 
 Nella prova BO l'utente ha segnalato che Stop nella conferma del run precedente riapre `Regenerate thumbnails`, mostrando soltanto Stop. Causa della riapertura verificata nel sorgente: `cancel()` emette `started(true)`, ma il listener apre incondizionatamente il progresso; anche gli eventi successivi ne aggiornano il contenuto. Il dettaglio del solo pulsante Stop non è interamente spiegato dal sorgente (che dovrebbe nasconderlo) e non è stato riprodotto da Codex. La riapertura non prova che una POST cancel sia stata inviata o abbia avuto successo; nessun difetto backend dimostrato.

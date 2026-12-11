@@ -1,5 +1,29 @@
 # Piano di implementazione
 
+## Consegna corrente: reset del progresso e avviso di abbandono
+
+Modificati soltanto `js/pages/image-settings/index.ts`, `thumbnail-regenerator.ts`, il test frontend esistente e la documentazione di contesto. Reset prima dell'apertura tramite `showPhase()` per entrambe le etichette, pulizia completa di barra/contatori/ARIA/messaggi/pulsanti; handler locale `beforeunload` da `started` a `settled`, compreso cancel precedente senza popup di progresso. `started` di start spostato nel `try` per il ripristino garantito dopo errori iniziali. Backend, protocollo e lock invariati.
+
+**Test aggiornato e revisionato staticamente, non eseguito:** aggiunto un caso a `thumbnail-regenerator.spec.js` che solleva un'eccezione nel listener `started` di start e verifica errore, nessuna richiesta, `settled` e `running=false`. Gli altri casi di arresto ordinario e cancel precedente restano invariati. Nessun nuovo test DOM o framework; controllo visuale e browser affidato alla prova BO.
+
+Da `D:/cms/Prestashop/_Github/PrestaShop-dev/admin-dev/themes/new-theme`, con dipendenze disponibili, comandi riservati all'utente:
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:TS_NODE_FILES = 'true'
+node node_modules/mocha/bin/mocha.js --require ts-node/register --require tsconfig-paths/register --reporter spec tests/pages/image-settings/thumbnail-regenerator.spec.js
+npm run build
+```
+
+**Verifiche manuali pendenti**, dopo ricarica degli asset senza cache:
+
+1. Terminare una rigenerazione, poi avviarne un'altra: prima dell'apertura entrambe le etichette mostrano `Preparing images...`, senza dominio/separatore residuo, contatore precedente, messaggio o valore ARIA ereditato. Ripetere dopo Stop ed errore; pulsanti e animazione iniziali corretti.
+2. Durante start/batch e attesa dopo Stop tentare refresh, chiusura o navigazione: avviso nativo dove supportato. Scegliere di restare: nessun cancel o interruzione automatica, elaborazione ancora regolare. Dopo successo, annullamento, errore o conflitto concluso non deve restare il nostro avviso.
+3. Cancel del run precedente: conferma chiusa, form disabilitato durante la richiesta e avviso di abbandono attivo; nessuna apertura/aggiornamento del progresso. Successo/errore tramite notifiche native, form ripristinato, listener rimosso e nessun riavvio automatico.
+4. Verificare che un altro listener `beforeunload` già registrato continui a ricevere l'evento dopo la rimozione del nostro; un eventuale avviso di altri componenti resta legittimo. Testo/lingua del dialogo dipendono dal browser; su mobile alcune uscite non emettono l'evento.
+
+Nessun test, build, lint o verifica funzionale eseguiti da Codex; sola revisione statica e controllo del formato/diff. Modifiche nel working tree senza staging o commit. Titolo suggerito: `Ripristino della modale e avviso di abbandono durante la rigenerazione delle miniature`. Fermarsi per revisione dell'utente senza avviare altre attività della roadmap.
+
 ## Modalità operativa permanente e consegna della correzione UI
 
 **Regola prevalente:** staging e commit sono effettuati esclusivamente dall'utente. Codex lascia le modifiche nel working tree senza staging, non crea commit e non effettua push, squash, rebase o amend. Suggerisce un titolo in italiano e si ferma per revisione/verifiche dell'utente. Test, build e controlli funzionali solo su esplicita autorizzazione. Le precedenti istruzioni di commit automatici sono sostituite da questa regola; i riferimenti alle vecchie consegne restano storici.

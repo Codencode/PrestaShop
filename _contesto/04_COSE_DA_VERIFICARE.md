@@ -3,5 +3,5 @@
 - il `lock` viene salvato in `var/cache/thumbnail_regeneration`
 - Prova BO dopo `a8325c2cc108`: Stop nella conferma riapre indebitamente il progresso. Correzione UI applicata, da verificare dall'utente: nessuna riapertura/aggiornamento, form disabilitato durante cancel e ripristinato in ogni esito, notifiche native, successo solo su conferma server. Arresto ordinario invariato; dettagli e comandi nel piano. Nessun test/build eseguito; modifiche senza staging/commit, ora riservati esclusivamente all'utente.
 
-- Potremmo evitare che si possa chiudere la pagina, mi pare che ci sia qualcosa che mostra un avviso in JS
-- devo capire i vari step mostrati durante la rigenerazione
+- Avviso di abbandono approvato e implementato con `beforeunload` solo durante l'operazione attiva; non impedisce forzatamente l'uscita. Listener rimosso su `settled` senza interferire con quelli altrui; limiti browser/mobile e prove ancora da effettuare nel piano e nel documento funzionale.
+- Reset del progresso prima di un nuovo avvio completato: entrambe le etichette, barra, contatori, ARIA, messaggi e pulsanti; verifica BO ancora pendente dopo successo, Stop ed errore. Significato e sequenza delle fasi descritti in `05_FUNZIONAMENTO_RIGENERAZIONE.md`.

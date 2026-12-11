@@ -2,6 +2,10 @@
 
 # Roadmap
 
+## Reset del progresso e avviso di abbandono — consegna corrente
+
+Implementati i due interventi approvati: reset completo della modale prima dell'apertura, riusando `showPhase()`, e handler nativo `beforeunload` locale alla pagina, registrato su `started` e rimosso all'inizio di `settled`. Avviso attivo anche durante cancel del run precedente, senza aprire/aggiornare il progresso. Emissione di `started` spostata nel `try` di `start()` per garantire il ripristino dopo errori del listener. Un caso aggiunto al test frontend esistente; sola revisione statica, nessuna esecuzione. Dettagli e verifiche pendenti nel piano; limiti del browser nel documento funzionale. Modifiche senza staging o commit, nessuna ulteriore attività della roadmap avviata.
+
 ## Modalità operativa permanente
 
 Staging e commit sono riservati esclusivamente all'utente. Codex lascia le modifiche nel working tree senza staging, non crea commit e non effettua push, squash, rebase o amend. A ogni consegna propone un titolo di commit in italiano e si ferma per revisione. Test, build e verifiche funzionali solo su esplicita autorizzazione dell'utente. Questa disposizione sostituisce tutte le precedenti istruzioni sulla creazione automatica dei commit; le consegne sottostanti restano uno storico.
@@ -63,7 +67,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Revisione dell'utente della correzione UI**, esecuzione del test frontend aggiornato, build e prova BO secondo la nuova consegna nel piano. Staging e commit esclusivamente dell'utente. Le verifiche pregresse ancora pendenti restano documentate, senza avviare altre attività dello step 7; step 8 non avviato.
+**Revisione dell'utente del reset del progresso e dell'avviso di abbandono**, esecuzione del test frontend aggiornato, build e prova BO secondo la nuova consegna nel piano. Staging e commit esclusivamente dell'utente. Le verifiche pregresse ancora pendenti restano documentate, senza avviare altre attività dello step 7; step 8 non avviato.
 
 ## Manutenzione
 

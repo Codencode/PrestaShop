@@ -60,9 +60,9 @@ export default class ThumbnailRegenerator extends EventEmitter {
     }
     this.running = true;
     this.stopRequested = false;
-    this.emit('started');
 
     try {
+      this.emit('started');
       if (!window.crypto?.getRandomValues) {
         throw new Error(this.options.technicalError);
       }
