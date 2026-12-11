@@ -83,7 +83,8 @@ export default class ThumbnailRegenerator extends EventEmitter {
         }
 
         const nextPhase = `${state.nextDomain}:${state.nextPhase}`;
-        if (phase !== nextPhase) {
+        const phaseChanged = phase !== nextPhase;
+        if (phaseChanged) {
           calculator = new ImportBatchSizeCalculator();
           calculator.minBatchSize = 1;
           calculator.maxBatchSize = 100;
@@ -92,11 +93,15 @@ export default class ThumbnailRegenerator extends EventEmitter {
         }
 
         calculator.markImportStart();
-        state = await this.request(this.options.batchUrl, [
+        const response = this.request(this.options.batchUrl, [
           {name: 'runId', value: state.runId},
           {name: 'sequence', value: String(state.sequence + 1)},
           {name: 'limit', value: String(limit)},
         ]);
+        if (phaseChanged) {
+          this.emit('phaseStarted', state.nextDomain, state.nextPhase);
+        }
+        state = await response;
         calculator.markImportEnd();
         this.emit('progress', state);
         if (state.batchCount > 0 && calculator.actualExecutionTime > 0) {

@@ -81,6 +81,10 @@ $(() => {
     $status.removeClass('d-none alert-info alert-success alert-warning alert-danger')
       .addClass(`alert-${type}`).text(message);
   };
+  const showPhase = (domain: string, phase: string): void => {
+    $progressModal.find('.js-thumbnail-phase').text(`${domains[domain] ?? ''} — ${phases[phase] ?? ''}`);
+    $progressModal.find('.progress-details-text').text(phases[phase] ?? '');
+  };
 
   regenerator.on('started', () => {
     $enabledControls = $regenerateThumbnailsForm.find(':input:enabled');
@@ -92,8 +96,13 @@ $(() => {
     $stop.removeClass('d-none').prop('disabled', false);
     $progressModal.modal('show');
   });
+  regenerator.on('phaseStarted', (domain: string, phase: string) => {
+    showPhase(domain, phase);
+    $bar.css('width', '100%').addClass('progress-bar-animated')
+      .removeAttr('aria-valuenow').find('span').text('');
+  });
   regenerator.on('progress', (state: ThumbnailRegenerationState) => {
-    $progressModal.find('.js-thumbnail-phase').text(`${domains[state.domain] ?? ''} — ${phases[state.phase] ?? ''}`);
+    showPhase(state.domain, state.phase);
     const percent = state.total > 0 ? Math.min(100, Math.max(0, (state.processed / state.total) * 100)) : 100;
     $bar.css('width', `${percent}%`)
       .toggleClass('progress-bar-animated', state.total === 0 && state.status === 'running');
@@ -103,7 +112,6 @@ $(() => {
       $bar.removeAttr('aria-valuenow');
     }
     $bar.find('span').text(state.total > 0 ? `${state.processed}/${state.total}` : phases[state.phase]);
-    $progressModal.find('.progress-details-text').text(phases[state.phase] ?? '');
   });
   regenerator.on('stopping', () => {
     $stop.prop('disabled', true);

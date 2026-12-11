@@ -126,6 +126,7 @@ final class ThumbnailRegenerationProcessor
                         $domain,
                         $types,
                         $configuration['languages'],
+                        (int) $configuration['fingerprint']['configuration']['PS_LANG_DEFAULT'],
                         max(1, min(100, $limit)),
                         $startedAt,
                         $batchCount,
@@ -195,6 +196,7 @@ final class ThumbnailRegenerationProcessor
         ImageDomain $domain,
         array $types,
         array $languages,
+        int $defaultLanguageId,
         int $limit,
         int $startedAt,
         int &$batchCount,
@@ -220,6 +222,9 @@ final class ThumbnailRegenerationProcessor
             $phase === 'placeholders' => count($types) * count($languages) - $progress['cursor'],
             default => count($names) - $progress['cursor'],
         };
+        $defaultLanguage = $phase === 'placeholders' && $available > 0
+            ? $this->languageRepository->findOneBy(['id' => $defaultLanguageId])
+            : null;
 
         while ($batchCount < min($limit, $available)) {
             if ($batchCount > 0 && (hrtime(true) - $startedAt) / 1e9 >= self::BATCH_SECONDS) {
@@ -245,7 +250,7 @@ final class ThumbnailRegenerationProcessor
             } else {
                 $type = $types[intdiv($progress['cursor'], count($languages))];
                 $language = $languages[$progress['cursor'] % count($languages)];
-                if ($this->regenerator->regenerateNoPictureImage($directory, $type, $language)) {
+                if ($this->regenerator->regenerateNoPictureImage($directory, $type, $language, $defaultLanguage)) {
                     $this->throwWriteError($domain);
                 }
                 $cursor = $progress['cursor'] + 1;

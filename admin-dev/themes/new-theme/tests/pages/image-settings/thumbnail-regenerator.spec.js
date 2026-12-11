@@ -48,6 +48,8 @@ describe('thumbnail regeneration requests', () => {
       return Promise.resolve(state({status: url === 'cancel' ? 'cancelled' : 'running'}));
     };
     let cancelled = false;
+    const phases = [];
+    client.on('phaseStarted', (domain, phase) => { phases.push([domain, phase]); });
     client.on('cancelled', () => { cancelled = true; });
     const completion = client.start([]);
     await client.start([]);
@@ -55,10 +57,11 @@ describe('thumbnail regeneration requests', () => {
     expect(calls).to.deep.equal(['start', 'batch']);
     client.stop();
     expect(calls).to.deep.equal(['start', 'batch']);
-    resolveBatch(state({sequence: 1, batchCount: 1, processed: 1}));
+    resolveBatch(state({sequence: 1, batchCount: 1, processed: 1, nextPhase: 'watermark', phaseFinished: true}));
     await completion;
     expect(calls).to.deep.equal(['start', 'batch', 'cancel']);
     expect(cancelled).to.equal(true);
+    expect(phases).to.deep.equal([['products', 'generate']]);
     expect(client.isRunning()).to.equal(false);
   });
 
@@ -74,7 +77,7 @@ describe('thumbnail regeneration requests', () => {
   });
 
   it('adapts using completed units and resets the limit on phase changes', async () => {
-    const durations = [0, 1000, 1000, 1000, 1000];
+    const durations = [0, 1000, 1000, 1000, 1000, 1000];
     ImportBatchSizeCalculator.prototype.markImportEnd = function () { this.actualExecutionTime = durations.shift(); };
     const replies = [
       state(),
@@ -82,15 +85,25 @@ describe('thumbnail regeneration requests', () => {
       state({sequence: 2, batchCount: 1, processed: 2}),
       state({sequence: 3, batchCount: 1, processed: 3}),
       state({sequence: 4, batchCount: 1, processed: 4, nextPhase: 'watermark', phaseFinished: true}),
-      state({sequence: 5, phase: 'watermark', nextPhase: 'watermark', status: 'finished'}),
+      state({sequence: 5, phase: 'watermark', nextDomain: 'categories', nextPhase: 'generate', phaseFinished: true}),
+      state({sequence: 6, domain: 'categories', nextDomain: 'categories', status: 'finished'}),
     ];
     window.$.ajax = ({url, data}) => {
       if (url === 'batch') calls.push(data.find((entry) => entry.name === 'limit').value);
 
       return Promise.resolve(replies.shift());
     };
+    const phases = [];
+    let finished = false;
+    client.on('phaseStarted', (domain, phase) => { phases.push([domain, phase, calls.length]); });
+    client.on('finished', () => { finished = true; });
     await client.start([]);
-    expect(calls).to.deep.equal(['1', '1', '4', '4', '1']);
+    expect(calls).to.deep.equal(['1', '1', '4', '4', '1', '1']);
+    expect(phases).to.deep.equal([
+      ['products', 'generate', 1], ['products', 'watermark', 5], ['categories', 'generate', 6],
+    ]);
+    expect(finished).to.equal(true);
+    expect(client.isRunning()).to.equal(false);
   });
 
   it('reports a network failure without retrying', async () => {

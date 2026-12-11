@@ -2,11 +2,35 @@
 
 ## Stato operativo corrente
 
-Step 5–6 implementati (`b20ed3556d1`, `db0272126c7`) e rifiniti (`eb7c31cdd69`). Revisione statica positiva; tutti i test automatici mirati degli step 2–6 superati dall'utente, con rotte e servizi Symfony verificati. Build, cache clear, prove funzionali/manuali e prestazionali pendenti. Step 7–8 non avviati.
+Step 5–6 implementati (`b20ed3556d1`, `db0272126c7`) e rifiniti (`eb7c31cdd69`); revisione globale fino a `27c6a435b2d` positiva. I test automatici mirati precedenti sono stati superati dall'utente, con rotte e servizi verificati. Correzioni successive approvate applicate e revisionate staticamente: test processore/frontend aggiornati da rieseguire. Build, cache clear, prove funzionali/manuali e prestazionali pendenti. Nessuna ulteriore validazione dello step 7 o attività dello step 8 avviata.
 
 Successiva rifinitura dei sei punti approvata e applicata esclusivamente a controller, template del pulsante, test controller e documentazione; dettagli nella sezione seguente. Sequenza degli otto step invariata.
 
+### Correzioni dopo la revisione globale
+
+Revisione del diff completo approvata dall'utente. Modificati solo `js/pages/image-settings/thumbnail-regenerator.ts` e `index.ts` del tema BO, `src/Adapter/Image/ThumbnailRegenerationProcessor.php` e i due test esistenti corrispondenti, oltre ai quattro documenti. Motivi e punti senza intervento nell'analisi tecnica. Regex del rigeneratore, demo sincrono, primitive, budget, CQRS, storage e protocollo invariati.
+
+**Test aggiornati e revisionati staticamente, non eseguiti:** nel caso positivo del processore, due lingue nello stesso batch placeholder ricevono lo stesso oggetto predefinito e il repository lo risolve una sola volta; nel frontend, asserzione finale `finished`, eventi di fase dopo l'avvio delle richieste, cambio dominio e nessuna nuova fase dopo Stop. Riutilizzate suite, mock e file esistenti, nessuna dipendenza o infrastruttura DOM.
+
+Dalla root del repository, con le dipendenze già installate:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/Image/ThumbnailRegenerationProcessorTest.php
+```
+
+Da `admin-dev/themes/new-theme`:
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:TS_NODE_FILES = 'true'
+node node_modules/mocha/bin/mocha.js --require ts-node/register --require tsconfig-paths/register --reporter spec tests/pages/image-settings/thumbnail-regenerator.spec.js
+```
+
+Nessuna riesecuzione degli altri file richiesta senza nuovi rischi. Build standard `npm run build` del tema e cache clear restano dell'utente, secondo i comandi già presenti nella consegna step 6. Successiva prova BO: al primo batch di ogni nuova fase/dominio, etichetta corretta e barra indeterminata senza contatori precedenti; al risultato, contatori confermati; Stop e terminali invariati. Costi di regex, liste, preparazione e singolo resize/hook restano da misurare. Nessun test, build o controllo funzionale eseguito da Codex; fermarsi per revisione, senza ulteriori attività degli step 7–8.
+
 ### Esiti delle verifiche dopo `eb7c31cdd69`
+
+**Storico prima delle correzioni della revisione globale:** gli esiti sotto restano validi per le versioni allora eseguite. Non attribuirli alle successive modifiche del processore/client e dei relativi test.
 
 Fonte: risultati comunicati dall'utente, che ha eseguito le verifiche; Codex non ha rieseguito test, build o verifiche funzionali. Revisione statica degli step 5–6, inclusa la rifinitura, completata con esito positivo.
 

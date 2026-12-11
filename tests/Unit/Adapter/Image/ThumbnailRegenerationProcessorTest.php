@@ -42,7 +42,11 @@ class ThumbnailRegenerationProcessorTest extends TestCase
     {
         $this->format = 'jpg';
         $configuration = $this->createMock(ShopConfigurationInterface::class);
-        $configuration->method('get')->willReturnCallback(fn (string $key): mixed => $key === 'PS_IMAGE_FORMAT' ? $this->format : null);
+        $configuration->method('get')->willReturnCallback(fn (string $key): mixed => match ($key) {
+            'PS_IMAGE_FORMAT' => $this->format,
+            'PS_LANG_DEFAULT' => 1,
+            default => null,
+        });
         $this->regenerator = $this->createMock(ImageThumbnailsRegenerator::class);
         $this->images = $this->createMock(ProductImageRepository::class);
         $this->types = $this->createMock(ImageTypeRepository::class);
@@ -67,8 +71,12 @@ class ThumbnailRegenerationProcessorTest extends TestCase
         $language = $this->createMock(LanguageInterface::class);
         $language->method('getId')->willReturn(1);
         $language->method('getIsoCode')->willReturn('en');
+        $secondLanguage = $this->createMock(LanguageInterface::class);
+        $secondLanguage->method('getId')->willReturn(2);
+        $secondLanguage->method('getIsoCode')->willReturn('it');
         $this->types->method('findBy')->willReturn([$type]);
-        $this->languages->method('findAll')->willReturn([$language]);
+        $this->languages->method('findAll')->willReturn([$language, $secondLanguage]);
+        $this->languages->expects(self::once())->method('findOneBy')->with(['id' => 1])->willReturn($language);
         $this->regenerator->expects(self::once())->method('getOriginalImageNames')->willReturn(['1.jpg', '1_thumb.jpg']);
         $this->regenerator->expects(self::once())->method('getThumbnailNames')->willReturn(['1-small.jpg', '2-small.webp']);
 
@@ -82,9 +90,12 @@ class ThumbnailRegenerationProcessorTest extends TestCase
 
             return [];
         });
-        $this->regenerator->expects(self::once())->method('regenerateNoPictureImage')
-            ->with(self::anything(), $type, $language)
-            ->willReturnCallback(static function () use (&$events): bool {
+        $placeholderLanguages = [];
+        $this->regenerator->expects(self::exactly(2))->method('regenerateNoPictureImage')
+            ->willReturnCallback(static function (string $directory, ImageType $actualType, LanguageInterface $actualLanguage, LanguageInterface $defaultLanguage) use (&$events, &$placeholderLanguages, $type, $language): bool {
+                self::assertSame($type, $actualType);
+                self::assertSame($language, $defaultLanguage);
+                $placeholderLanguages[] = $actualLanguage;
                 $events[] = 'placeholder';
 
                 return false;
@@ -99,11 +110,12 @@ class ThumbnailRegenerationProcessorTest extends TestCase
         self::assertFalse($firstDeletion['phaseFinished']);
         self::assertSame($firstDeletion, $this->batch($run['runId'], 2));
         for ($sequence = 3; $sequence <= 6; ++$sequence) {
-            $result = $this->batch($run['runId'], $sequence);
+            $result = $this->processor->runBatch($run['runId'], 1, $sequence, $sequence === 6 ? 2 : 1, ShopConstraint::allShops(), 1);
         }
 
         self::assertSame('finished', $result['status']);
-        self::assertSame(['delete:1-small.jpg', 'delete:2-small.webp', 'generate:1.jpg', 'generate:1_thumb.jpg', 'placeholder'], $events);
+        self::assertSame([$language, $secondLanguage], $placeholderLanguages);
+        self::assertSame(['delete:1-small.jpg', 'delete:2-small.webp', 'generate:1.jpg', 'generate:1_thumb.jpg', 'placeholder', 'placeholder'], $events);
     }
 
     public function testProductKeysetFinishesByExhaustionAndWatermarksEvenWithoutTypes(): void
