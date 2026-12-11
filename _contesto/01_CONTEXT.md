@@ -9,7 +9,7 @@
 - Commit analizzato: `61a8cbef88aaecd49b7317a0add100785577ebf5`.
 - Documentazione iniziale: 10 dicembre 2026.
 - Verifica storica prima delle modifiche sorgente: HEAD di sviluppo `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`, allora differente dal commit analizzato soltanto per i quattro documenti; `develop` a `61a8cbef88aaecd49b7317a0add100785577ebf5`. Per la consegna corrente vedere stato e roadmap.
-- Stato: approfondimento approvato; step 2–4 implementati e consolidati staticamente. Test pertinenti creati/aggiornati, tutti da eseguire dall'utente; nessuna rigenerazione o prova runtime eseguita da Codex. Step 2: `bbeb6cb56dd`; step 3: `4a979b9baed`; step 4: `2cb42e4b1b5`; consolidamento con commit dedicato.
+- Stato: approfondimento approvato; step 2–4 implementati e consolidati. L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti. Step 2: `bbeb6cb56dd`; step 3: `4a979b9baed`; step 4: `2cb42e4b1b5`.
 - Dipendenze: verifica del 10 dicembre 2026 conclusa con 286 versioni installate corrispondenti al lockfile, senza pacchetti mancanti o aggiuntivi; precedente disallineamento risolto dall'aggiornamento dell'utente.
 - Tutti i percorsi dei documenti sono relativi alla root del repository, salvo diversa indicazione.
 
@@ -37,9 +37,13 @@ Da rispettare durante tutte le attività:
 
 Ogni nuova classe, servizio, metodo o dipendenza deve avere una giustificazione concreta. Il piano non è immutabile: segnalare e valutare eventuali opportunità di semplificazione **prima di procedere**, senza introdurle silenziosamente o considerare obbligatorie tutte le classi proposte.
 
+## Gestione delle traduzioni (step 5–7)
+
+Tutti i testi destinati all’utente nel Back Office devono essere traducibili mediante il sistema nativo di PrestaShop, con i domini appropriati e riutilizzando le stringhe esistenti quando semanticamente equivalenti. I messaggi tecnici interni possono rimanere in inglese; non esporre indiscriminatamente dettagli delle eccezioni al browser. Seguire i pattern del core e mantenere la separazione delle responsabilità, senza introdurre dipendenze dal traduttore nel processore o nello storage se non necessarie. Applicare il requisito negli step 5–6 e verificarlo nello step 7.
+
 ## Strategia dei test concordata
 
-Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. L'autorizzazione corrente riguarda il consolidamento degli step 2–4, con unico commit dedicato e senza esecuzione dei test.
+Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. Il consolidamento degli step 2–4 è concluso; i test mirati sono stati eseguiti dall'utente.
 
 Applicare anche ai test KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo di suite, fixture, helper e strumenti disponibili. Scegliere test semplici, mirati e manutenibili su comportamenti osservabili e casi limite con rischio concreto. Evitare duplicazioni fra livelli, mock eccessivamente articolati, infrastrutture/astrazioni dedicate non necessarie e dettagli interni senza impatto funzionale. Non modificare API o produzione soltanto per facilitare un test; scegliere un solo livello adeguato quando sufficiente, anche di integrazione se indispensabile.
 
@@ -140,6 +144,6 @@ Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica.
 
 Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.
 
-L'ultima richiesta autorizza la revisione e il consolidamento degli step 2–4 sugli otto punti indicati, con test minimi non eseguiti, revisione statica, aggiornamento del contesto e unico commit dedicato. Fermarsi per revisione prima dello step 5. Nessun push, squash o amend; nessuna modifica alle dipendenze/lockfile, esecuzione autonoma di test o verifica funzionale.
+Il consolidamento degli step 2–4 è concluso (`3bf89c19efd`), con esiti automatici registrati dall’output dell’utente. Fermarsi prima dello step 5 fino a nuova autorizzazione. Nessun push, squash o amend da parte di Codex; nessuna modifica alle dipendenze/lockfile, esecuzione autonoma di test o verifica funzionale.
 
 Stato della consegna: primitive, guardia sincrona e storage collegati dal nuovo `ThumbnailRegenerationProcessor`; selezione, fingerprint, cursori e fasi implementati. Il processore riceve esplicitamente `ShopConstraint` e ID shop rappresentativo dal chiamante server; non applica filtri shop alle immagini. I risultati scalari restano interni fino all'integrazione CQRS/HTTP dello step 5. Nessun nuovo comando batch, endpoint AJAX o modale introdotto; percorso sincrono invariato nello step 4. Dettagli operativi e limiti nell'analisi e nel piano.

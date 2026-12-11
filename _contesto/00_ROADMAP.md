@@ -19,7 +19,7 @@ Leggere anche le istruzioni applicabili del repository. Verificare branch, commi
 
 ## Stato e checklist
 
-Stato attuale: step 2–4 implementati, revisionati e consolidati staticamente; test creati/aggiornati ma non eseguiti. Validazione a carico dell'utente; nessun esito runtime dichiarato. Commit: step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`, step 4 `2cb42e4b1b5`; consolidamento accompagnato da un unico commit dedicato.
+Stato attuale: step 2–4 implementati, revisionati e consolidati; validazione automatica mirata completata dall’utente. Commit: step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`, step 4 `2cb42e4b1b5`; consolidamento `3bf89c19efd`. L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti.
 
 Verifica iniziale del consolidamento: branch `improvement/batch-thumbnail-regeneration`, HEAD `2cb42e4b1b5`, working tree pulito. Base sorgente `develop` e analisi storica indicate negli altri documenti.
 
@@ -28,15 +28,15 @@ Gli step corrispondono alla sequenza di `03_IMPLEMENTATION_PLAN.md`:
 Ogni step implementativo (2–6) comprende solo i test realmente necessari, preferibilmente aggiornando quelli esistenti, e la revisione statica di codice e test. Codex fornisce comandi esatti e indicazioni manuali, senza eseguire autonomamente test o verifiche funzionali: l'esecuzione spetta all'utente. Distinguere test creati/aggiornati, da eseguire ed eseguiti con esito verificato. Nessuna copertura fine a sé stessa, suite elaborata o duplicazione.
 
 - [x] **Step 1 — Confermare la base e chiudere il progetto minimo:** analisi, documentazione, principi, dipendenze e approvazione delle soluzioni completati.
-- [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti:** implementazione e revisione statica completate; test e verifiche funzionali da eseguire dall'utente.
-- [x] **Step 3 — Implementare stato temporaneo e mutua esclusione:** implementazione e revisione statica completate; test e verifiche funzionali da eseguire dall'utente.
-- [x] **Step 4 — Implementare selezione, cursori e fasi:** implementazione e revisione statica completate; test creati, da eseguire dall'utente.
+- [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti: implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
+- [x] **Step 3 — Implementare stato temporaneo e mutua esclusione: implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
+- [x] **Step 4 — Implementare selezione, cursori e fasi: implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
 - [ ] **Step 5 — Esporre il protocollo HTTP:** endpoint AJAX di avvio, continuazione e annullamento.
 - [ ] **Step 6 — Implementare modale e client sequenziale:** avanzamento e interruzione.
 - [ ] **Step 7 — Verificare e chiudere:** completare i test necessari, revisione complessiva, istruzioni per verifiche di integrazione/regressione e funzionali/manuali a carico dell'utente, sintesi degli esiti disponibili.
 - [ ] **Step 8 — Rimuovere `_contesto/`: ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.**
 
-Richiesta corrente: revisione degli otto punti e consolidamento degli step 2–4, con budget server cooperativo semplificato, test minimi non eseguiti e unico commit dedicato. Sequenza degli otto step invariata; step 5 e successivi non autorizzati. Nessun push.
+Consolidamento degli otto punti completato; requisiti di traduzione documentati e risultati automatici registrati. Sequenza degli otto step invariata; step 5 e successivi non ancora autorizzati. Nessun push previsto.
 
 Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi aggiornati e casi manuali nella consegna del consolidamento in `03_IMPLEMENTATION_PLAN.md`.
 
@@ -49,7 +49,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Step 5 — Esporre il protocollo HTTP: endpoint AJAX di avvio, continuazione e annullamento**, dopo la revisione dell'utente e una nuova autorizzazione. Raccogliere gli esiti dei test degli step 2–4; la revisione statica non sostituisce la validazione runtime.
+**Step 5 — Esporre il protocollo HTTP: endpoint AJAX di avvio, continuazione e annullamento**, dopo nuova autorizzazione dell’utente. Test automatici mirati degli step 2–4 superati; preferibile una verifica manuale del percorso sincrono prima di procedere.
 
 ## Manutenzione
 

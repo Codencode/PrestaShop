@@ -1,8 +1,12 @@
 # Analisi tecnica
 
+## Riscontro runtime disponibile
+
+L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti.
+
 ## Consolidamento degli step 2–4
 
-Revisione statica richiesta dall'utente, base `2cb42e4b1b5`, working tree inizialmente pulito sul branch di sviluppo. Le correzioni sotto superano le indicazioni contrastanti delle consegne storiche. Nessun test o verifica funzionale eseguiti.
+Revisione statica richiesta dall'utente, base `2cb42e4b1b5`, working tree inizialmente pulito sul branch di sviluppo. Le correzioni sotto superano le indicazioni contrastanti delle consegne storiche. Nessun test o verifica funzionale eseguiti da Codex durante il consolidamento.
 
 | Punto | Esito verificato e intervento |
 |---|---|
@@ -21,7 +25,7 @@ Revisione statica richiesta dall'utente, base `2cb42e4b1b5`, working tree inizia
 
 **Confronto CSV verificato:** `js/admin/import.js::importNow()` adatta il numero di righe dopo la risposta verso 5.000 ms, ×4 massimo e 5–100; `AdminImportController.php` tenta `max_execution_time=0`, senza deadline server di cinque secondi. `ImportBatchSizeCalculator` riprende la stessa logica nel percorso Symfony non ordinario, con errore per durata zero. `ImportJobSequencer::drive()` usa invece un budget numerico (default 100, comando 1–1000), porzioni fino a 20 e nessuna deadline temporale; zero progresso restituito dall'importer è un errore distinto. Si riutilizzerà il calcolatore, non il sequencer specifico dei job. Il budget server delle miniature rimane una salvaguardia aggiuntiva, senza equivalerlo a un limite PHP/HTTP.
 
-**Test:** aggiornati quattro file già presenti; aggiunti casi mirati negli stessi file per formati acquisiti una volta, directory persa, annullamento/duplicati, budget esaurito prima della prima unità e cache non deserializzabile. Il caso temporale attende intenzionalmente 5,1 secondi, senza clock o API di produzione dedicati ai test. Tutti da eseguire dall'utente; comandi nella consegna del consolidamento del piano. Nessun file/classe nuova né step 5 anticipato.
+**Test:** aggiornati quattro file già presenti; aggiunti casi mirati negli stessi file per formati acquisiti una volta, directory persa, annullamento/duplicati, budget esaurito prima della prima unità e cache non deserializzabile. Il caso temporale attende intenzionalmente 5,1 secondi, senza clock o API di produzione dedicati ai test. Successivamente eseguiti dall'utente con esito positivo; comandi e risultati nella validazione automatica del piano. Nessun file/classe nuova né step 5 anticipato.
 
 **Osservazione preesistente, non riprodotta:** se il tentativo del costruttore di impostare 7.200 secondi non ha effetto e il valore effettivo resta `max_execution_time=0`, i confronti sincroni con `maxExecutionTime - 4` possono segnalare timeout anche se PHP è illimitato. Evidenza condizionale nei metodi completi/primitive con controllo sincrono, già presente nella base; nessuna correzione in questa attività, che richiede esplicitamente di conservarli. Il batch non usa più tali confronti.
 
@@ -37,7 +41,7 @@ Implementato e revisionato staticamente l'11 dicembre 2026, partendo da `4a979b9
 - Contesto ricevuto esplicitamente dal chiamante server: `ShopConstraint` e shop rappresentativo. Firma delle otto impostazioni effettive tramite `ShopConfigurationInterface`, metadati dei tipi e lingue; nessuna entità in cache. Si verifica anche l'ordine acquisito dei tipi, evitando che un riordino fra richieste sposti il cursore placeholder o cambi i parametri watermark. Lingue ordinate per ID per stabilizzare il cursore; nessuna modifica dell'ordine dei moduli o dei tipi.
 - Budget iniziale dello step 4: cinque secondi con residuo PHP e margine, errore prima della prima unità. **Superato dal consolidamento sopra:** resta solo il budget monotono cooperativo, con almeno una unità e nessun calcolo del residuo PHP. Preparazione e singola unità non preemptibili; controlli sincroni invariati.
 - Risultati interni: run, progressivo, stato, dominio/fase elaborata, contatori, unità effettive, durata, fine fase, dominio/fase successivi ed errori. Il cursore resta esclusivamente nello stato server. DTO CQRS, traduzione/presentazione HTTP degli errori e adattamento JS restano agli step 5–6.
-- Registrazione DI in `services/adapter/image.yml`. Test creati: quattro casi unit del processore e un caso integration del repository con tabella temporanea MySQL isolata; revisionati staticamente, tutti da eseguire. Comandi e prerequisiti in `03_IMPLEMENTATION_PLAN.md`.
+- Registrazione DI in `services/adapter/image.yml`. Test creati: quattro casi unit del processore e un caso integration del repository con tabella temporanea MySQL isolata; revisionati staticamente, allora da eseguire (superati nella validazione dell’11 dicembre). Comandi e prerequisiti in `03_IMPLEMENTATION_PLAN.md`.
 
 Limiti confermati: indisponibilità FO durante cancellazione preventiva, nessun isolamento delle modifiche esterne o delle configurazioni arbitrarie dei moduli, lock per nodo, costo lineare delle liste, singola immagine/hook potenzialmente oltre budget. Nessuna validazione prestazionale o runtime disponibile. Nessun endpoint o client batch ancora collegato al BO.
 
@@ -51,17 +55,17 @@ Implementato e revisionato staticamente dopo il commit `bbeb6cb56dd` dello step 
 - Scadenza logica di 900 secondi; entry cache senza scadenza fisica, namespace e directory condivisi tra ambienti e kernel. Il completamento sotto lock può superare la scadenza d'ingresso. Stato non valido, lista mancante e scritture fallite causano errori di dominio.
 - Guardia iniettata nel gestore CQRS, con ultimo argomento opzionale per preservare i chiamanti a quattro argomenti; le istanze manuali senza guardia restano escluse dalla garanzia. CLI e BO via bus condividono la protezione, senza modifiche alla CLI.
 - Registrazioni in `services/adapter/image.yml` e `services/core/domain/image_settings.yml`. Nessun caricamento del container, query, test o verifica funzionale eseguiti da Codex.
-- Quattro test di integrazione mirati su cache/filesystem e lock reali, più un test unit del gestore prenotato. Creati/aggiornati e revisionati staticamente, tutti da eseguire. Fingerprint, enumerazione batch e fasi sono stati poi collegati nello step 4 sopra; API HTTP e modale sono successive.
+- Quattro test di integrazione mirati su cache/filesystem e lock reali, più un test unit del gestore prenotato. Creati/aggiornati e revisionati staticamente, allora da eseguire (superati nella validazione dell’11 dicembre). Fingerprint, enumerazione batch e fasi sono stati poi collegati nello step 4 sopra; API HTTP e modale sono successive.
 
 ## Aggiornamento implementativo: step 2
 
-Implementato e revisionato staticamente il 10 dicembre 2026; test non eseguiti. Le sezioni storiche sotto descrivono la base sorgente analizzata, non lo stato corrente dei difetti corretti.
+Implementato e revisionato staticamente il 10 dicembre 2026; test non ancora eseguiti al momento della consegna. Le sezioni storiche sotto descrivono la base sorgente analizzata, non lo stato corrente dei difetti corretti.
 
 - `ImageThumbnailsRegenerator` ora espone primitive per enumerazione di originali/miniature, cancellazione del singolo file/directory prodotto, generazione per sorgente/prodotto, moduli watermark e applicazione per immagine, placeholder tipo/lingua. I metodi completi esistenti delegano alle primitive e restano nel percorso sincrono.
 - Controlli temporali preservati: dopo il tipo per sorgenti non prodotto, dopo l'immagine prodotto, dopo il modulo per watermark. Le primitive non interrompono la singola immagine quando chiamate per il futuro batch; nessun cursore/batch implementato allo step 2.
 - Selezioni regex, formati, fitment, parametri del resize, fallback lingua e query/modalità watermark conservati. Lettura directory fallita e cancellazione non riuscita generano eccezioni di dominio; file già scomparsi sono accettati. Il gestore controlla anche il `false` della cancellazione.
 - Il controller verifica `isSubmitted()`/`isValid()` e mostra gli errori del form senza inviare il comando per un form invalido.
-- Test aggiunti: selezione/cancellazione e mancanti, errore `unlink`, blocco del comando con form invalido; aggiornato il test del gestore per arresto su cancellazione fallita. Stato: creati/aggiornati e revisionati staticamente, tutti da eseguire. Comandi e verifiche in `03_IMPLEMENTATION_PLAN.md`.
+- Test aggiunti: selezione/cancellazione e mancanti, errore `unlink`, blocco del comando con form invalido; aggiornato il test del gestore per arresto su cancellazione fallita. Stato: creati/aggiornati e revisionati staticamente, allora da eseguire (superati nella validazione dell’11 dicembre). Comandi e verifiche in `03_IMPLEMENTATION_PLAN.md`.
 
 ## Base dell'analisi e legenda
 
@@ -286,6 +290,8 @@ Soluzione approvata: modale coerente con il CSV, mostrando dominio, fase, barra 
 Interruzione: disabilitare ulteriori invii, aspettare la risposta corrente, inviare annullamento per liberare la prenotazione. Nessun `abort()` HTTP usato come garanzia di arresto PHP. Se il browser scompare, interviene la scadenza della prenotazione; verificare che un batch ancora sotto lock non possa essere affiancato da un altro processo.
 
 Errori funzionali, errori HTTP/JSON e scadenza/perdita dello stato devono avere messaggi distinti. Non adottare retry automatici indiscriminati. Per minimo impatto mantenere l'arresto sugli errori reali, senza introdurre una nuova politica generale di skip-and-continue. Non mostrare messaggi di successo per cancellazioni o salvataggi falliti; inserire i testi come testo, non HTML arbitrario.
+
+Durante la revisione statica del consolidamento sono state segnalate stringhe tecniche in inglese. Nello step 5 verificare quali messaggi raggiungono il BO e distinguere i dettagli diagnostici interni dai messaggi funzionali traducibili. Usare il sistema nativo di traduzione e i domini del core, preservando i dettagli utili e sicuri e senza esporre eccezioni tecniche grezze. Nello step 6 gestire anche i testi propri dell’interfaccia e gli errori lato client secondo le convenzioni esistenti. Nessuna modifica al backend è autorizzata da questa annotazione.
 
 ## 7. Eliminazione preventiva e alternativa progressiva
 

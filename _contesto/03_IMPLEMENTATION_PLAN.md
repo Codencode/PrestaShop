@@ -2,11 +2,11 @@
 
 ## Stato operativo corrente
 
-Step 2–4 implementati e consolidati staticamente. Test creati/aggiornati, non eseguiti. Step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`, step 4 `2cb42e4b1b5`; consolidamento con unico commit dedicato. Nessun push. Autorizzata la revisione degli otto punti, incluso il budget cooperativo semplificato. Prossima attività: revisione dell'utente ed esecuzioni; step 5 solo dopo nuova autorizzazione. La sequenza degli otto step resta invariata.
+Step 2–4 implementati e consolidati (`3bf89c19efd`). L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti. Step 5 solo dopo nuova autorizzazione. Sequenza degli otto step invariata.
 
 ## Stato e riferimenti
 
-Piano per `develop`, basato sul commit sorgente `61a8cbef88aaecd49b7317a0add100785577ebf5`. Branch corrente `improvement/batch-thumbnail-regeneration`; HEAD iniziale dello step 4 `4a979b9baed`, working tree pulito l'11 dicembre 2026. **Step 2–4 implementati e revisionati staticamente.** Tutte le proposte progettuali residue approvate dall'utente il 10 dicembre 2026; approfondimento completato. Dipendenze allineate; test e verifiche runtime sotto sono previsti, non eseguiti. Commit separati autorizzati per step; nessun push.
+Piano per `develop`, basato sul commit sorgente `61a8cbef88aaecd49b7317a0add100785577ebf5`. Branch corrente `improvement/batch-thumbnail-regeneration`; HEAD iniziale dello step 4 `4a979b9baed`, working tree pulito l'11 dicembre 2026. **Step 2–4 implementati e revisionati staticamente.** Tutte le proposte progettuali residue approvate dall'utente il 10 dicembre 2026; approfondimento completato. Dipendenze allineate; test automatici mirati eseguiti con esito positivo; verifiche manuali pendenti. Commit separati autorizzati per step; nessun push.
 
 Leggere [00_ROADMAP.md](00_ROADMAP.md), [01_CONTEXT.md](01_CONTEXT.md) e [02_TECHNICAL_ANALYSIS.md](02_TECHNICAL_ANALYSIS.md) prima di applicare il piano. I nomi delle nuove classi sono proposti; adattarli alle convenzioni locali senza ampliare lo scope.
 
@@ -33,7 +33,7 @@ Per dominio preservare: eliminazione opzionale completa del dominio, generazione
 - **Rinviato alle verifiche implementative:** compilazione dei container, capienza/tempi degli elenchi, costo singolo resize/hook e permessi web/CLI. È stata verificata la configurazione sorgente dei container, non il loro avvio.
 - **Criticità ambientale risolta:** dopo l'aggiornamento dell'utente, le versioni di tutti i 286 pacchetti installati corrispondono al lockfile, senza mancanti o aggiuntivi. Cache v6.4.52 e Lock v6.4.51 allineati; nessuna modifica a dipendenze/lockfile in questa attività. Rimangono future le verifiche runtime/piattaforma.
 
-Gli step 1–4 sono completati a livello implementativo e statico; i test degli step 2–4 restano da eseguire dall'utente. Gli step 5–8 sono futuri, senza anticipazioni in questa consegna.
+Gli step 1–4 sono completati a livello implementativo e statico; i test automatici mirati degli step 2–4 sono stati superati dall’utente. Verifiche manuali pendenti. Gli step 5–8 sono futuri, senza anticipazioni in questa consegna.
 
 ### 2. Estrarre le primitive e correggere i difetti direttamente coinvolti
 
@@ -95,6 +95,7 @@ Non dichiarare supporto multi-nodo sulla base del solo `FlockStore`. Per distrib
 - Non accettare percorsi filesystem arbitrari dal client; ricavare directory e nomi dalle selezioni validate.
 - Restituire una forma JSON coerente: run, progressivo, stato, dominio, fase, contatori, unità effettive, cursore/progressione server e messaggi del batch.
 - Distinguere conflitto, form invalido, stato scaduto, errore funzionale e risposta tecnica. Fissare i codici HTTP durante l'implementazione.
+- Gestire i messaggi destinati al BO tramite il sistema nativo di traduzione, con domini appropriati e stringhe esistenti semanticamente equivalenti ove disponibili. Separare i messaggi funzionali dai dettagli diagnostici interni; non restituire indiscriminatamente messaggi grezzi delle eccezioni. Seguire i pattern del core senza aggiungere dipendenze dal traduttore al processore o allo storage se non necessarie.
 - Non ritrasmettere al browser liste complete o oggetti interni; nessuna dipendenza da `crossStepsVars` del CSV.
 - Codici approvati come riferimento: 409 conflitto, 410 run perso/scaduto, 422 form invalido, 403 permessi/CSRF, 500 persistenza/errore interno. Verificare che gli attributi di sicurezza non producano redirect HTML nel percorso JSON.
 - Mantenere il permesso `update` di `AdminImages` anche per l'eliminazione, come oggi. Valutare `DemoRestricted` coerentemente con le altre azioni mutanti; nessuna migrazione di questo form operativo al sistema delle configurazioni.
@@ -112,10 +113,13 @@ Non dichiarare supporto multi-nodo sulla base del solo `FlockStore`. Per distrib
 - Una sola richiesta operativa in corso; disabilitare doppio avvio e invii ripetuti. Le protezioni client non sostituiscono quelle server.
 - Interruzione: attendere il batch corrente, non inviarne altri, annullare la prenotazione; indicare l'attesa nell'interfaccia.
 - Mostrare errori HTTP/JSON e funzionali senza retry indiscriminati né HTML non controllato.
+- Rendere traducibili tramite i meccanismi nativi del BO tutti i nuovi testi della modale, etichette, stati, conferme e messaggi di errore generati dal client; riutilizzare le traduzioni esistenti quando appropriate e non ritradurre i messaggi già localizzati dal server.
 - Conservare l'arresto sugli errori reali; non introdurre una nuova modalità generale di prosecuzione.
 - **Test dello step:** con gli strumenti frontend/UI esistenti creare/aggiornare solo i casi necessari per sequenzialità, interruzione e gestione dell'errore; verificare il dimensionamento solo per logica nuova non coperta dal componente riusato. Niente nuovo framework, mock complessi o test della sola struttura DOM. Revisione statica, comandi e brevi istruzioni manuali per l'utente; nessuna esecuzione autonoma.
 
 ### 7. Verificare e chiudere
+
+Verificare che tutti i nuovi testi destinati all’utente BO siano traducibili secondo le convenzioni native (domini, stringhe estraibili, parametri e messaggi lato client), che non siano mostrati dettagli tecnici non appropriati e che le stringhe già tradotte dal server non vengano tradotte nuovamente. Prevedere una verifica manuale in una lingua BO diversa dall’inglese, tenendo conto della disponibilità dei cataloghi di traduzione; nessuna esecuzione autonoma da parte di Codex.
 
 Completare solo le lacune di test realmente necessarie dopo i casi creati/aggiornati negli step 2–6 e svolgere la revisione statica complessiva. Preparare comandi e istruzioni essenziali per flussi BO/CLI, integrazione, regressioni e verifiche funzionali/manuali; l'esecuzione rimane esclusivamente dell'utente. Non presumere che i test dei passi precedenti siano stati eseguiti, non duplicarli né richiedere riesecuzioni senza un rischio concreto.
 
@@ -187,11 +191,11 @@ Per ogni step consegnare comandi esatti per i test selezionati, ricavati dalle c
 
 Aggiornare i documenti distinguendo: **previsto/non ancora creato**, **creato o aggiornato e revisionato staticamente**, **da eseguire dall'utente**, **eseguito con esito verificato**. Riportare comando, risultato ed evidenza disponibile per gli ultimi; esiti soltanto riferiti vanno qualificati come tali. Lavoro implementato e validazione pendente devono restare distinti. Stato attuale: test degli step 2–4 creati/aggiornati e revisionati staticamente; nessuna esecuzione effettuata.
 
-### Consegna step 2 — implementato, validazione pendente
+### Consegna step 2 — implementato, test mirati successivamente superati
 
 File di produzione modificati: `src/Adapter/ImageThumbnailsRegenerator.php`, `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php`, `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php`. Estratte primitive senza cambiare firme complete, ordine delle operazioni o controlli temporali sincroni; corretti form invalido ed errori di cancellazione/lettura directory. Nessun endpoint AJAX o orchestratore batch introdotto.
 
-Test creati: `tests/Unit/Adapter/ImageThumbnailsRegeneratorTest.php` (tre casi con file temporanei, senza resize reale), `tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php` (form invalido non invia il comando). Test aggiornato: `tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php` (cancellazione fallita impedisce la generazione). Tutti revisionati staticamente, **da eseguire dall'utente**; nessun esito verificato.
+Test creati: `tests/Unit/Adapter/ImageThumbnailsRegeneratorTest.php` (tre casi con file temporanei, senza resize reale), `tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php` (form invalido non invia il comando). Test aggiornato: `tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php` (cancellazione fallita impedisce la generazione). Tutti revisionati staticamente, **successivamente superati dall’utente** (vedere validazione automatica).
 
 Eseguire dalla root del repository con PHP e dipendenze installate coerenti con il progetto; configurazione unit esistente, senza avviare un negozio o preparare una nuova suite:
 
@@ -203,13 +207,13 @@ php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xm
 
 Verifiche manuali minime, su installazione di sviluppo e poche immagini: (1) rigenerazione categorie/prodotti con eliminazione disattivata: miniature esistenti conservate, mancanti generate; (2) eliminazione attiva: solo tipi selezionati cancellati/ricreati, originali e altri tipi conservati; (3) POST del form con token CSRF invalido: errore e nessuna elaborazione; (4) destinazione non eliminabile: errore senza falso successo; (5) se presente un modulo watermark, confrontare invocazioni e placeholder con il percorso precedente. Validazione CLI tramite `php bin/console prestashop:thumbnails:regenerate categories 0` e, solo sul campione sacrificabile, stessa chiamata con `--delete`: completamento sincrono e codici d'uscita invariati. Non eseguiti da Codex.
 
-### Consegna step 3 — implementato, validazione pendente
+### Consegna step 3 — implementato, test mirati successivamente superati
 
 File creato: `src/Adapter/Image/ThumbnailRegenerationStorage.php`. File modificati: `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php`, `src/Core/Domain/ImageSettings/Exception/RegenerateThumbnailsException.php`, `src/PrestaShopBundle/Resources/config/services/adapter/image.yml`, `src/PrestaShopBundle/Resources/config/services/core/domain/image_settings.yml`. Nessuna modifica alla CLI, nessun processore di fasi o endpoint AJAX. La protezione è effettiva nei servizi via DI/bus; le chiamate dirette al rigeneratore e le istanze del gestore senza dipendenza opzionale non sono coordinate.
 
 API storage: acquisire il lock e rilasciarlo in `finally`; `start()` prenota; `beginBatch()` salva il marker o restituisce un duplicato (`inProgress=false`, nessun lavoro da ripetere); `completeBatch()` salva progresso/risultato; `cancel()` termina su richiesta del proprietario anche con contesto cambiato. Il processore dello step 4 ora integra queste regole, fingerprint e gestione delle fasi, conservando il lock anche durante gli effetti sulle immagini.
 
-Test creato: `tests/Integration/Adapter/Image/ThumbnailRegenerationStorageTest.php`, quattro casi (esclusione con flock reale; avvio duplicato/risposta batch ripetuta e prenotazione tra richieste; batch incerto non rigiocato; marker non salvabile). Aggiornato il test unit del gestore con un caso che blocca la pipeline sincrona su prenotazione. Tutti revisionati staticamente, **da eseguire dall'utente**; nessun esito verificato. Nessun test duplicato per ogni singolo ramo: scadenza, cancellazione e permessi web/CLI restano da validare nel loro contesto funzionale.
+Test creato: `tests/Integration/Adapter/Image/ThumbnailRegenerationStorageTest.php`, quattro casi (esclusione con flock reale; avvio duplicato/risposta batch ripetuta e prenotazione tra richieste; batch incerto non rigiocato; marker non salvabile). Aggiornato il test unit del gestore con un caso che blocca la pipeline sincrona su prenotazione. Tutti revisionati staticamente, **successivamente superati dall’utente** (vedere validazione automatica). Nessun test duplicato per ogni singolo ramo: scadenza, cancellazione e permessi web/CLI restano da validare nel loro contesto funzionale.
 
 Comandi dalla root del repository; PHP e dipendenze del progetto richiesti. Il test di integrazione usa la configurazione/bootstrap integration esistente, quindi l'ambiente di test PrestaShop deve essere configurato come per le altre integration; il caso aggiunto non avvia un kernel né interroga il database, opera su una directory temporanea isolata:
 
@@ -222,7 +226,7 @@ Verifiche manuali: su installazione di sviluppo, aprire il BO e verificare che l
 
 Revisione statica step 3: lock copre lettura/stato/pipeline completa; rilascio in `finally`; marker salvato prima degli effetti; mancato checkpoint non avanza il cursore; cleanup prima del salvataggio terminale; dipendenze senza ciclo; guardia opzionale esplicitamente iniettata da YAML. Cache/lock sono per nodo, senza garanzia distribuita. Nessun caricamento del container, lint, test o verifica funzionale eseguiti. La precedente sospensione prima dello step 4 è superata dalla successiva autorizzazione esplicita.
 
-### Consegna step 4 — implementato, validazione pendente
+### Consegna step 4 — implementato, test mirati successivamente superati
 
 File creato: `src/Adapter/Image/ThumbnailRegenerationProcessor.php`. Modificati `src/Adapter/Product/Image/Repository/ProductImageRepository.php` e `src/PrestaShopBundle/Resources/config/services/adapter/image.yml`. Nessuna modifica alle primitive, al comando CQRS completo, al relativo gestore o alla CLI; nessun endpoint/DTO CQRS/client introdotto.
 
@@ -230,7 +234,7 @@ Il processore riceve selezione, dipendente e contesto server esplicito (`ShopCon
 
 Riutilizzati storage/lock e tutte le primitive dello step 2, `ShopConfigurationInterface` con fallback e repository esistenti. Aggiunti soltanto i due metodi repository necessari a massimo/conteggio e keyset. Il processore non richiama l'intero comando a ogni batch. Firma core e moduli verificati prima degli effetti; ordine dei tipi verificato per proteggere il cursore placeholder, lingue ordinate per ID. Nessuna scansione o configurazione generica dei moduli.
 
-Test creati e revisionati staticamente, **tutti da eseguire dall'utente**:
+Test creati e revisionati staticamente, **successivamente superati dall’utente**:
 
 - `tests/Unit/Adapter/Image/ThumbnailRegenerationProcessorTest.php`: quattro casi per ordine cancellazione/generazione/placeholder e replay del risultato, keyset con buchi e totale variato con watermark anche a tipi vuoti, configurazione cambiata prima degli effetti, errore di generazione senza prosecuzione. Include limite zero ricondotto a una unità; nessun resize o modulo reale.
 - `tests/Integration/Adapter/Product/Image/Repository/ProductImageRepositoryTest.php`: un caso sulla query reale, con massimo iniziale, pagine senza offset, ID non consecutivi, upload successivo escluso e cancellazione concorrente simulata. Usa il bootstrap/kernel integration esistente e una tabella MySQL temporanea con prefisso casuale; non modifica le tabelle del negozio.
@@ -242,17 +246,17 @@ php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xm
 php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Product/Image/Repository/ProductImageRepositoryTest.php
 ```
 
-Verifica manuale immediata di DI, da eseguire dall'utente:
+Verifica DI prevista (l’utente ha successivamente eseguito il comando senza `--show-arguments`, vedere validazione automatica):
 
 ```powershell
 php bin/console debug:container 'PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor' --show-arguments
 ```
 
-Atteso: servizio risolto con storage, rigeneratore, repository prodotti/tipi/lingue, configurazione shop e traduttore; nessun ciclo. Il BO usa ancora il percorso sincrono: prima degli step 5–6 non è possibile verificare dalla modale i nuovi batch. Le verifiche manuali di resize, hook, annullamento UI, cambio shop, tempi reali e cataloghi grandi restano pianificate nei rispettivi step; nessun harness o comando provvisorio aggiunto soltanto per provarle. Nessun esito runtime verificato.
+Atteso: servizio risolto con storage, rigeneratore, repository prodotti/tipi/lingue, configurazione shop e traduttore; nessun ciclo. Il BO usa ancora il percorso sincrono: prima degli step 5–6 non è possibile verificare dalla modale i nuovi batch. Le verifiche manuali di resize, hook, annullamento UI, cambio shop, tempi reali e cataloghi grandi restano pianificate nei rispettivi step; nessun harness o comando provvisorio aggiunto soltanto per provarle. Le verifiche funzionali rimangono pendenti; esito dei test mirati e registrazione DI riportati nella validazione automatica.
 
 Revisione statica: nessun percorso client usato come filename, nessun filtro shop introdotto, un'unica immagine completata prima del cursore, intera cancellazione del dominio prima della generazione, replay senza effetti, arresto su errori e checkpoint terminale salvato prima della risposta. Limite 1–100 e budget monotono di cinque secondi fra unità; l'errore iniziale prima della prima unità è stato rimosso nel consolidamento sotto. Preparazione e singolo resize/hook possono superare l'obiettivo; totali SQL indicativi e possibile richiesta finale vuota. La logica di adattamento JS resta allo step 6. Nessun test, lint, build o verifica funzionale eseguiti da Codex.
 
-### Consegna del consolidamento degli step 2–4 — validazione pendente
+### Consegna del consolidamento degli step 2–4 — test mirati successivamente superati
 
 Otto punti esaminati: esiti e motivazioni nella sezione iniziale dell'analisi tecnica. Nessuna nuova classe o file; codice modificato in `src/Adapter/ImageThumbnailsRegenerator.php`, `src/Adapter/Image/ThumbnailRegenerationStorage.php`, `src/Adapter/Image/ThumbnailRegenerationProcessor.php` e `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php`. Quattro documenti di contesto aggiornati; nessuna modifica CSV, endpoint o JavaScript.
 
@@ -262,7 +266,7 @@ Budget: un solo confronto monotono fra unità, condizionato all'averne già comp
 
 Protocollo terminale: `fail()` conserva causa/codice e checkpoint confermato; `cancel()` pulisce gli errori; `response()` impone run, progressivo e stato del record. Un duplicato per progressivo corrente o immediatamente successivo a un terminale restituisce tale stato senza lavoro; non cambia il progressivo confermato. Nessuna deduplicazione storica o ricostruzione dopo cache persa. Con `FilesystemAdapter` la corruzione può diventare miss: continuazione rifiutata, nuovo avvio solo esplicito, prenotazione non garantita dopo perdita del record. Il caricamento delle due liste rimane intenzionalmente invariato: controllarle via `hasItem()` può deserializzarle ugualmente; nessuna ottimizzazione non misurata o nuova persistenza.
 
-**Test aggiornati e revisionati staticamente, tutti da eseguire:**
+**Test aggiornati e revisionati staticamente, successivamente superati dall’utente:**
 
 - `ImageThumbnailsRegeneratorTest`: aggiunti due casi per acquisizione unica dei formati nel percorso completo prodotti e directory persa con skip sincrono preservato; file temporanei, nessun resize reale.
 - `RegenerateThumbnailsHandlerTest`: il caso di errore esistente verifica anche il messaggio specifico.
@@ -278,9 +282,42 @@ php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xm
 php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Image/ThumbnailRegenerationStorageTest.php
 ```
 
-Verifiche manuali dell'utente: su piccolo campione di sviluppo verificare la CLI sincrona (`php bin/console prestashop:thumbnails:regenerate categories 0`), con mancanti generati e messaggi specifici se l'originale è mancante/non leggibile. I controlli fra richieste BO, i tempi di immagini/moduli reali e le risposte HTTP/modale richiedono gli step 5–6 e restano rinviati; nessun harness temporaneo aggiunto. Nel test temporale atteso: una sola immagine elaborata, stato `running`, nessun errore, cursore conservato per la successiva richiesta. Nessuna esecuzione o risultato runtime verificato.
+Verifiche manuali dell'utente: su piccolo campione di sviluppo verificare la CLI sincrona (`php bin/console prestashop:thumbnails:regenerate categories 0`), con mancanti generati e messaggi specifici se l'originale è mancante/non leggibile. I controlli fra richieste BO, i tempi di immagini/moduli reali e le risposte HTTP/modale richiedono gli step 5–6 e restano rinviati; nessun harness temporaneo aggiunto. Nel test temporale atteso: una sola immagine elaborata, stato `running`, nessun errore, cursore conservato per la successiva richiesta. Test temporale superato dall’utente; verifiche manuali ancora pendenti.
 
-Commit richiesto: `Revisione e semplificazione del backend di rigenerazione delle miniature in batch`. Nessun push, squash o amend. Fermarsi per revisione prima dello step 5.
+Commit completato `3bf89c19efd`: `Revisione e semplificazione del backend di rigenerazione delle miniature in batch`. Nessun push, squash o amend da parte di Codex. Fermarsi per revisione prima dello step 5.
+
+## Validazione automatica degli step 2–4 — 11 dicembre 2026
+
+Evidenza: output PowerShell fornito dall'utente, dalla root `D:/cms/Prestashop/_Github/PrestaShop-dev`, dopo il consolidamento `3bf89c19efd` (e aggiornamento documentale sulle traduzioni). Ambiente Windows, PHP 8.5.10, PHPUnit 10.5.63. Codex non ha eseguito i test.
+
+| File di test | Suite | Test | Asserzioni | Durata | Esito |
+|---|---|---:|---:|---:|---|
+| `ImageThumbnailsRegeneratorTest.php` | Unit | 5 | 16 | 0,323 s | Superato |
+| `RegenerateThumbnailsHandlerTest.php` | Unit | 5 | 19 | 0,122 s | Superato |
+| `ImageSettingsControllerTest.php` | Unit | 1 | 2 | 0,117 s | Superato |
+| `ThumbnailRegenerationProcessorTest.php` | Unit | 6 | 50 | 5,209 s | Superato |
+| `ThumbnailRegenerationStorageTest.php` | Integration | 5 | 17 | 0,258 s | Superato |
+| `ProductImageRepositoryTest.php` | Integration | 1 | 5 | 38,381 s | Superato |
+| **Totale** | | **23** | **109** | | **Nessun errore o fallimento** |
+
+Comandi effettivamente eseguiti dall'utente:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/ImageThumbnailsRegeneratorTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/Image/ThumbnailRegenerationProcessorTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Image/ThumbnailRegenerationStorageTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Product/Image/Repository/ProductImageRepositoryTest.php
+php bin/console debug:container 'PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor'
+```
+
+Tutte le sei esecuzioni PHPUnit riportano `OK, but there were issues!` e una deprecazione PHPUnit ciascuna. L'ultimo integration test segnala inoltre 2 deprecazioni dirette, 369 indirette e 7 altre. L'origine non è stata accertata: non attribuirle al core o alla PR senza verifica; non intervenire su codice estraneo alla PR. Non sono emersi fallimenti o errori bloccanti.
+
+La verifica DI conferma la registrazione del servizio `ThumbnailRegenerationProcessor` con `Public: yes`, `Autowired: yes`, `Shared: yes`, `Abstract: no`, `Usages: none` (coerente con gli endpoint non ancora implementati). Il comando eseguito non include `--show-arguments`: non dimostra l'istanziazione effettiva del servizio o la risoluzione di ogni argomento in una richiesta HTTP.
+
+Tutti i test automatici mirati previsti finora sono stati eseguiti; non l'intera suite PrestaShop. Non sono richiesti ulteriori test automatici prima dello step 5 salvo nuovi rischi concreti. Restano da effettuare le verifiche manuali del percorso sincrono BO/CLI (mancanti, cancellazione e rigenerazione, errori di scrittura, esclusione concorrente e accessibilità della cache secondo i casi già previsti), preferibilmente su un piccolo campione di sviluppo prima dello step 5. Verifiche funzionali del batch, HTTP, UI e prestazioni restano previste negli step successivi. Non dichiarare questi esiti manuali come verificati. La nuova implementazione dello step 5 richiede ancora autorizzazione esplicita dell'utente.
+
 
 ## Verifiche manuali previste
 
