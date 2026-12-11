@@ -132,6 +132,8 @@ final class ThumbnailRegenerationProcessor
                         $batchCount,
                     );
                 }
+                // Keep the processed checkpoint for domain/phase; advance() may reset
+                // progress for the next domain, reported separately as nextDomain/nextPhase.
                 $reportedProgress = $progress;
                 if ($finished) {
                     $status = $this->advance($progress, $state['selection'], $configuration['languages']) ? 'finished' : 'running';
@@ -170,11 +172,22 @@ final class ThumbnailRegenerationProcessor
         }
     }
 
+    /**
+     * prepare() adds domain totals and modules; cursor is a list offset or product image ID.
+     *
+     * @return array{
+     *     domainIndex: int, phase: string, cursor: int, processed: int, total: int,
+     *     maximumId?: int, imageCount?: int, thumbnailCount?: int, modules?: array<array{name: string}>
+     * }
+     */
     private function initialProgress(): array
     {
         return ['domainIndex' => 0, 'phase' => 'prepare', 'cursor' => 0, 'processed' => 0, 'total' => 0];
     }
 
+    /**
+     * @param ImageType[] $types
+     */
     private function prepare(array &$progress, ImageDomain $domain, array $types, bool $erase): void
     {
         $directory = $domain->getDirectory();
@@ -191,6 +204,10 @@ final class ThumbnailRegenerationProcessor
         $progress['modules'] = [];
     }
 
+    /**
+     * @param ImageType[] $types
+     * @param LanguageInterface[] $languages
+     */
     private function processPhase(
         array &$progress,
         ImageDomain $domain,
@@ -269,6 +286,8 @@ final class ThumbnailRegenerationProcessor
 
     /**
      * Advance only after the current phase has completely finished.
+     *
+     * @param LanguageInterface[] $languages
      */
     private function advance(array &$progress, array $selection, array $languages): bool
     {
@@ -332,7 +351,11 @@ final class ThumbnailRegenerationProcessor
     }
 
     /**
-     * Compare effective core settings, without serializing entities or module configuration.
+     * Load effective core settings without serializing entities or module configuration.
+     *
+     * @param array{domains: string[], imageTypeId: int, erasePreviousImages: bool, fingerprint?: array} $selection
+     *
+     * @return array{fingerprint: array, types: array<string, ImageType[]>, languages: LanguageInterface[]}
      */
     private function loadConfiguration(array $selection, ShopConstraint $constraint): array
     {
@@ -369,6 +392,15 @@ final class ThumbnailRegenerationProcessor
         return ['fingerprint' => $fingerprint, 'types' => $types, 'languages' => $languages];
     }
 
+    /**
+     * runBatch() sets nextDomain/nextPhase from the cursor after advance().
+     *
+     * @return array{
+     *     runId: string, sequence: int, status: string, domain: string, phase: string,
+     *     processed: int, total: int, batchCount: int, durationMs: float, phaseFinished: bool,
+     *     nextDomain: string, nextPhase: string, errorCode: int, errors: string[]
+     * }
+     */
     private function result(array $state, array $progress, int $batchCount, float $durationMs, bool $phaseFinished): array
     {
         return [

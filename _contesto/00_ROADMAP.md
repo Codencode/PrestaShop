@@ -15,7 +15,8 @@ Leggere nell'ordine:
 3. [02_TECHNICAL_ANALYSIS.md](02_TECHNICAL_ANALYSIS.md): evidenze del codice, alternative e limiti.
 4. [03_IMPLEMENTATION_PLAN.md](03_IMPLEMENTATION_PLAN.md): organizzazione dell'implementazione e contratti.
 5. [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md): unica fonte per checklist, comandi, esiti e criteri di chiusura dello step 7.
-6. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale per PR e reviewer.
+6. [05_REFACTORING.md](05_REFACTORING.md): interventi circoscritti approvati e implementati.
+7. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale per PR e reviewer.
 
 Leggere le istruzioni applicabili del repository e controllare branch, HEAD e working tree prima di riprendere. Root: `D:/cms/Prestashop/_Github/PrestaShop-dev`; branch di sviluppo `improvement/batch-thumbnail-regeneration`. Base sorgente e riferimenti storici negli altri documenti.
 

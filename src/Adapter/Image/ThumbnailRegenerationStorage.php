@@ -59,7 +59,8 @@ final class ThumbnailRegenerationStorage
     }
 
     /**
-     * Also used by synchronous regeneration, which needs no progress record.
+     * The optional employee ID exposes a cancellable run only to its owner at batch start.
+     * Synchronous regeneration omits it and needs no progress record.
      */
     public function assertAvailable(?int $employeeId = null): void
     {
@@ -223,6 +224,9 @@ final class ThumbnailRegenerationStorage
 
     /**
      * Only the current domain's immutable work lists are retained.
+     *
+     * @param string[] $originals
+     * @param string[] $thumbnails
      */
     public function storeLists(array $originals, array $thumbnails): void
     {
@@ -233,6 +237,8 @@ final class ThumbnailRegenerationStorage
 
     /**
      * Missing lists must never be reconstructed after deletion has started.
+     *
+     * @return array{originals: string[], thumbnails: string[]}
      */
     public function loadLists(): array
     {
@@ -276,6 +282,15 @@ final class ThumbnailRegenerationStorage
     /**
      * Malformed hits are errors. An adapter may report unreadable data as a miss;
      * requireState() still rejects continuation without the current record.
+     * Context, selection, progress and result are opaque caller payloads;
+     * the remaining fields belong to the storage protocol.
+     *
+     * @return array{
+     *     version: int, runId: string, requestId: string, employeeId: int,
+     *     context: array, selection: array, lastActivity: int,
+     *     status: 'running'|'finished'|'cancelled'|'failed', sequence: int, inProgress: bool,
+     *     progress: array, result: array
+     * }|null
      */
     private function readState(): ?array
     {

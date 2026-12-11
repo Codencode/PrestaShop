@@ -22,6 +22,7 @@ Per dominio mantenere cancellazione opzionale completa, generazione, watermark p
 - **Correzioni dopo revisione globale (`6711eb02885`):** `phaseStarted` dopo l'avvio AJAX al cambio dominio/fase e nessun contatore ereditato; lingua predefinita riutilizzata nel batch placeholder. Regex lasciate invariate; demo sincrono fuori scope.
 - **Run precedente (`9ac096b4374`, richiesta originaria riferita ad `a8325c2cc108`):** eccezione retrocompatibile con metadato opzionale, `assertAvailable(?int $employeeId = null)`, conflitto start con ID del solo proprietario sotto lock; conferma e cancel esistenti. Separazione UI tramite `cancelling`, notifiche native e nessuna riapertura del progresso o ripartenza automatica.
 - **Reset/beforeunload (`567975e7871`):** riuso di `showPhase()` senza dominio per entrambe le etichette; ripristino barra/contatori/ARIA/messaggi/pulsanti prima dell'apertura; handler locale da `started` a `settled`, preservando altri listener. `started` di start nel `try`, come cancel. Nessuna nuova classe, utility o evento.
+- **Refactoring approvato:** UI trasferita senza variazioni in `thumbnail-regeneration-ui.ts`, con una sola funzione richiamata dall'entry point dopo la grid. Documentati eventi, strutture degli array, valori sentinella e controlli temporali nei cinque interventi di `05_REFACTORING.md`; nessuna modifica al protocollo o alla pipeline PHP.
 
 Ogni ulteriore cambiamento richiede una ragione funzionale concreta: applicare KISS, DRY, YAGNI, convenzioni upstream e nessun refactoring accessorio. I limiti dei batch, della persistenza e del browser sono nell'analisi e nel riferimento funzionale.
 
@@ -134,8 +135,9 @@ I prefissi `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSetti
 | Modifica | `src/PrestaShopBundle/Resources/config/services/adapter/image.yml` | Processore, storage, pool e lock; verificare disponibilità nei container necessari. |
 | Adeguamento DI previsto | `src/PrestaShopBundle/Resources/config/services/core/domain/image_settings.yml` | Registrare nuovi handler e iniettare esplicitamente la guardia nel gestore completo; autoconfigure già attivo. |
 | Eventuale adeguamento DI | `src/PrestaShopBundle/Resources/config/services/adapter/services.yml` | Solo se necessario per l'estrazione del rigeneratore; evitare registrazioni duplicate. |
-| Creato allo step 6 | `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts` | Client sequenziale, dimensionamento, rendering e arresto. |
-| Modifica | `admin-dev/themes/new-theme/js/pages/image-settings/index.ts` | Collegare conferma e nuovo client, conservando il filtro dei tipi. |
+| Creato allo step 6 | `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts` | Client sequenziale, dimensionamento e arresto, indipendente dal DOM. |
+| Estratto nel refactoring approvato | `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts` | Inizializzazione del form, filtro tipi, conferme, rendering, notifiche e `beforeunload`. |
+| Modifica | `admin-dev/themes/new-theme/js/pages/image-settings/index.ts` | Inizializzare la grid e richiamare una sola volta l'inizializzazione UI. |
 | Creato allo step 6 | `Blocks/regeneration_progress_modal.html.twig` sotto la root viste indicata | Contenuto della modale basato sul template comune. |
 | Modifica | `index.html.twig` e `form-regenerate-thumbnails.html.twig` sotto la root viste indicata | Inclusione della modale, URL, testi e dati di collegamento. |
 

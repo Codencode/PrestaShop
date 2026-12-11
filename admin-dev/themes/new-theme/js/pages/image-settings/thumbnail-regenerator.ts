@@ -54,6 +54,12 @@ export default class ThumbnailRegenerator extends EventEmitter {
     }
   }
 
+  /**
+   * Emits started without an argument, then progress for confirmed checkpoints.
+   * phaseStarted identifies the requested domain/phase, which may differ from
+   * the last progress checkpoint. Stop also emits stopping.
+   * finished, cancelled, conflict or failed precedes settled, including on errors.
+   */
   async start(formData: JQuery.NameValuePair[]): Promise<void> {
     if (this.running) {
       return;
@@ -127,6 +133,11 @@ export default class ThumbnailRegenerator extends EventEmitter {
     }
   }
 
+  /**
+   * Cancels a previous run independently: started(true), stopping, then progress
+   * and cancelled on confirmation, or failed on error. Always ends with settled.
+   * Both operations ignore calls while already running and emit no events then.
+   */
   async cancel(runId: string): Promise<void> {
     if (this.running) {
       return;

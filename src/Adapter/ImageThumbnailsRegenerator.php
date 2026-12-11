@@ -51,6 +51,8 @@ class ImageThumbnailsRegenerator
 
     /**
      * Delete previous resized images.
+     *
+     * @param ImageType[] $types
      */
     public function deletePreviousImages(string $dir, array $types, bool $isProduct = false): bool
     {
@@ -73,6 +75,8 @@ class ImageThumbnailsRegenerator
     }
 
     /**
+     * @param ImageType[] $types
+     *
      * @return string[]
      */
     public function getThumbnailNames(string $dir, array $types, bool $isProductFolder = false): array
@@ -118,6 +122,8 @@ class ImageThumbnailsRegenerator
 
     /**
      * Delete thumbnails in one product image folder, without visiting orphan folders.
+     *
+     * @param ImageType[] $types
      */
     public function deleteProductImageThumbnails(ImageId $imageId, array $types): void
     {
@@ -150,7 +156,9 @@ class ImageThumbnailsRegenerator
     /**
      * Regenerate images.
      *
-     * @return bool|array
+     * @param ImageType[] $type
+     *
+     * @return false|string[] False for a missing directory; otherwise errors (empty on success), or ['timeout'].
      */
     public function regenerateNewImages(string $dir, array $type, bool $productsImages = false): bool|array
     {
@@ -187,9 +195,12 @@ class ImageThumbnailsRegenerator
 
     /**
      * Regenerate all selected types and formats for one non-product source.
-     * The synchronous caller retains its timeout check after each image type.
+     * When enabled, this primitive checks the synchronous timeout after each type.
      *
-     * @return string[]
+     * @param ImageType[] $types
+     * @param string[]|null $configuredImageFormats
+     *
+     * @return string[] Errors (empty on success), or ['timeout'] when the check expires.
      */
     public function regenerateImage(
         string $dir,
@@ -237,6 +248,9 @@ class ImageThumbnailsRegenerator
     /**
      * Regenerate all selected types and formats for one product image.
      *
+     * @param ImageType[] $types
+     * @param string[]|null $configuredImageFormats
+     *
      * @return string[]
      */
     public function regenerateProductImage(
@@ -279,6 +293,8 @@ class ImageThumbnailsRegenerator
 
     /**
      * Preserve module selection and duplicate rows from the existing watermark query.
+     *
+     * @return array<array{name: string}>
      */
     public function getWatermarkModules(): array
     {
@@ -289,7 +305,11 @@ class ImageThumbnailsRegenerator
         WHERE h.`name` = \'actionWatermark\' AND m.`active` = 1') ?: [];
     }
 
-    /* Hook watermark optimization */
+    /**
+     * @param ImageType[]|null $formats Image types passed to watermark modules, not file extensions.
+     *
+     * @return true|'timeout'
+     */
     public function regenerateWatermark(string $dir, ?array $formats = null): bool|string
     {
         $modules = $this->getWatermarkModules();
@@ -306,7 +326,12 @@ class ImageThumbnailsRegenerator
 
     /**
      * Apply all watermark modules for an image in their existing invocation order.
-     * The synchronous caller retains its timeout check after each module.
+     * When enabled, this primitive checks the synchronous timeout after each module.
+     *
+     * @param array<array{name: string}> $modules
+     * @param ImageType[]|null $formats Image types passed to modules, not file extensions.
+     *
+     * @return true|'timeout'
      */
     public function regenerateImageWatermark(
         ProductImageForThumbnailGeneration $image,
@@ -338,7 +363,10 @@ class ImageThumbnailsRegenerator
     }
 
     /**
-     * Regenerate no-pictures images.
+     * Regenerate no-picture images. Returns true if any placeholder has a write error.
+     *
+     * @param ImageType[] $type
+     * @param LanguageInterface[] $languages
      */
     public function regenerateNoPictureImages(string $dir, array $type, array $languages): bool
     {
@@ -358,6 +386,8 @@ class ImageThumbnailsRegenerator
 
     /**
      * Regenerate one type/language placeholder. Returns true on a write error.
+     *
+     * @param string[]|null $configuredImageFormats
      */
     public function regenerateNoPictureImage(
         string $dir,
