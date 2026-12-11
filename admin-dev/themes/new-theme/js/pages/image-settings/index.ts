@@ -6,6 +6,7 @@
 import DeleteImageTypeRowActionExtension
   from '@components/grid/extension/action/row/image_type/delete-image-type-row-action-extension';
 import ConfirmModal from '@components/modal/confirm-modal';
+import ThumbnailRegenerator, {ThumbnailRegenerationState} from './thumbnail-regenerator';
 
 const {$} = window;
 
@@ -59,12 +60,85 @@ $(() => {
     }
   });
 
-  // On submit regenerate thumbnails form, show a confirmation modal.
-  $regenerateThumbnailsButton.on('click', (event) => {
-    event.preventDefault();
+  const $progressModal = $('#thumbnail-regeneration-progress');
+  const $labels = $progressModal.find('.js-thumbnail-labels');
+  const domains: Record<string, string> = $labels.data('domain-labels');
+  const phases: Record<string, string> = $labels.data('phase-labels');
+  const $bar = $progressModal.find('.progress-bar');
+  const $status = $progressModal.find('.js-thumbnail-status');
+  const $stop = $progressModal.find('.js-stop-thumbnail-regeneration');
+  const $close = $progressModal.find('.js-close-thumbnail-regeneration');
+  const regenerator = new ThumbnailRegenerator({
+    startUrl: $regenerateThumbnailsForm.data('start-url'),
+    batchUrl: $regenerateThumbnailsForm.data('batch-url'),
+    cancelUrl: $regenerateThumbnailsForm.data('cancel-url'),
+    token: $regenerateThumbnailsForm.data('token'),
+    technicalError: $regenerateThumbnailsForm.data('technical-error'),
+  });
+  let confirming = false;
+  let $enabledControls: JQuery;
+  const showStatus = (message: string, type: string): void => {
+    $status.removeClass('d-none alert-info alert-success alert-warning alert-danger')
+      .addClass(`alert-${type}`).text(message);
+  };
 
-    // Display confirmation modal
-    const modal = new (ConfirmModal as any)(
+  regenerator.on('started', () => {
+    $enabledControls = $regenerateThumbnailsForm.find(':input:enabled');
+    $enabledControls.prop('disabled', true);
+    $status.addClass('d-none').text('');
+    $progressModal.find('.js-thumbnail-phase').text(phases.prepare);
+    $bar.css('width', '0%').find('span').text('');
+    $close.addClass('d-none');
+    $stop.removeClass('d-none').prop('disabled', false);
+    $progressModal.modal('show');
+  });
+  regenerator.on('progress', (state: ThumbnailRegenerationState) => {
+    $progressModal.find('.js-thumbnail-phase').text(`${domains[state.domain] ?? ''} — ${phases[state.phase] ?? ''}`);
+    const percent = state.total > 0 ? Math.min(100, Math.max(0, (state.processed / state.total) * 100)) : 100;
+    $bar.css('width', `${percent}%`)
+      .toggleClass('progress-bar-animated', state.total === 0 && state.status === 'running');
+    if (state.total > 0) {
+      $bar.attr({'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent});
+    } else {
+      $bar.removeAttr('aria-valuenow');
+    }
+    $bar.find('span').text(state.total > 0 ? `${state.processed}/${state.total}` : phases[state.phase]);
+    $progressModal.find('.progress-details-text').text(phases[state.phase] ?? '');
+  });
+  regenerator.on('stopping', () => {
+    $stop.prop('disabled', true);
+    showStatus($labels.data('stopping'), 'info');
+  });
+  regenerator.on('finished', () => {
+    showStatus($labels.data('success'), 'success');
+    ($regenerateThumbnailsForm.get(0) as HTMLFormElement).reset();
+    $selectImage.trigger('change');
+  });
+  regenerator.on('cancelled', () => showStatus($labels.data('cancelled'), 'warning'));
+  regenerator.on('failed', (message: string) => showStatus(message, 'danger'));
+  regenerator.on('settled', () => {
+    $enabledControls.prop('disabled', false);
+    $bar.removeClass('progress-bar-animated');
+    $stop.addClass('d-none');
+    $close.removeClass('d-none');
+  });
+  $stop.on('click', () => regenerator.stop());
+  $close.on('click', () => $progressModal.modal('hide'));
+  $progressModal.on('hide.bs.modal', (event) => {
+    if (regenerator.isRunning()) {
+      event.preventDefault();
+    }
+  });
+
+  $regenerateThumbnailsForm.on('submit', (event) => {
+    event.preventDefault();
+    if (confirming || regenerator.isRunning()) {
+      return;
+    }
+    confirming = true;
+    let confirmed = false;
+
+    const modal = new ConfirmModal(
       {
         id: 'regeneration-confirm-modal',
         confirmTitle: $regenerateThumbnailsButton.data('confirm-title'),
@@ -72,10 +146,14 @@ $(() => {
         closeButtonLabel: $regenerateThumbnailsButton.data('confirm-cancel'),
         confirmButtonLabel: $regenerateThumbnailsButton.data('confirm-apply'),
         closable: true,
-      },
-      () => {
-        // If ok, submit the form
-        $regenerateThumbnailsForm.submit();
+        confirmCallback: () => { confirmed = true; },
+        closeCallback: () => {
+          confirming = false;
+          if (confirmed) {
+            // Wait for the confirmation modal to close before opening progress.
+            void regenerator.start($regenerateThumbnailsForm.serializeArray());
+          }
+        },
       },
     );
     modal.show();

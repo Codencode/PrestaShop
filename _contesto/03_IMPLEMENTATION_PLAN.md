@@ -2,7 +2,7 @@
 
 ## Stato operativo corrente
 
-Richiesta successiva: step 5–6 autorizzati, con commit separati. Step 5 implementato e revisionato staticamente; test nuovi/aggiornati da eseguire dall'utente. Step 6 dopo commit e working tree pulito; non procedere agli step 7–8.
+Step 5–6 implementati e revisionati staticamente, con commit separati. Step 5 `b20ed3556d1`; working tree pulito verificato prima del 6. Test nuovi/aggiornati, build e prova BO da eseguire dall'utente. Nessun test precedente dichiarato nuovamente superato. Step 7–8 non avviati.
 
 Step 2–4 implementati e consolidati (`3bf89c19efd`). L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti. Step 5 solo dopo nuova autorizzazione. Sequenza degli otto step invariata.
 
@@ -108,6 +108,8 @@ Non dichiarare supporto multi-nodo sulla base del solo `FlockStore`. Per distrib
 
 ### 6. Implementare modale e client sequenziale
 
+**Implementato e revisionato staticamente; test, build e validazione BO pendenti.**
+
 - Riutilizzare `ConfirmModal` per la conferma iniziale.
 - Creare il contenuto della modale attraverso il template comune Bootstrap, coerente con il CSV, senza riutilizzarne selettori e azioni specifici.
 - Mostrare dominio, fase, contatore e barra della fase corrente; successo solo alla fine di tutte le fasi.
@@ -144,9 +146,9 @@ I prefissi `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSetti
 | Creato allo step 4 | `src/Adapter/Image/ThumbnailRegenerationProcessor.php` | Orchestrazione di avvio/fasi/batch/annullamento, senza logica HTTP o framework generico. |
 | Creato allo step 3 | `src/Adapter/Image/ThumbnailRegenerationStorage.php` | Pool temporaneo, prenotazione, lock e controllo delle richieste; protezione condivisa con il percorso sincrono. |
 | Modifica realizzata allo step 3 | `src/Core/Domain/ImageSettings/Exception/RegenerateThumbnailsException.php` | Codici degli errori del protocollo/stato nella classe base esistente, senza nuove eccezioni. |
-| Nuovi, previsti dal piano approvato | `src/Core/Domain/ImageSettings/Command/StartThumbnailRegenerationCommand.php`, `RegenerateThumbnailsBatchCommand.php`, `CancelThumbnailRegenerationCommand.php` | Dati scalari delle tre intenzioni; nessun framework di job o modifica del comando completo esistente. |
-| Nuovi, previsti dal piano approvato | Handler corrispondenti sotto `src/Core/Domain/ImageSettings/CommandHandler/`, con interfacce secondo le convenzioni del dominio | Adapter sottili verso il processore, attributo `AsCommandHandler`, senza chiamate tra handler. |
-| Nuovo, previsto dal piano approvato | `src/Core/Domain/ImageSettings/QueryResult/ThumbnailRegenerationState.php` | Unico risultato tipizzato a proprietà scalari per risposte di avvio/batch/annullamento, come il pattern di stato dell'importazione; nessuna query aggiuntiva necessaria. |
+| Creati allo step 5 | `src/Core/Domain/ImageSettings/Command/StartThumbnailRegenerationCommand.php`, `RegenerateThumbnailsBatchCommand.php`, `CancelThumbnailRegenerationCommand.php` | Dati scalari delle tre intenzioni; nessun framework di job o modifica del comando completo esistente. |
+| Creati allo step 5 | Handler corrispondenti sotto `src/Core/Domain/ImageSettings/CommandHandler/`, con interfacce secondo le convenzioni del dominio | Adapter sottili verso il processore, attributo `AsCommandHandler`, senza chiamate tra handler. |
+| Creato allo step 5 | `src/Core/Domain/ImageSettings/QueryResult/ThumbnailRegenerationState.php` | Unico risultato tipizzato a proprietà scalari per risposte di avvio/batch/annullamento, come il pattern di stato dell'importazione; nessuna query aggiuntiva necessaria. |
 | Modifica | `src/Adapter/ImageThumbnailsRegenerator.php` | Primitive condivise e metodi completi preservati; errori di cancellazione. |
 | Modifica realizzata allo step 4 | `src/Adapter/Product/Image/Repository/ProductImageRepository.php` | Query paginata, conteggio e massimo ID; nessun filtro shop nuovo. |
 | Modifica | `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php` | Lock/prenotazione del flusso completo e propagazione degli errori di cancellazione. |
@@ -155,9 +157,9 @@ I prefissi `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSetti
 | Modifica | `src/PrestaShopBundle/Resources/config/services/adapter/image.yml` | Processore, storage, pool e lock; verificare disponibilità nei container necessari. |
 | Adeguamento DI previsto | `src/PrestaShopBundle/Resources/config/services/core/domain/image_settings.yml` | Registrare nuovi handler e iniettare esplicitamente la guardia nel gestore completo; autoconfigure già attivo. |
 | Eventuale adeguamento DI | `src/PrestaShopBundle/Resources/config/services/adapter/services.yml` | Solo se necessario per l'estrazione del rigeneratore; evitare registrazioni duplicate. |
-| Nuovo, nome proposto | `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts` | Client sequenziale, dimensionamento, rendering e arresto. |
+| Creato allo step 6 | `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts` | Client sequenziale, dimensionamento, rendering e arresto. |
 | Modifica | `admin-dev/themes/new-theme/js/pages/image-settings/index.ts` | Collegare conferma e nuovo client, conservando il filtro dei tipi. |
-| Nuovo | `Blocks/regeneration_progress_modal.html.twig` sotto la root viste indicata | Contenuto della modale basato sul template comune. |
+| Creato allo step 6 | `Blocks/regeneration_progress_modal.html.twig` sotto la root viste indicata | Contenuto della modale basato sul template comune. |
 | Modifica | `index.html.twig` e `form-regenerate-thumbnails.html.twig` sotto la root viste indicata | Inclusione della modale, URL, testi e dati di collegamento. |
 | Test esistente | `tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php` | Verificare flusso completo, errori e protezione concorrente. |
 | Nuovi test mirati, percorsi da confermare | Suite unit/integration PHP e suite frontend/UI pertinenti | Primitive reali, cursori, stato, duplicati, validazione, modale e CLI. |
@@ -320,7 +322,7 @@ Tutte le sei esecuzioni PHPUnit riportano `OK, but there were issues!` e una dep
 
 La verifica DI conferma la registrazione del servizio `ThumbnailRegenerationProcessor` con `Public: yes`, `Autowired: yes`, `Shared: yes`, `Abstract: no`, `Usages: none` (coerente con gli endpoint non ancora implementati). Il comando eseguito non include `--show-arguments`: non dimostra l'istanziazione effettiva del servizio o la risoluzione di ogni argomento in una richiesta HTTP.
 
-Tutti i test automatici mirati previsti finora sono stati eseguiti; non l'intera suite PrestaShop. Non sono richiesti ulteriori test automatici prima dello step 5 salvo nuovi rischi concreti. Restano da effettuare le verifiche manuali del percorso sincrono BO/CLI (mancanti, cancellazione e rigenerazione, errori di scrittura, esclusione concorrente e accessibilità della cache secondo i casi già previsti), preferibilmente su un piccolo campione di sviluppo prima dello step 5. Verifiche funzionali del batch, HTTP, UI e prestazioni restano previste negli step successivi. Non dichiarare questi esiti manuali come verificati. La nuova implementazione dello step 5 richiede ancora autorizzazione esplicita dell'utente.
+Tutti i test automatici mirati previsti finora sono stati eseguiti; non l'intera suite PrestaShop. Non sono richiesti ulteriori test automatici prima dello step 5 salvo nuovi rischi concreti. Restano da effettuare le verifiche manuali del percorso sincrono BO/CLI (mancanti, cancellazione e rigenerazione, errori di scrittura, esclusione concorrente e accessibilità della cache secondo i casi già previsti), preferibilmente su un piccolo campione di sviluppo prima dello step 5. Verifiche funzionali del batch, HTTP, UI e prestazioni restano previste negli step successivi. Non dichiarare questi esiti manuali come verificati. L'autorizzazione successiva dell'utente riguarda ora gli step 5 e 6; le loro nuove verifiche rimangono separate dagli esiti precedenti.
 
 
 ## Verifiche manuali previste
@@ -342,6 +344,53 @@ php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings
 ```
 
 Handler privati eventualmente inlined: usare `debug:container --show-hidden` per l'ispezione del container; la verifica operativa sarà il comando inviato dal BO. Controlli HTTP e permessi reali a carico dell'utente nello step 6. Messaggi tecnici solo nei log, JSON con stato fallito esplicito e codice non usato come unico indicatore. Nessun test, lint, compilazione container o verifica runtime eseguiti da Codex. Commit dedicato dello step 5, poi working tree pulito prima del 6.
+
+### Consegna step 6 — test, build e verifica BO pendenti
+
+Creati `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts`, `admin-dev/themes/new-theme/tests/pages/image-settings/thumbnail-regenerator.spec.js` e `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSettings/Blocks/regeneration_progress_modal.html.twig`. Modificati l'entry `js/pages/image-settings/index.ts`, `form-regenerate-thumbnails.html.twig` e `index.html.twig` della pagina immagini, oltre ai quattro documenti di contesto. Nessuna modifica PHP, CSV, dipendenze, configurazione webpack o asset compilati nello step 6.
+
+Riutilizzati conferma, template Bootstrap comune come nel CSV, `EventEmitter`, jQuery AJAX e `ImportBatchSizeCalculator` invariato. Eventi del client separano la sequenza di richieste dal rendering, senza nuova classe di presentazione o framework. Quattro test Mocha semplici su sequenzialità/doppio avvio/arresto, errore applicativo con codice zero, adattamento sulle unità effettive con durata zero/reset di fase, rete senza retry. Nessun test DOM artificiale o nuova dipendenza. Creati e revisionati staticamente, **non eseguiti**.
+
+**Comandi frontend**, da `D:/cms/Prestashop/_Github/PrestaShop-dev/admin-dev/themes/new-theme`, con Node/npm compatibili e dipendenze del lockfile già installate (se mancanti, installarle con `npm ci`; Codex non le ha modificate):
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:TS_NODE_FILES = 'true'
+node node_modules/mocha/bin/mocha.js --require ts-node/register --require tsconfig-paths/register --reporter spec tests/pages/image-settings/thumbnail-regenerator.spec.js
+```
+
+`TS_NODE_FILES` carica anche i tipi globali del progetto per `window.$`. Per compilare gli asset nella stessa directory:
+
+```powershell
+npm run build
+```
+
+Build standard del tema: l'entry `image_settings` esiste già e include il nuovo client tramite import. Non suggerire una build parziale che, con il `CleanWebpackPlugin` presente, possa rimuovere gli altri bundle. Bundle generati non modificati da Codex; senza build l'interfaccia installata può continuare a usare il JavaScript precedente. Ricaricare senza cache il browser dopo la compilazione.
+
+**PHP, rotte, servizi e cache**, dalla root: eseguire il test controller e i comandi di ispezione dello step 5 sopra. Il comando unit comprende anche il precedente caso sincrono del controller; gli altri cinque file già validati negli step 2–4 non sono stati modificati e non viene richiesta una loro riesecuzione senza nuovi rischi. Per la cache scegliere l'ambiente effettivamente usato dal BO:
+
+```powershell
+php bin/console cache:clear --env=dev
+# In alternativa, se il BO usa prod:
+php bin/console cache:clear --env=prod --no-debug
+php bin/console debug:router admin_image_settings_regenerate_thumbnails
+php bin/console debug:container 'PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor' --show-arguments
+```
+
+Non eseguiti da Codex: test PHP/JS, lint, build, cache clear, comandi Symfony e verifiche funzionali. I 23 test/109 asserzioni precedenti restano un esito del codice consolidato, non una validazione del nuovo HTTP/client. Nessun caso E2E della libreria esterna `@prestashop-core/ui-testing` modificato: verificare nello step 7 l'eventuale adeguamento dei page object alla modale; la libreria non è installata nel workspace UI esaminato. I test Mocha aggiunti non ne dipendono.
+
+**Procedura pratica BO**, su installazione di sviluppo e campione limitato:
+
+1. Dopo cache/build, aprire **Design > Image Settings**, selezionare dominio/tipo e lasciare eliminazione su No. Confermare: una sola modale, campi temporaneamente disabilitati, fase/dominio e contatore aggiornati. Solo il successo finale mostra il messaggio positivo; chiusura disponibile al termine e form ripristinato, con selezione iniziale dopo successo.
+2. Nel pannello **Network > Fetch/XHR**, filtrare `regenerate-thumbnails`: POST `start`, poi `batch` senza sovrapposizioni. Verificare `sequence` crescente dal server, `limit` iniziale 1, mai oltre 100, reset a 1 al cambio fase; confrontare `batchCount` effettivo e durata browser per l'adattamento. Preparazione/fasi vuote non devono generare divisioni per zero o errori del calcolatore.
+3. Rimuovere una miniatura del campione mantenendo l'originale: con eliminazione No deve essere ricreata, lasciando intatte le altre. Con eliminazione Sì, osservare cancellazione completa del dominio prima della generazione e conservazione di originali/altri tipi. Verificare formati configurati e placeholder.
+4. Su lavoro sufficientemente lungo, premere **Stop** durante un batch: messaggio di attesa, nessuna nuova richiesta operativa finché non termina quella corrente, poi `cancel`; nessun HTTP abort o rollback. Se tutte le fasi erano già concluse, il risultato può essere successo. Le modifiche già eseguite restano; una ripresa con No non aggiorna eventuali vecchie miniature lasciate da una cancellazione incompleta.
+5. Durante il run tentare doppio invio e avvio da una seconda scheda: niente duplicazioni locali, HTTP 409 dalla seconda esecuzione e nessuna elaborazione parallela autorizzata. Sul batch corrente duplicato, il server restituisce il risultato salvato senza immagini; progressivi più vecchi/fuori sequenza sono rifiutati.
+6. Verificare token CSRF alterato, profilo senza update e demo mode: 403 JSON, nessuna scrittura. Limite fuori intervallo/form invalido: 422; run perso: 410. Su originale mancante o errore di scrittura: nessun falso successo, messaggio localizzato, dettagli nei log. Simulare rete offline: nessun retry; non dichiarare l'annullamento confermato. La prenotazione incerta può restare per 15 minuti.
+7. Provare una lingua BO diversa dall'inglese: conferma, fasi, etichette, stati ed errori devono passare dalle traduzioni native. Nuove stringhe possono richiedere cataloghi aggiornati; non ritradurre lato client quelle già localizzate dal server. Con modulo watermark attivo verificare invocazioni e disponibilità delle immagini generate.
+8. Verificare filtro tipi immagine, impostazioni e grid già presenti. Con JavaScript disabilitato il form mantiene il POST sincrono esistente; la CLI continua con `php bin/console prestashop:thumbnails:regenerate categories 0`. Per il multistore, cambiare contesto in un'altra scheda: il batch deve arrestarsi sul contesto cambiato, mentre l'annullamento del proprietario resta indipendente dal contesto.
+
+Limiti confermati: singola immagine/hook oltre cinque secondi possibile, cache/lock per nodo, liste interamente deserializzate e perdita dello stato senza ripresa precisa. Non aggiunti retry, polling, worker o persistenza. Commit separato dello step 6; fermarsi per la revisione dell'utente senza iniziare 7–8.
 
 Eseguite dall'utente, non da Codex. L'elenco è un riferimento dei rischi: selezionare durante lo step soltanto le verifiche pertinenti, evitando una matrice esaustiva se i test esistenti o altri riscontri sono già sufficienti.
 

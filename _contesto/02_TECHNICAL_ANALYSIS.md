@@ -1,5 +1,17 @@
 # Analisi tecnica
 
+## Aggiornamento implementativo: step 6
+
+Step 5 committato in `b20ed3556d1`, working tree pulito verificato prima del 6. Nuovo `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts`: trasporto AJAX sequenziale, stato terminale, arresto cooperativo, adattamento sulle unità effettive. Non contiene DOM: emette eventi tramite `EventEmitter` già fra le dipendenze; la pagina esistente gestisce form, conferma e rendering. Nessuna nuova dipendenza o astrazione di job.
+
+Riutilizzati `ConfirmModal`, `Admin/Helpers/bootstrap_popup.html.twig` (stesso schema CSV), entry webpack `image_settings`, form Symfony, traduzioni PHP/Twig e `ImportBatchSizeCalculator` senza modificarlo. Valutato il generico `ProgressModal`: contiene viste/log/bulk e totale iniziale, non necessari alla modale per fase approvata; nessun refactoring per adattarlo. Non riutilizzati selettori e template specifici CSV.
+
+Misura della richiesta nel browser con `markImportStart/End`, minimo/iniziale 1, massimo 100, obiettivo predefinito 5.000 ms e crescita massima predefinita ×4. Nuova istanza a ogni coppia dominio/fase; calcolo da `batchCount`, saltato per durata zero o batch vuoto. Progressivo successivo da `sequence` del server, senza offset client o cursor sulle immagini. Nessuna modifica al budget server consolidato.
+
+Modale: fase e dominio localizzati, contatore della fase corrente, gestione totale zero senza divisioni, percentuale limitata a 100 per i totali SQL indicativi. Successo solo con stato `finished`; `failed` non dipende da `errorCode`. Controlli del form temporaneamente disabilitati e poi ripristinati; reset dei valori soltanto dopo successo. La modale attiva non si chiude con sfondo/Esc; l'arresto aspetta la risposta corrente e invia cancel, senza interrompere HTTP. Su errore di rete/JSON nessun retry o falso annullamento: il record può restare prenotato fino alla scadenza. Messaggi via `.text()`, nessun HTML da risposte.
+
+Asset: import nel bundle esistente, nessuna entry/config webpack o bundle generato modificato. Necessaria build del tema da parte dell'utente prima della prova BO. Test frontend: quattro casi Mocha con infrastruttura esistente, jQuery trasporto simulato e nessun DOM artificiale; sequenzialità/doppio avvio/arresto, fallimento codice zero, adattamento con unità effettive/durata zero/reset fase, rete senza retry. Test, build e prove non eseguiti da Codex. Nuovi cataloghi di traduzione possono essere necessari per vedere tutte le nuove stringhe localizzate, pur essendo già estraibili.
+
 ## Aggiornamento implementativo: step 5
 
 Base iniziale `15ba2c5cbe6`, branch previsto e working tree pulito. Tre comandi sotto `Core/Domain/ImageSettings/Command`, handler con interfacce nel dominio esistente, risultato `ThumbnailRegenerationState` (array scalare, senza entità). Delegazione diretta a `start/runBatch/cancel` del processore; nessuna duplicazione della pipeline o modifica allo storage.

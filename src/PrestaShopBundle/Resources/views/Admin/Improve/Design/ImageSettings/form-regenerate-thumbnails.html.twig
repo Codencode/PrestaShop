@@ -4,7 +4,16 @@
  #}
 {% form_theme regenThumbnailsForm '@PrestaShop/Admin/TwigTemplateForm/prestashop_ui_kit.html.twig' %}
 
-{{ form_start(regenThumbnailsForm, {action: path('admin_image_settings_regenerate_thumbnails')}) }}
+{{ form_start(regenThumbnailsForm, {
+  action: path('admin_image_settings_regenerate_thumbnails'),
+  attr: {
+    'data-start-url': path('admin_image_settings_thumbnail_regeneration_start'),
+    'data-batch-url': path('admin_image_settings_thumbnail_regeneration_batch'),
+    'data-cancel-url': path('admin_image_settings_thumbnail_regeneration_cancel'),
+    'data-token': csrf_token('thumbnail_regeneration'),
+    'data-technical-error': 'Unable to communicate with the server. The regeneration may still be running. Wait 15 minutes before starting a new regeneration.'|trans({}, 'Admin.Design.Notification'),
+  }
+}) }}
   <div class="card">
     <h3 class="card-header">
       <i class="material-icons">image</i>

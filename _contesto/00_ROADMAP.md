@@ -28,17 +28,17 @@ Gli step corrispondono alla sequenza di `03_IMPLEMENTATION_PLAN.md`:
 Ogni step implementativo (2–6) comprende solo i test realmente necessari, preferibilmente aggiornando quelli esistenti, e la revisione statica di codice e test. Codex fornisce comandi esatti e indicazioni manuali, senza eseguire autonomamente test o verifiche funzionali: l'esecuzione spetta all'utente. Distinguere test creati/aggiornati, da eseguire ed eseguiti con esito verificato. Nessuna copertura fine a sé stessa, suite elaborata o duplicazione.
 
 - [x] **Step 1 — Confermare la base e chiudere il progetto minimo:** analisi, documentazione, principi, dipendenze e approvazione delle soluzioni completati.
-- [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti: implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
-- [x] **Step 3 — Implementare stato temporaneo e mutua esclusione: implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
-- [x] **Step 4 — Implementare selezione, cursori e fasi: implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
+- [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti:** implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
+- [x] **Step 3 — Implementare stato temporaneo e mutua esclusione:** implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
+- [x] **Step 4 — Implementare selezione, cursori e fasi:** implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
 - [x] **Step 5 — Esporre il protocollo HTTP:** endpoint AJAX e CQRS implementati, revisione statica completata; nuovi test da eseguire.
-- [ ] **Step 6 — Implementare modale e client sequenziale:** avanzamento e interruzione.
+- [x] **Step 6 — Implementare modale e client sequenziale:** implementazione e revisione statica completate; quattro test frontend, build e verifiche BO da eseguire.
 - [ ] **Step 7 — Verificare e chiudere:** completare i test necessari, revisione complessiva, istruzioni per verifiche di integrazione/regressione e funzionali/manuali a carico dell'utente, sintesi degli esiti disponibili.
 - [ ] **Step 8 — Rimuovere `_contesto/`: ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.**
 
-Richiesta corrente: step 5 e 6 autorizzati nella stessa sessione, con commit distinti. Step 5 implementato; step 6 successivo al relativo commit e al controllo del working tree. Test, build e verifiche funzionali eseguiti soltanto dall'utente; nessun push.
+Consegna corrente: step 5 e 6 implementati nella stessa sessione, con commit distinti. Step 5 `b20ed3556d1`; step 6 con proprio commit dedicato, dopo verifica del working tree pulito. Test nuovi/aggiornati, build e verifiche BO da eseguire dall'utente; nessun push. Gli esiti positivi precedenti non validano automaticamente le nuove modifiche.
 
-Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi aggiornati e casi manuali nella consegna del consolidamento in `03_IMPLEMENTATION_PLAN.md`.
+Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e procedura BO nelle consegne degli step 5–6 in `03_IMPLEMENTATION_PLAN.md`.
 
 ## Criticità aperte
 
@@ -49,7 +49,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Step 6 — Implementare modale e client sequenziale**, dopo il commit dello step 5. Non iniziare gli step 7–8.
+**Revisione dell'utente, esecuzione dei test nuovi/aggiornati, build e prova nel BO.** In seguito step 7 solo con nuova autorizzazione. Step 7 e 8 non avviati.
 
 ## Manutenzione
 
