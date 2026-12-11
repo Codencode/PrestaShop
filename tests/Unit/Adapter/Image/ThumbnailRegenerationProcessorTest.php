@@ -181,7 +181,56 @@ class ThumbnailRegenerationProcessorTest extends TestCase
 
         self::assertSame('failed', $result['status']);
         self::assertSame(0, $result['processed']);
-        self::assertNotEmpty($result['errors']);
+        self::assertSame(['write error'], $result['errors']);
+    }
+
+    public function testCancellationAndItsDuplicatesReturnTheSameCheckpoint(): void
+    {
+        $this->types->method('findBy')->willReturn([]);
+        $this->languages->method('findAll')->willReturn([]);
+        $this->regenerator->expects(self::once())->method('getOriginalImageNames')->willReturn(['1.jpg', '2.jpg']);
+        $this->regenerator->expects(self::once())->method('regenerateImage')->willReturn([]);
+        $run = $this->processor->start('cancel', 1, 'categories', 0, false, ShopConstraint::allShops(), 1);
+        $this->batch($run['runId'], 1);
+        $this->batch($run['runId'], 2);
+
+        $cancelled = $this->processor->cancel($run['runId'], 1);
+
+        self::assertSame('cancelled', $cancelled['status']);
+        self::assertSame(2, $cancelled['sequence']);
+        self::assertSame(1, $cancelled['processed']);
+        self::assertSame(0, $cancelled['batchCount']);
+        self::assertSame(0, $cancelled['errorCode']);
+        self::assertSame([], $cancelled['errors']);
+        self::assertSame($cancelled, $this->processor->cancel($run['runId'], 1));
+        self::assertSame($cancelled, $this->batch($run['runId'], 2));
+        self::assertSame($cancelled, $this->batch($run['runId'], 3));
+    }
+
+    public function testExpiredCooperativeBudgetStillProcessesOneImage(): void
+    {
+        $this->types->method('findBy')->willReturn([]);
+        $this->languages->method('findAll')->willReturn([]);
+        $first = new ProductImageForThumbnailGeneration(new ImageId(2), new ProductId(1));
+        $second = new ProductImageForThumbnailGeneration(new ImageId(7), new ProductId(1));
+        $this->images->method('getThumbnailGenerationBounds')->willReturn(['maximumId' => 7, 'count' => 2]);
+        $this->images->expects(self::once())->method('getImagesForThumbnailGeneration')->willReturnCallback(static function () use ($first, $second): array {
+            // Exhaust the real cooperative budget before the first image, without a test-only clock.
+            usleep(5100000);
+
+            return [$first, $second];
+        });
+        $this->regenerator->expects(self::once())->method('regenerateProductImage')->with($first, [])->willReturn([]);
+        $run = $this->processor->start('budget', 1, 'products', 0, false, ShopConstraint::allShops(), 1);
+        $this->batch($run['runId'], 1);
+
+        $result = $this->processor->runBatch($run['runId'], 1, 2, 100, ShopConstraint::allShops(), 1);
+
+        self::assertSame('running', $result['status']);
+        self::assertSame(1, $result['batchCount']);
+        self::assertSame(1, $result['processed']);
+        self::assertFalse($result['phaseFinished']);
+        self::assertSame([], $result['errors']);
     }
 
     private function batch(string $runId, int $sequence): array

@@ -124,8 +124,8 @@ final class ThumbnailRegenerationStorage
     }
 
     /**
-     * A returned inProgress=false means a completed duplicate: return its result
-     * without image work. Otherwise the marker is saved before any image effects.
+     * A returned inProgress=false means a completed duplicate or terminal run:
+     * return its result without image work. Otherwise save the marker first.
      */
     public function beginBatch(
         string $runId,
@@ -135,17 +135,23 @@ final class ThumbnailRegenerationStorage
     ): array {
         $state = $this->requireState($runId, $employeeId);
         if ($state['inProgress']) {
-            $this->fail($state, 'The previous thumbnail batch did not complete.');
+            $this->fail($state, 'The previous thumbnail batch did not complete.', RegenerateThumbnailsException::PROCESS_INTERRUPTED);
             throw new RegenerateThumbnailsException('The previous thumbnail batch did not complete.', RegenerateThumbnailsException::PROCESS_INTERRUPTED);
         }
-        if ($sequence > 0 && $sequence === $state['sequence']) {
+        if (
+            $sequence > 0
+            && (
+                $sequence === $state['sequence']
+                || ($state['status'] !== 'running' && $sequence === $state['sequence'] + 1)
+            )
+        ) {
             return $state;
         }
         if ($state['status'] !== 'running' || $sequence !== $state['sequence'] + 1) {
             throw new RegenerateThumbnailsException('Invalid thumbnail batch sequence.', RegenerateThumbnailsException::INVALID_SEQUENCE);
         }
         if ($state['context'] !== $context) {
-            $this->fail($state, 'The thumbnail run context has changed.');
+            $this->fail($state, 'The thumbnail run context has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
             throw new RegenerateThumbnailsException('The thumbnail run context has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
         }
 
@@ -202,7 +208,7 @@ final class ThumbnailRegenerationStorage
 
         $state['status'] = 'cancelled';
         $state['inProgress'] = false;
-        $state['result'] = ['status' => 'cancelled'];
+        $state['result'] = ['status' => 'cancelled', 'errorCode' => 0, 'errors' => []];
         $state['lastActivity'] = time();
         $this->clearLists();
         $this->write(self::STATE_KEY, $state);
@@ -252,18 +258,19 @@ final class ThumbnailRegenerationStorage
     /**
      * Mark an interrupted run terminal; it cannot be replayed as image work.
      */
-    private function fail(array $state, string $message): void
+    private function fail(array $state, string $message, int $errorCode): void
     {
         $state['status'] = 'failed';
         $state['inProgress'] = false;
-        $state['result'] = ['errors' => [$message]];
+        $state['result'] = ['status' => 'failed', 'errorCode' => $errorCode, 'errors' => [$message]];
         $state['lastActivity'] = time();
         $this->clearLists();
         $this->write(self::STATE_KEY, $state);
     }
 
     /**
-     * Read failures and malformed state are errors, never a fresh start.
+     * Malformed hits are errors. An adapter may report unreadable data as a miss;
+     * requireState() still rejects continuation without the current record.
      */
     private function readState(): ?array
     {

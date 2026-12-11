@@ -85,6 +85,7 @@ class RegenerateThumbnailsHandlerTest extends TestCase
         $command = new RegenerateThumbnailsCommand(ImageDomain::CATEGORIES->value, 0, false);
 
         $this->expectException(RegenerateThumbnailsWriteException::class);
+        $this->expectExceptionMessage('write_error');
 
         $this->handler->handle($command);
     }

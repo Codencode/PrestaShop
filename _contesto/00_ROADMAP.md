@@ -19,9 +19,9 @@ Leggere anche le istruzioni applicabili del repository. Verificare branch, commi
 
 ## Stato e checklist
 
-Stato attuale: step 2–4 implementati e revisionati staticamente; test creati/aggiornati ma non eseguiti. Validazione a carico dell'utente; nessun esito runtime dichiarato. Commit: step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`; step 4 accompagnato dal proprio commit dedicato.
+Stato attuale: step 2–4 implementati, revisionati e consolidati staticamente; test creati/aggiornati ma non eseguiti. Validazione a carico dell'utente; nessun esito runtime dichiarato. Commit: step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`, step 4 `2cb42e4b1b5`; consolidamento accompagnato da un unico commit dedicato.
 
-Verifica dell'11 dicembre 2026: branch `improvement/batch-thumbnail-regeneration`, HEAD iniziale `4a979b9baed`, working tree pulito. Base sorgente `develop` e analisi storica indicate negli altri documenti.
+Verifica iniziale del consolidamento: branch `improvement/batch-thumbnail-regeneration`, HEAD `2cb42e4b1b5`, working tree pulito. Base sorgente `develop` e analisi storica indicate negli altri documenti.
 
 Gli step corrispondono alla sequenza di `03_IMPLEMENTATION_PLAN.md`:
 
@@ -36,9 +36,9 @@ Ogni step implementativo (2–6) comprende solo i test realmente necessari, pref
 - [ ] **Step 7 — Verificare e chiudere:** completare i test necessari, revisione complessiva, istruzioni per verifiche di integrazione/regressione e funzionali/manuali a carico dell'utente, sintesi degli esiti disponibili.
 - [ ] **Step 8 — Rimuovere `_contesto/`: ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.**
 
-Richiesta corrente: autorizzazione esplicita allo step 4, con test minimi, revisione statica e commit dedicato; nessun push. Fermarsi prima degli endpoint AJAX e della modale.
+Richiesta corrente: revisione degli otto punti e consolidamento degli step 2–4, con budget server cooperativo semplificato, test minimi non eseguiti e unico commit dedicato. Sequenza degli otto step invariata; step 5 e successivi non autorizzati. Nessun push.
 
-Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e casi manuali degli step 2–4 in `03_IMPLEMENTATION_PLAN.md`.
+Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi aggiornati e casi manuali nella consegna del consolidamento in `03_IMPLEMENTATION_PLAN.md`.
 
 ## Criticità aperte
 

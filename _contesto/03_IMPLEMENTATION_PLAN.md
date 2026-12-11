@@ -2,7 +2,7 @@
 
 ## Stato operativo corrente
 
-Step 2–4 implementati e revisionati staticamente. Test creati/aggiornati, non eseguiti. Step 2 committato in `bbeb6cb56dd`, step 3 in `4a979b9baed`; step 4 consegnato con commit dedicato. Nessun push. L'utente ha autorizzato esplicitamente lo step 4. Prossima attività: revisione dell'utente ed esecuzioni; step 5 solo dopo nuova autorizzazione. Le indicazioni storiche sulla quota non limitano questa consegna.
+Step 2–4 implementati e consolidati staticamente. Test creati/aggiornati, non eseguiti. Step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`, step 4 `2cb42e4b1b5`; consolidamento con unico commit dedicato. Nessun push. Autorizzata la revisione degli otto punti, incluso il budget cooperativo semplificato. Prossima attività: revisione dell'utente ed esecuzioni; step 5 solo dopo nuova autorizzazione. La sequenza degli otto step resta invariata.
 
 ## Stato e riferimenti
 
@@ -81,7 +81,7 @@ Non dichiarare supporto multi-nodo sulla base del solo `FlockStore`. Per distrib
 - Budget numerico e temporale server; fine del budget come normale risposta parziale. Preservare i limiti del flusso sincrono.
 - Verificare il contesto iniziale e le modifiche a impostazioni/tipi rilevanti prima di scrivere. Non simulare uno snapshot che `ImageManager` o i moduli non rispettano.
 - Unità concordata per generazione: immagine sorgente con tutti i tipi/formati; cursore limitato all'immagine/nome originale e contatori per immagini. Watermark: immagine con tutti i moduli nell'ordine attuale, preservando eventuali ripetizioni e modalità di invocazione. Placeholder: tipo/lingua; cancellazione: file o directory prodotto. Nessun sottocursore iniziale.
-- Budget iniziale cinque secondi monotoni, con margine sul limite PHP se finito; limite server 1–100 e almeno una unità quando ammissibile. Conteggio iniziale non autoritativo se il dataset SQL cambia: completamento dall'esaurimento della selezione, non dal contatore.
+- Budget cooperativo di cinque secondi monotoni e limite server 1–100; almeno una unità se c'è lavoro e non vi sono altri errori, controllo prima delle successive e checkpoint ordinario a budget esaurito. Nessun residuo PHP o margine nel batch; controlli sincroni invariati. Conteggio iniziale non autoritativo se il dataset SQL cambia: completamento dall'esaurimento della selezione, non dal contatore.
 - Il budget AJAX approvato è verificato tra immagini: una sola immagine può superarlo. Conservare sorgente/tipo, sorgente/tipo/formato e immagine/modulo come alternative da valutare soltanto in caso di necessità concreta emersa da sviluppo e verifiche, prima di cambiare il piano. Non modificare per questo i controlli temporali sincroni.
 - Per la firma core usare le otto chiavi, i tipi e le lingue elencati nell'analisi; confrontare constraint e shop rappresentativo senza applicare filtri shop alle immagini. Configurazioni arbitrarie dei moduli e mutazioni degli originali restano fuori dall'isolamento.
 - Non aggiungere chunking delle liste, cursori persistenti di directory o snapshot transazionali SQL senza una necessità dimostrata. La preparazione e la deserializzazione restano costi da verificare.
@@ -108,7 +108,7 @@ Non dichiarare supporto multi-nodo sulla base del solo `FlockStore`. Per distrib
 - Mostrare dominio, fase, contatore e barra della fase corrente; successo solo alla fine di tutte le fasi.
 - Riutilizzare `ImportBatchSizeCalculator` con minimo uno, massimo iniziale 100 e obiettivo 5.000 ms. Reset a ogni fase, crescita massima ×4, durata nulla gestita.
 - Nessuna modifica al calcolatore CSV: nuova istanza a ogni fase e, se durata nulla o fase senza unità, mantenere il limite invece di invocare il calcolo che oggi solleva un errore.
-- Calcolare il limite successivo sulle unità effettive e usare sempre l'avanzamento restituito dal server.
+- Misurare la durata della richiesta nel browser, coerentemente con il CSV; calcolare il limite successivo sulle unità effettive e usare sempre l'avanzamento restituito dal server. Non sostituire la misura HTTP con `durationMs` interno al server.
 - Una sola richiesta operativa in corso; disabilitare doppio avvio e invii ripetuti. Le protezioni client non sostituiscono quelle server.
 - Interruzione: attendere il batch corrente, non inviarne altri, annullare la prenotazione; indicare l'attesa nell'interfaccia.
 - Mostrare errori HTTP/JSON e funzionali senza retry indiscriminati né HTML non controllato.
@@ -250,7 +250,37 @@ php bin/console debug:container 'PrestaShop\PrestaShop\Adapter\Image\ThumbnailRe
 
 Atteso: servizio risolto con storage, rigeneratore, repository prodotti/tipi/lingue, configurazione shop e traduttore; nessun ciclo. Il BO usa ancora il percorso sincrono: prima degli step 5–6 non è possibile verificare dalla modale i nuovi batch. Le verifiche manuali di resize, hook, annullamento UI, cambio shop, tempi reali e cataloghi grandi restano pianificate nei rispettivi step; nessun harness o comando provvisorio aggiunto soltanto per provarle. Nessun esito runtime verificato.
 
-Revisione statica: nessun percorso client usato come filename, nessun filtro shop introdotto, un'unica immagine completata prima del cursore, intera cancellazione del dominio prima della generazione, replay senza effetti, arresto su errori e checklist terminale salvata prima della risposta. Limite 1–100 e budget monotono di cinque secondi fra unità; tempo insufficiente per iniziarne una segnalato come errore. Preparazione e singolo resize/hook possono superare l'obiettivo; totali SQL indicativi e possibile richiesta finale vuota. La logica di adattamento JS resta allo step 6. Nessun test, lint, build o verifica funzionale eseguiti da Codex.
+Revisione statica: nessun percorso client usato come filename, nessun filtro shop introdotto, un'unica immagine completata prima del cursore, intera cancellazione del dominio prima della generazione, replay senza effetti, arresto su errori e checkpoint terminale salvato prima della risposta. Limite 1–100 e budget monotono di cinque secondi fra unità; l'errore iniziale prima della prima unità è stato rimosso nel consolidamento sotto. Preparazione e singolo resize/hook possono superare l'obiettivo; totali SQL indicativi e possibile richiesta finale vuota. La logica di adattamento JS resta allo step 6. Nessun test, lint, build o verifica funzionale eseguiti da Codex.
+
+### Consegna del consolidamento degli step 2–4 — validazione pendente
+
+Otto punti esaminati: esiti e motivazioni nella sezione iniziale dell'analisi tecnica. Nessuna nuova classe o file; codice modificato in `src/Adapter/ImageThumbnailsRegenerator.php`, `src/Adapter/Image/ThumbnailRegenerationStorage.php`, `src/Adapter/Image/ThumbnailRegenerationProcessor.php` e `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php`. Quattro documenti di contesto aggiornati; nessuna modifica CSV, endpoint o JavaScript.
+
+Primitive condivise con ultimo parametro opzionale dei formati, acquisiti una volta nei metodi completi; append degli errori; controlli directory nel batch; messaggi specifici preservati in batch e sincrono. Firme dei metodi completi, ordine hook, watermark e controlli temporali sincroni conservati. Il generico rimane per gli errori booleani senza dettaglio.
+
+Budget: un solo confronto monotono fra unità, condizionato all'averne già completata una; rimossi i due helper del residuo PHP e l'eccezione specifica prima della prima unità. Nessuna garanzia contro il timeout reale di una singola immagine. Nello step 6 si riutilizzerà il calcolatore CSV con durata browser e unità effettive, senza modificarlo.
+
+Protocollo terminale: `fail()` conserva causa/codice e checkpoint confermato; `cancel()` pulisce gli errori; `response()` impone run, progressivo e stato del record. Un duplicato per progressivo corrente o immediatamente successivo a un terminale restituisce tale stato senza lavoro; non cambia il progressivo confermato. Nessuna deduplicazione storica o ricostruzione dopo cache persa. Con `FilesystemAdapter` la corruzione può diventare miss: continuazione rifiutata, nuovo avvio solo esplicito, prenotazione non garantita dopo perdita del record. Il caricamento delle due liste rimane intenzionalmente invariato: controllarle via `hasItem()` può deserializzarle ugualmente; nessuna ottimizzazione non misurata o nuova persistenza.
+
+**Test aggiornati e revisionati staticamente, tutti da eseguire:**
+
+- `ImageThumbnailsRegeneratorTest`: aggiunti due casi per acquisizione unica dei formati nel percorso completo prodotti e directory persa con skip sincrono preservato; file temporanei, nessun resize reale.
+- `RegenerateThumbnailsHandlerTest`: il caso di errore esistente verifica anche il messaggio specifico.
+- `ThumbnailRegenerationProcessorTest`: il caso di errore verifica il dettaglio; aggiunti annullamento/duplicati con contatori coerenti e budget già consumato prima della prima immagine, con normale avanzamento di una unità. Quest'ultimo attende intenzionalmente 5,1 secondi nella dipendenza simulata; nessun clock/API di produzione introdotto per il test.
+- `ThumbnailRegenerationStorageTest`: esteso arresto anomalo con codice e checkpoint rigiocati; aggiunto payload non deserializzabile su cache filesystem reale temporanea, con continuazione rifiutata. Nessuna modifica alle cache del negozio.
+
+Comandi dalla root; PHP e dipendenze coerenti, ambiente integration PrestaShop configurato per l'ultimo comando (il test storage non interroga il database):
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/ImageThumbnailsRegeneratorTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/Image/ThumbnailRegenerationProcessorTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Image/ThumbnailRegenerationStorageTest.php
+```
+
+Verifiche manuali dell'utente: su piccolo campione di sviluppo verificare la CLI sincrona (`php bin/console prestashop:thumbnails:regenerate categories 0`), con mancanti generati e messaggi specifici se l'originale è mancante/non leggibile. I controlli fra richieste BO, i tempi di immagini/moduli reali e le risposte HTTP/modale richiedono gli step 5–6 e restano rinviati; nessun harness temporaneo aggiunto. Nel test temporale atteso: una sola immagine elaborata, stato `running`, nessun errore, cursore conservato per la successiva richiesta. Nessuna esecuzione o risultato runtime verificato.
+
+Commit richiesto: `Revisione e semplificazione del backend di rigenerazione delle miniature in batch`. Nessun push, squash o amend. Fermarsi per revisione prima dello step 5.
 
 ## Verifiche manuali previste
 

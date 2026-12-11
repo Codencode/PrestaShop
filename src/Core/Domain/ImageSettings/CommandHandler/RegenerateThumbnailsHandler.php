@@ -112,13 +112,7 @@ final class RegenerateThumbnailsHandler extends AbstractObjectModelHandler imple
                 if (in_array('timeout', $errors, true)) {
                     throw new RegenerateThumbnailsTimeoutException($this->translator->trans('Only part of the images have been regenerated. The server timed out before finishing.', [], 'Admin.Design.Notification'));
                 }
-                throw new RegenerateThumbnailsWriteException(
-                    $this->translator->trans(
-                        'Cannot write images for this type: %1$s. Please check the %2$s folder\'s writing permissions.',
-                        [$imageDomain->value, $imageDomain->getDirectory()],
-                        'Admin.Design.Notification'
-                    )
-                );
+                throw new RegenerateThumbnailsWriteException(implode("\n", $errors));
             }
 
             if (

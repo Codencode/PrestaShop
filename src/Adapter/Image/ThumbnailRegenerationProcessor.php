@@ -13,7 +13,6 @@ use PrestaShop\PrestaShop\Adapter\Product\Image\Repository\ProductImageRepositor
 use PrestaShop\PrestaShop\Core\Domain\Configuration\ShopConfigurationInterface;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\ImageTypeException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsException;
-use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsTimeoutException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsWriteException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\ImageDomain;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\ValueObject\ImageTypeId;
@@ -202,6 +201,11 @@ final class ThumbnailRegenerationProcessor
     ): bool {
         $phase = $progress['phase'];
         $directory = $domain->getDirectory();
+        clearstatcache(true, $directory);
+        if (!is_dir($directory)) {
+            throw new RegenerateThumbnailsWriteException(sprintf('Missing image directory "%s".', $directory));
+        }
+
         // Require both lists even for SQL phases: loss of state is never a rescan.
         $lists = $this->storage->loadLists();
         if ($phase === 'watermark' && $this->regenerator->getWatermarkModules() !== $progress['modules']) {
@@ -216,13 +220,9 @@ final class ThumbnailRegenerationProcessor
             $phase === 'placeholders' => count($types) * count($languages) - $progress['cursor'],
             default => count($names) - $progress['cursor'],
         };
-        $budget = $this->batchBudget();
 
         while ($batchCount < min($limit, $available)) {
-            if (!$this->hasTime($startedAt, $budget)) {
-                if ($batchCount === 0) {
-                    throw new RegenerateThumbnailsTimeoutException('Insufficient time to start a thumbnail unit.');
-                }
+            if ($batchCount > 0 && (hrtime(true) - $startedAt) / 1e9 >= self::BATCH_SECONDS) {
                 break;
             }
             $errors = [];
@@ -251,7 +251,7 @@ final class ThumbnailRegenerationProcessor
                 $cursor = $progress['cursor'] + 1;
             }
             if ($errors !== []) {
-                $this->throwWriteError($domain);
+                throw new RegenerateThumbnailsWriteException(implode("\n", $errors));
             }
             $progress['cursor'] = $cursor;
             ++$progress['processed'];
@@ -386,24 +386,11 @@ final class ThumbnailRegenerationProcessor
 
     private function response(array $state): array
     {
-        return array_merge($this->result($state, $state['progress'] ?: $this->initialProgress(), 0, 0.0, false), $state['result']);
-    }
-
-    private function batchBudget(): float
-    {
-        $maximum = (int) ini_get('max_execution_time');
-
-        return $maximum > 0 ? min(self::BATCH_SECONDS, max(0.0, $maximum - 4.0)) : self::BATCH_SECONDS;
-    }
-
-    private function hasTime(int $startedAt, float $budget): bool
-    {
-        // Also account for time spent before entering this service in the request.
-        $maximum = (int) ini_get('max_execution_time');
-        $requestStartedAt = $_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true);
-
-        return (hrtime(true) - $startedAt) / 1e9 < $budget
-            && ($maximum <= 0 || microtime(true) - $requestStartedAt < $maximum - 4);
+        return array_merge(
+            $this->result($state, $state['progress'] ?: $this->initialProgress(), 0, 0.0, false),
+            $state['result'],
+            ['runId' => $state['runId'], 'sequence' => $state['sequence'], 'status' => $state['status']],
+        );
     }
 
     private function throwWriteError(ImageDomain $domain): never

@@ -8,12 +8,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter;
 
+use Generator;
 use PHPUnit\Framework\TestCase;
 use PrestaShop\PrestaShop\Adapter\ImageThumbnailsRegenerator;
 use PrestaShop\PrestaShop\Adapter\Product\Image\ProductImagePathFactory;
 use PrestaShop\PrestaShop\Adapter\Product\Image\Repository\ProductImageRepository;
 use PrestaShop\PrestaShop\Core\ConfigurationInterface;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\ImageNotDeletedException;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsWriteException;
+use PrestaShop\PrestaShop\Core\Domain\Product\Image\QueryResult\ProductImageForThumbnailGeneration;
+use PrestaShop\PrestaShop\Core\Domain\Product\Image\ValueObject\ImageId;
+use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductId;
 use PrestaShop\PrestaShop\Core\Image\ImageFormatConfiguration;
 use PrestaShop\PrestaShop\Core\Language\LanguageRepositoryInterface;
 use PrestaShopBundle\Entity\ImageType;
@@ -87,5 +92,50 @@ class ImageThumbnailsRegeneratorTest extends TestCase
         $this->expectException(ImageNotDeletedException::class);
 
         $this->regenerator->deleteThumbnail($path);
+    }
+
+    public function testMissingDirectoryFailsBatchButKeepsSynchronousSkip(): void
+    {
+        rmdir($this->directory);
+        $type = (new ImageType())->setName('home_default');
+        self::assertSame([], $this->regenerator->regenerateImage($this->directory, '1.jpg', [$type], true));
+
+        $this->expectException(RegenerateThumbnailsWriteException::class);
+        $this->regenerator->regenerateImage($this->directory, '1.jpg', [$type]);
+    }
+
+    public function testSynchronousProductGenerationReadsFormatsOnceForAllImagesAndTypes(): void
+    {
+        $images = [
+            new ProductImageForThumbnailGeneration(new ImageId(1), new ProductId(1)),
+            new ProductImageForThumbnailGeneration(new ImageId(2), new ProductId(1)),
+        ];
+        $types = [(new ImageType())->setName('home_default'), (new ImageType())->setName('cart_default')];
+        $paths = new ProductImagePathFactory($this->directory, $this->directory, 'en');
+        foreach ($images as $image) {
+            mkdir($paths->getImageFolder($image->getImageId()));
+            file_put_contents($paths->getPath($image->getImageId()), 'original');
+            foreach ($types as $type) {
+                foreach (['jpg', 'webp'] as $format) {
+                    touch($paths->getPathByType($image->getImageId(), $type->getName(), $format));
+                }
+            }
+        }
+        $repository = $this->createMock(ProductImageRepository::class);
+        $repository->method('iterateImagesForThumbnailGeneration')->willReturnCallback(static function () use ($images): Generator {
+            yield from $images;
+        });
+        $formats = $this->createMock(ImageFormatConfiguration::class);
+        $formats->expects(self::once())->method('getGenerationFormats')->willReturn(['jpg', 'webp']);
+        $regenerator = new ImageThumbnailsRegenerator(
+            $repository,
+            $formats,
+            $this->createMock(LanguageRepositoryInterface::class),
+            $this->createMock(ConfigurationInterface::class),
+            $this->createMock(TranslatorInterface::class),
+            $paths,
+        );
+
+        self::assertSame([], $regenerator->regenerateNewImages($this->directory, $types, true));
     }
 }

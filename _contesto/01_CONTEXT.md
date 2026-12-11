@@ -9,7 +9,7 @@
 - Commit analizzato: `61a8cbef88aaecd49b7317a0add100785577ebf5`.
 - Documentazione iniziale: 10 dicembre 2026.
 - Verifica storica prima delle modifiche sorgente: HEAD di sviluppo `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`, allora differente dal commit analizzato soltanto per i quattro documenti; `develop` a `61a8cbef88aaecd49b7317a0add100785577ebf5`. Per la consegna corrente vedere stato e roadmap.
-- Stato: approfondimento approvato; step 2–4 implementati e revisionati staticamente. Test pertinenti creati/aggiornati, tutti da eseguire dall'utente; nessuna rigenerazione o prova runtime eseguita da Codex. Step 2: commit `bbeb6cb56dd`; step 3: `4a979b9baed`; step 4 consegnato con commit dedicato.
+- Stato: approfondimento approvato; step 2–4 implementati e consolidati staticamente. Test pertinenti creati/aggiornati, tutti da eseguire dall'utente; nessuna rigenerazione o prova runtime eseguita da Codex. Step 2: `bbeb6cb56dd`; step 3: `4a979b9baed`; step 4: `2cb42e4b1b5`; consolidamento con commit dedicato.
 - Dipendenze: verifica del 10 dicembre 2026 conclusa con 286 versioni installate corrispondenti al lockfile, senza pacchetti mancanti o aggiuntivi; precedente disallineamento risolto dall'aggiornamento dell'utente.
 - Tutti i percorsi dei documenti sono relativi alla root del repository, salvo diversa indicazione.
 
@@ -39,7 +39,7 @@ Ogni nuova classe, servizio, metodo o dipendenza deve avere una giustificazione 
 
 ## Strategia dei test concordata
 
-Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. L'autorizzazione corrente riguarda lo step 4, con commit dedicato e senza esecuzione dei test.
+Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. L'autorizzazione corrente riguarda il consolidamento degli step 2–4, con unico commit dedicato e senza esecuzione dei test.
 
 Applicare anche ai test KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo di suite, fixture, helper e strumenti disponibili. Scegliere test semplici, mirati e manutenibili su comportamenti osservabili e casi limite con rischio concreto. Evitare duplicazioni fra livelli, mock eccessivamente articolati, infrastrutture/astrazioni dedicate non necessarie e dettagli interni senza impatto funzionale. Non modificare API o produzione soltanto per facilitare un test; scegliere un solo livello adeguato quando sufficiente, anche di integrazione se indispensabile.
 
@@ -99,6 +99,10 @@ Approfondimento progettuale del 10 dicembre 2026, **approvato e completato**:
 
 Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica. I valori temporali approvati sono costanti interne, non nuove impostazioni BO.
 
+**Decisione aggiornata nel consolidamento:** budget server cooperativo di cinque secondi monotoni, almeno una unità se c'è lavoro e non vi sono altri errori; controllo prima delle unità successive e checkpoint normale quando il tempo obiettivo è trascorso. Eliminati dal batch calcolo del residuo PHP, margine di quattro secondi e timeout prima della prima unità. Controlli temporali sincroni invariati. Nello step 6 il client misurerà la richiesta nel browser e riutilizzerà `ImportBatchSizeCalculator` senza modificarlo, sulle unità effettive; `durationMs` server non equivale alla durata HTTP completa.
+
+**Garanzie precisate:** cache illeggibile può diventare cache miss per comportamento Symfony. Una continuazione senza record è sempre rifiutata; non sono garantite distinzione fra corruzione/assenza né conservazione della prenotazione dopo perdita dello stato. Un nuovo avvio esplicito è distinto dalla ripresa: nessun retry automatico di avvio o ricostruzione delle liste. Duplicati terminali restituiscono lo stato concluso per il progressivo corrente o quello immediatamente successivo, senza effetti; altri progressivi restano invalidi. Contatori terminali dopo annullamento/arresto anomalo descrivono l'ultimo checkpoint confermato, mai effetti incerti.
+
 ## Scope della prima PR
 
 - Orchestrazione AJAX, stato temporaneo, proprietà dell'esecuzione, lock e numerazione delle richieste.
@@ -136,6 +140,6 @@ Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica.
 
 Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.
 
-L'ultima richiesta autorizza esplicitamente lo step 4, superando la precedente condizione sulla quota. Comprende implementazione, test minimi non eseguiti, revisione statica, aggiornamento del contesto e commit dedicato. Fermarsi per revisione prima dello step 5. Nessun push, squash o amend; nessuna modifica alle dipendenze/lockfile, esecuzione autonoma di test o verifica funzionale.
+L'ultima richiesta autorizza la revisione e il consolidamento degli step 2–4 sugli otto punti indicati, con test minimi non eseguiti, revisione statica, aggiornamento del contesto e unico commit dedicato. Fermarsi per revisione prima dello step 5. Nessun push, squash o amend; nessuna modifica alle dipendenze/lockfile, esecuzione autonoma di test o verifica funzionale.
 
 Stato della consegna: primitive, guardia sincrona e storage collegati dal nuovo `ThumbnailRegenerationProcessor`; selezione, fingerprint, cursori e fasi implementati. Il processore riceve esplicitamente `ShopConstraint` e ID shop rappresentativo dal chiamante server; non applica filtri shop alle immagini. I risultati scalari restano interni fino all'integrazione CQRS/HTTP dello step 5. Nessun nuovo comando batch, endpoint AJAX o modale introdotto; percorso sincrono invariato nello step 4. Dettagli operativi e limiti nell'analisi e nel piano.

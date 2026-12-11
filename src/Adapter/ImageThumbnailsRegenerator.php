@@ -159,17 +159,22 @@ class ImageThumbnailsRegenerator
         }
 
         $errors = [];
+        $configuredImageFormats = $this->imageFormatConfiguration->getGenerationFormats();
         if (!$productsImages) {
             foreach ($this->getOriginalImageNames($dir) as $originalImageName) {
-                $imageErrors = $this->regenerateImage($dir, $originalImageName, $type, true);
+                $imageErrors = $this->regenerateImage($dir, $originalImageName, $type, true, $configuredImageFormats);
                 if (in_array('timeout', $imageErrors, true)) {
                     return ['timeout'];
                 }
-                $errors = array_merge($errors, $imageErrors);
+                foreach ($imageErrors as $error) {
+                    $errors[] = $error;
+                }
             }
         } else {
             foreach ($this->productImageRepository->iterateImagesForThumbnailGeneration() as $image) {
-                $errors = array_merge($errors, $this->regenerateProductImage($image, $type));
+                foreach ($this->regenerateProductImage($image, $type, $configuredImageFormats) as $error) {
+                    $errors[] = $error;
+                }
                 // Stop 4 seconds before the timeout, as in the synchronous process.
                 if (time() - $this->startTime > $this->maxExecutionTime - 4) {
                     return ['timeout'];
@@ -191,9 +196,18 @@ class ImageThumbnailsRegenerator
         string $originalImageName,
         array $types,
         bool $checkExecutionTime = false,
+        ?array $configuredImageFormats = null,
     ): array {
+        // The complete synchronous path keeps its historical skip behavior.
+        if (!$checkExecutionTime) {
+            clearstatcache(true, $dir);
+            if (!is_dir($dir)) {
+                throw new RegenerateThumbnailsWriteException(sprintf('Missing image directory "%s".', $dir));
+            }
+        }
+
         $errors = [];
-        $configuredImageFormats = $this->imageFormatConfiguration->getGenerationFormats();
+        $configuredImageFormats ??= $this->imageFormatConfiguration->getGenerationFormats();
         foreach ($types as $imageType) {
             // Customizable writing dir.
             $newDir = $dir;
@@ -225,13 +239,17 @@ class ImageThumbnailsRegenerator
      *
      * @return string[]
      */
-    public function regenerateProductImage(ProductImageForThumbnailGeneration $image, array $types): array
-    {
+    public function regenerateProductImage(
+        ProductImageForThumbnailGeneration $image,
+        array $types,
+        ?array $configuredImageFormats = null,
+    ): array {
         $errors = [];
+        $configuredImageFormats ??= $this->imageFormatConfiguration->getGenerationFormats();
         $originalImagePath = $this->productImagePathFactory->getPath($image->getImageId());
         if (file_exists($originalImagePath) && filesize($originalImagePath)) {
             foreach ($types as $imageType) {
-                foreach ($this->imageFormatConfiguration->getGenerationFormats() as $imageFormat) {
+                foreach ($configuredImageFormats as $imageFormat) {
                     $thumbnailPath = $this->productImagePathFactory->getPathByType($image->getImageId(), $imageType->getName(), $imageFormat);
                     if (!file_exists($thumbnailPath) && !$this->resizeImage($originalImagePath, $thumbnailPath, $imageType, $imageFormat)) {
                         $errors[] = $this->translator->trans(
@@ -325,10 +343,11 @@ class ImageThumbnailsRegenerator
     public function regenerateNoPictureImages(string $dir, array $type, array $languages): bool
     {
         $defaultLang = $this->langRepository->findOneBy(['id' => (int) $this->configuration->get('PS_LANG_DEFAULT')]);
+        $configuredImageFormats = $this->imageFormatConfiguration->getGenerationFormats();
         $errors = false;
         foreach ($type as $imageType) {
             foreach ($languages as $language) {
-                if ($this->regenerateNoPictureImage($dir, $imageType, $language, $defaultLang)) {
+                if ($this->regenerateNoPictureImage($dir, $imageType, $language, $defaultLang, $configuredImageFormats)) {
                     $errors = true;
                 }
             }
@@ -345,7 +364,9 @@ class ImageThumbnailsRegenerator
         ImageType $imageType,
         LanguageInterface $language,
         ?LanguageInterface $defaultLanguage = null,
+        ?array $configuredImageFormats = null,
     ): bool {
+        $configuredImageFormats ??= $this->imageFormatConfiguration->getGenerationFormats();
         $defaultLanguage ??= $this->langRepository->findOneBy(['id' => (int) $this->configuration->get('PS_LANG_DEFAULT')]);
         // Use the language image, then the default language, then the root fallback.
         $file = $dir . $language->getIsoCode() . '.jpg';
@@ -357,7 +378,7 @@ class ImageThumbnailsRegenerator
         }
 
         $errors = false;
-        foreach ($this->imageFormatConfiguration->getGenerationFormats() as $imageFormat) {
+        foreach ($configuredImageFormats as $imageFormat) {
             $destination = $dir . $language->getIsoCode() . '-default-' . stripslashes($imageType->getName()) . '.' . $imageFormat;
             if (!file_exists($destination) && !$this->resizeImage($file, $destination, $imageType, $imageFormat)) {
                 $errors = true;

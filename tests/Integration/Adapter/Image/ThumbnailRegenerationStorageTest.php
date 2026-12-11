@@ -14,6 +14,7 @@ use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnai
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Finder\Finder;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\FlockStore;
 
@@ -84,6 +85,8 @@ class ThumbnailRegenerationStorageTest extends TestCase
         try {
             $state = $storage->start('request', 1, [], []);
             $storage->beginBatch($state['runId'], 1, [], 1);
+            $storage->completeBatch($state['runId'], 1, 1, ['processed' => 2], ['processed' => 2]);
+            $storage->beginBatch($state['runId'], 1, [], 2);
         } finally {
             // Simulate a request ending without a completed batch checkpoint.
             $lock->release();
@@ -92,8 +95,36 @@ class ThumbnailRegenerationStorageTest extends TestCase
         $storage = new ThumbnailRegenerationStorage($this->cache, $this->lockFactory);
         $lock = $storage->acquire();
         try {
+            try {
+                $storage->beginBatch($state['runId'], 1, [], 2);
+                self::fail('An uncertain batch must not be replayed.');
+            } catch (RegenerateThumbnailsException $e) {
+                self::assertSame(RegenerateThumbnailsException::PROCESS_INTERRUPTED, $e->getCode());
+            }
+            $failed = $storage->beginBatch($state['runId'], 1, [], 2);
+            self::assertSame('failed', $failed['status']);
+            self::assertSame(RegenerateThumbnailsException::PROCESS_INTERRUPTED, $failed['result']['errorCode']);
+            self::assertSame(['processed' => 2], $failed['progress']);
+            self::assertSame($failed, $storage->beginBatch($state['runId'], 1, [], 3));
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function testUnreadablePayloadCannotContinueThePreviousRun(): void
+    {
+        $storage = new ThumbnailRegenerationStorage($this->cache, $this->lockFactory);
+        $lock = $storage->acquire();
+        try {
+            $state = $storage->start('request', 1, [], []);
+            foreach ((new Finder())->files()->in($this->directory . '/state') as $file) {
+                // Keep the cache header; make decoding fail on an unavailable class.
+                $parts = explode("\n", $file->getContents(), 3);
+                file_put_contents($file->getPathname(), $parts[0] . "\n" . $parts[1] . "\n" . 'O:23:"MissingThumbnailPayload":0:{}');
+            }
+
             $this->expectException(RegenerateThumbnailsException::class);
-            $this->expectExceptionCode(RegenerateThumbnailsException::PROCESS_INTERRUPTED);
+            $this->expectExceptionCode(RegenerateThumbnailsException::PROCESS_NOT_FOUND);
             $storage->beginBatch($state['runId'], 1, [], 1);
         } finally {
             $lock->release();
