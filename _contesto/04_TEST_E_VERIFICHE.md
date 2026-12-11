@@ -1,0 +1,227 @@
+# Test e verifiche della rigenerazione delle miniature
+
+Unica fonte per checklist, comandi, coperture ed esiti. Principi di testing in [01_CONTEXT.md](01_CONTEXT.md), decisioni in [02_TECHNICAL_ANALYSIS.md](02_TECHNICAL_ANALYSIS.md), funzionamento in [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md).
+
+**Legenda:** **N** = necessario per chiudere lo step 7; **C** = necessario solo se ricorre la condizione indicata; **F** = facoltativo, non blocca la chiusura. `[x]` indica un riscontro confermato, `[ ]` un esito non ancora confermato. Se una prova è già stata svolta sulla versione pertinente, registrarne l'esito senza ripeterla. Una copertura automatica non certifica una prova manuale equivalente.
+
+**Ultimo aggiornamento:** risultati confermati dall'utente nella richiesta di centralizzazione. Le ultime quattro esecuzioni comprendono **51 test superati: 32 PHP con 165 asserzioni e 19 frontend**. Non sono l'intera suite né un totale da sommare ai risultati storici sotto. Warning e deprecation comunicati sono non bloccanti. Codex non ha eseguito test, build o verifiche funzionali durante questa riorganizzazione.
+
+- [ ] **N — Chiusura step 7:** raccogliere gli esiti delle voci N ancora aperte e delle sole C applicabili; riepilogare eventuali limiti accettati. I test aggiornati sono confermati, ma non risultano confermati build aggiornata e completamento delle prove funzionali/integrative. La rimozione finale di `_contesto/` appartiene allo step 8.
+
+## Test automatici PHP
+
+### Ultime esecuzioni confermate
+
+Fonte: risultati, comandi e durate delle ultime esecuzioni forniti dall'utente. I comandi sono riportati sotto; per il test Storage sono confermati anche PHP 8.1.25 e PHPUnit 10.5.63.
+
+- [x] **N — `ThumbnailRegenerationProcessorTest`: 6 test, 56 asserzioni, 5,264 s.** Una deprecation PHPUnit non bloccante. Include le correzioni successive alla revisione globale.
+- [x] **N — `ImageSettingsControllerTest`: 19 test, 78 asserzioni, 0,169 s.** Una deprecation PHPUnit non bloccante. Include la risposta di conflitto con run annullabile.
+- [x] **N — `ThumbnailRegenerationStorageTest`: 7 test, 31 asserzioni, 0,401 s.** PHP 8.1.25, PHPUnit 10.5.63; una deprecation PHPUnit non bloccante. Include proprietà e protezione dalla sostituzione del run.
+
+Totale delle tre esecuzioni: **32 test PHP e 165 asserzioni**, nessun fallimento comunicato. Warning/deprecation non bloccanti già comunicati; non attribuirne l'origine alla PR senza evidenze.
+
+Da `D:/cms/Prestashop/_Github/PrestaShop-dev`, con PHP e dipendenze coerenti già disponibili:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/Image/ThumbnailRegenerationProcessorTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Image/ThumbnailRegenerationStorageTest.php
+```
+
+Il test storage usa cache filesystem e flock reali in una directory temporanea isolata, senza interrogare il database; richiede comunque l'ambiente previsto dal bootstrap integration. Non serve rieseguire questi file senza ulteriori modifiche o rischi concreti.
+
+### Verifiche precedenti conservate
+
+Fonte: output PowerShell fornito dall'utente l'11 dicembre 2026 dopo `3bf89c19efd`; Windows, PHP 8.5.10, PHPUnit 10.5.63. Le versioni storiche dei tre test poi modificati non sostituiscono gli ultimi risultati.
+
+| File | Suite | Test | Asserzioni | Durata | Esito storico |
+|---|---|---:|---:|---:|---|
+| `ImageThumbnailsRegeneratorTest.php` | Unit | 5 | 16 | 0,323 s | Superato |
+| `RegenerateThumbnailsHandlerTest.php` | Unit | 5 | 19 | 0,122 s | Superato |
+| `ImageSettingsControllerTest.php` | Unit | 1 | 2 | 0,117 s | Superato; esito successivamente aggiornato |
+| `ThumbnailRegenerationProcessorTest.php` | Unit | 6 | 50 | 5,209 s | Superato; esito successivamente aggiornato |
+| `ThumbnailRegenerationStorageTest.php` | Integration | 5 | 17 | 0,258 s | Superato; esito successivamente aggiornato |
+| `ProductImageRepositoryTest.php` | Integration | 1 | 5 | 38,381 s | Superato |
+| **Totale storico** | | **23** | **109** | | Nessun errore o fallimento |
+
+- [x] **Già sufficiente — Primitive, handler sincrono e repository:** i tre file non successivamente modificati mantengono gli esiti storici; non richiedere una nuova esecuzione per le sole modifiche UI.
+- [x] **Storico dopo `eb7c31cdd69`:** controller con 15 test e 57 asserzioni; gli altri cinque file PHP non rieseguiti. Riepilogo delle ultime esecuzioni di allora: 37 test PHP e 164 asserzioni. Sono versioni precedenti ai risultati attuali, non una nuova suite cumulativa.
+
+Comandi degli altri tre file, dalla root, conservati come riferimento senza obbligo di riesecuzione:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Adapter/ImageThumbnailsRegeneratorTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandlerTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Product/Image/Repository/ProductImageRepositoryTest.php
+```
+
+Il test repository richiede MySQL/ambiente integration e permesso di creare tabelle temporanee: usa una tabella con prefisso casuale, non modifica quelle del negozio. Le unit delle primitive non effettuano resize reali. Il caso temporale del processore attende intenzionalmente circa 5,1 secondi, senza clock/API di produzione introdotti per il test.
+
+**Warning storici:** ciascuna delle sei esecuzioni iniziali riportava `OK, but there were issues!` con una deprecazione PHPUnit; il test repository riportava anche 2 deprecazioni dirette, 369 indirette e 7 altre. Il controller dopo `eb7c31cdd69` riportava una deprecazione PHPUnit. Origine non accertata; nessun fallimento bloccante, nessuna correzione fuori scope richiesta.
+
+### Copertura utile a evitare prove duplicate
+
+- [x] **Primitive/handler:** selezione e cancellazione dei file, generazione dei mancanti, cancellazione fallita e form invalido; formati acquisiti una volta, directory persa e messaggi specifici preservati.
+- [x] **Processore/repository:** ordine cancellazione-generazione-placeholder, filigrana anche con tipi vuoti, cursori keyset con buchi e totale variato, upload oltre il massimo esclusi, configurazione cambiata, errore di scrittura, checkpoint terminali/duplicati e budget cooperativo; due placeholder con una sola risoluzione della lingua predefinita.
+- [x] **Storage:** esclusione con lock reale, prenotazione fra richieste, duplicato completato, batch incerto non rigiocato, marker non salvabile e payload cache non deserializzabile; ID annullabile solo al proprietario, assente nel conflitto fisico/guardia sincrona; cancel estraneo rifiutato, idempotenza e conferma A incapace di annullare B.
+- [x] **Controller:** CSRF prima del dispatch, form/limite invalidi, stato fallito anche con codice zero, mapping delle fasi e priorità dei codici, dettagli tecnici non esposti, run perso, cancel senza contesto shop, impiegato ricavato dal server; metadato annullabile esposto solo per il conflitto start previsto.
+
+Queste coperture non richiedono una matrice manuale equivalente. Non dimostrano da sole resize reali, browser, attributi di sicurezza HTTP, permessi filesystem dell'installazione o moduli reali.
+
+## Test automatici frontend
+
+- [x] **N — `thumbnail-regenerator.spec.js`: 19 test superati in 35 ms**, ultimo risultato confermato dall'utente. Warning Node.js `MODULE_TYPELESS_PACKAGE_JSON` non bloccante. Le 165 asserzioni riguardano esclusivamente i test PHP.
+- [x] **Storico dopo `eb7c31cdd69`:** 4 test superati in 45 ms. Sommando le ultime esecuzioni di allora: 41 test complessivi, con 164 asserzioni PHP. Riepilogo storico sostituito dalle ultime quattro esecuzioni per i file aggiornati.
+- [x] **Copertura confermata:** sequenzialità/doppio avvio, Stop dopo il batch corrente, stato fallito con codice zero, adattamento sulle unità reali/durata zero/cambio fase e dominio, rete senza retry; conflitto annullabile solo se valido, nessuna richiesta automatica, cancel esplicito con run esatto/CSRF, doppio cancel/start bloccato, errori 403/409/410/502 senza falso successo, ripristino dopo errori dei listener iniziali di start/cancel e risposta cancel riferita ad altro run o ancora attiva.
+
+Da `D:/cms/Prestashop/_Github/PrestaShop-dev/admin-dev/themes/new-theme`, con Node/npm e dipendenze compatibili già disponibili:
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:TS_NODE_FILES = 'true'
+node node_modules/mocha/bin/mocha.js --require ts-node/register --require tsconfig-paths/register --reporter spec tests/pages/image-settings/thumbnail-regenerator.spec.js
+```
+
+`TS_NODE_FILES` carica anche i tipi globali di `window.$`. Il warning Node.js era presente anche nell'esecuzione storica; nessuna modifica a `package.json` richiesta. I test usano il trasporto jQuery simulato, senza DOM artificiale o nuove dipendenze; reset della modale, notifiche e dialogo del browser richiedono le prove BO sotto.
+
+## Build e asset
+
+- [ ] **N — Build standard del tema dopo le ultime modifiche**, oppure registrazione di un'esecuzione già effettuata su quella versione. Nessun esito di build confermato nei riscontri disponibili.
+- [ ] **N — Asset aggiornati nel BO:** ricaricare senza cache e verificare che sia caricato il bundle corrente; i problemi UI osservati dimostrano una prova BO, non certificano la build dell'ultima versione.
+- [ ] **C — Pulizia cache Symfony dell'ambiente usato dal BO**, se necessaria per rendere effettive modifiche PHP/Twig/rotte. Non ripeterla per ogni modifica esclusivamente TypeScript.
+
+Dalla directory del tema indicata sopra, rimuovere prima dalla sessione PowerShell le variabili d'ambiente impostate per Mocha:
+
+```powershell
+Remove-Item Env:NODE_ENV -ErrorAction SilentlyContinue
+Remove-Item Env:TS_NODE_FILES -ErrorAction SilentlyContinue
+npm run build
+```
+
+L'entry `image_settings` esiste già; non sono richieste nuove configurazioni webpack. Usare la build standard: una build parziale con il `CleanWebpackPlugin` presente può rimuovere gli altri bundle. Dipendenze già installate; `npm ci` solo se mancanti, non come verifica da ripetere.
+
+Per la cache, dalla root, scegliere una sola alternativa coerente con il BO:
+
+```powershell
+php bin/console cache:clear --env=dev
+# In alternativa, per il BO in prod:
+php bin/console cache:clear --env=prod --no-debug
+```
+
+## Verifiche funzionali nel Back Office
+
+### Minimo necessario per chiudere lo step 7
+
+Eseguire su un campione di sviluppo limitato ma sufficiente a produrre più batch. Un'unica sessione può chiudere più voci; non ripetere le stesse prove su tutte le combinazioni di entità, tipi e formati. Spuntare le sottovoci man mano che sono confermate e la voce principale solo al loro completamento.
+
+- [ ] **N — Rigenerazione reale:** un caso prodotti e uno non prodotto, comprendendo eliminazione sì/no senza richiedere tutte le combinazioni.
+  - [ ] Completamento del caso prodotti.
+  - [ ] Completamento del caso non prodotto.
+  - [ ] Senza eliminazione, ricreazione di una miniatura rimossa conservando le altre.
+  - [ ] Con eliminazione, cancellazione prima della generazione dell'entità.
+  - [ ] Originali e tipi non selezionati conservati; immagini/placeholder nei formati configurati utilizzabili.
+  - [ ] Successo mostrato soltanto a fine esecuzione.
+- [ ] **N — Progresso e Stop ordinario.**
+  - [ ] Una sola richiesta operativa alla volta, fase/dominio e contatori coerenti.
+  - [ ] Limite iniziale 1, mai oltre 100 e reset al cambio fase; adattamento basato sulle unità effettive.
+  - [ ] Stop attende il batch corrente, poi cancel senza abort/rollback. Se tutto era già concluso può risultare successo.
+  - [ ] Close disponibile al termine e form ripristinato.
+- [ ] **N — Reset al nuovo avvio:** in ciascun caso sotto, entrambe le etichette iniziano da `Preparing images...`, senza fase/dominio/separatore, contatore, messaggio, animazione o valore ARIA ereditati. Pulsanti e form correttamente ripristinati; nessun backdrop residuo.
+  - [ ] Nuovo avvio dopo successo.
+  - [ ] Nuovo avvio dopo Stop.
+  - [ ] Nuovo avvio dopo un errore.
+- [ ] **N — Run precedente dopo refresh.**
+  - [ ] Nuovo tentativo con conflitto annullabile per il proprietario e una sola conferma.
+  - [ ] Rifiuto della conferma senza invio di cancel.
+  - [ ] Chiusura della conferma senza invio di cancel.
+  - [ ] Conferma Stop: un solo POST con run esatto; risposta positiva solo con stesso run e `status=cancelled`, con notifica nativa.
+  - [ ] Form disabilitato durante la richiesta e poi riabilitato.
+  - [ ] Nessuna apertura o aggiornamento del progresso, retry o nuovo start/batch automatico.
+  - [ ] Successivo avvio manuale possibile dopo cancel riuscito.
+  - [ ] Doppio invio impedito e transizioni delle modali corrette anche con risposta rapida.
+- [ ] **N — Un errore reale del flusso UI**, per esempio rete offline durante una richiesta. Integrare questa prova con reset e rimozione dell'avviso; non serve riprodurre tutti i codici già coperti dai test.
+  - [ ] Notifica/messaggio appropriato, nessun falso successo o annullamento dichiarato riuscito.
+  - [ ] Form riabilitato e nessun retry.
+- [ ] **N — Avviso `beforeunload`:** provare refresh/navigazione/chiusura in un browser desktop supportato nei casi sotto, senza una matrice di tutti i browser/mobile.
+  - [ ] Avviso durante l'elaborazione.
+  - [ ] Avviso durante l'attesa dopo Stop.
+  - [ ] Avviso durante il cancel del run precedente.
+  - [ ] Scegliendo di restare, l'operazione continua.
+  - [ ] Il nostro avviso non resta attivo dopo successo.
+  - [ ] Il nostro avviso non resta attivo dopo annullamento.
+  - [ ] Il nostro avviso non resta attivo dopo errore.
+  - [ ] Il nostro avviso non resta attivo dopo conflitto concluso.
+
+### Riscontri BO storici, senza attribuirli alle correzioni successive
+
+- [x] **Problema osservato dall'utente:** dopo refresh il nuovo avvio incontrava `Another thumbnail regeneration is already running.` e non permetteva di annullare la prenotazione precedente. Ha motivato l'aggiunta di `cancellableRunId`.
+- [x] **Problema successivo osservato dall'utente:** compariva la conferma del run precedente, ma Stop riapriva indebitamente il progresso, segnalato con il solo pulsante Stop. Ha motivato la distinzione UI dell'annullamento precedente. Questo riscontro non conferma l'esito della POST cancel.
+- [x] **Problema osservato dall'utente:** un nuovo avvio mostrava temporaneamente la fase precedente. Ha motivato il reset completo prima dell'apertura; non è una validazione del reset corretto.
+
+Non sono disponibili conferme funzionali conclusive dopo le rispettive correzioni: le voci N restano aperte.
+
+## Verifiche di integrazione e retrocompatibilità
+
+### Confermate e da non ripetere senza motivo
+
+- [x] **Rotte dopo `eb7c31cdd69`:** registrate `admin_image_settings_thumbnail_regeneration_start`, `_batch`, `_cancel` e `admin_image_settings_regenerate_thumbnails`; tutte POST, le tre AJAX in JSON e associate ad `AdminImages`.
+- [x] **Servizi dopo `eb7c31cdd69`:** registrati `StartThumbnailRegenerationHandler`, `RegenerateThumbnailsBatchHandler`, `CancelThumbnailRegenerationHandler` e `ThumbnailRegenerationProcessor`; i tre handler hanno tag `messenger.message_handler`, comando corretto e dipendenza dal processore. Eventuale inlining di servizi privati non è errore. Non equivale alla prova di una richiesta HTTP reale.
+- [x] **DI storica del processore dopo `3bf89c19efd`:** `Public: yes`, `Autowired: yes`, `Shared: yes`, `Abstract: no`, allora `Usages: none`. Il comando non includeva `--show-arguments`: non dimostrava l'istanziazione o la risoluzione di tutti gli argomenti.
+- [x] **Dipendenze, 10 dicembre 2026:** confronto dei metadati di `composer.lock` e `vendor/composer/installed.json`: 286 versioni corrispondenti, nessun pacchetto mancante, aggiuntivo o discordante; Cache 6.4.52 e Lock 6.4.51. Precedente vendor 6.4.50 disallineato, poi aggiornato dall'utente. Non prova integrità dei file, requisiti della piattaforma o funzionamento runtime; nessuna nuova installazione richiesta.
+- [x] **Revisioni statiche documentate:** revisione globale dei 32 file del diff sorgente da `61a8cbef88aaecd49b7317a0add100785577ebf5` a `27c6a435b2d`, esclusa `_contesto/`, positiva, seguita dalle revisioni circoscritte delle correzioni (placeholder/fase, annullamento precedente, reset/beforeunload). Nessun difetto bloccante individuato nella pipeline, nel lock o nei replay; architettura e complessità giudicate proporzionate. Non sono prove funzionali o approvazione al merge. Nelle consegne sono documentati controllo del diff, formato UTF-8/LF e newline finale dei file modificati.
+
+Comandi già utilizzati o conservati per ispezione; non costituiscono nuovi obblighi di esecuzione. Dalla root:
+
+```powershell
+php bin/console debug:router admin_image_settings_thumbnail_regeneration_start
+php bin/console debug:router admin_image_settings_thumbnail_regeneration_batch
+php bin/console debug:router admin_image_settings_thumbnail_regeneration_cancel
+php bin/console debug:router admin_image_settings_regenerate_thumbnails
+php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\StartThumbnailRegenerationHandler' --show-arguments
+php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\RegenerateThumbnailsBatchHandler' --show-arguments
+php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\CancelThumbnailRegenerationHandler' --show-arguments
+php bin/console debug:container 'PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor'
+```
+
+L'ispezione del processore con `--show-arguments` e quella dell'handler sincrono erano previste ma non risultano confermate come esecuzioni specifiche; non renderle obbligatorie se il relativo percorso reale è già provato. Per servizi privati eventualmente inlined usare `debug:container --show-hidden`.
+
+### Necessarie ancora prive di esito confermato
+
+- [ ] **N — Percorso CLI sincrono minimo:** completamento su piccolo campione, messaggi ed exit code coerenti, nessuna conversione in esecuzione parziale. Una prova è sufficiente; non serve tutte le combinazioni con/senza eliminazione.
+- [ ] **N — Sicurezza HTTP reale:** controllare almeno il rifiuto di token CSRF alterato e di un profilo senza update, senza effetti. I test controller con mock non certificano l'applicazione reale degli attributi di sicurezza. Non ripetere manualmente ogni permutazione di run/progressivo già coperta automaticamente.
+
+Comando CLI minimo dalla root, su installazione di sviluppo:
+
+```powershell
+php bin/console prestashop:thumbnails:regenerate categories 0
+```
+
+## Verifiche condizionali o facoltative
+
+Le voci sotto conservano i rischi e i casi storici senza trasformarli in una matrice obbligatoria. Possono essere chiuse dalla stessa prova N o considerate non applicabili con motivazione. I limiti tecnici accettati restano nell'analisi e nel documento funzionale.
+
+- [ ] **C — Watermark reale**, se è disponibile un modulo compatibile: invocazioni su `actionWatermark`, immagini utilizzabili e hook `actionOnImageResizeAfter` con nomi definitivi/parametri corretti. Anche senza nuovi resize il passaggio watermark deve conservarsi. Se assente, dichiarare che l'integrazione con moduli reali non è stata provata.
+- [ ] **C — BO/CLI con utenti di sistema differenti:** accesso comune a cache/lock e rifiuto di una seconda rigenerazione durante la prima; niente interventi manuali sui lock. Necessario se questa configurazione è usata. Le costruzioni dirette dell'handler senza guardia sono un limite dichiarato, non una garanzia da dimostrare.
+- [ ] **C — Multistore**, se utilizzato: cambio contesto in altra scheda arresta i batch; cancel del proprietario resta consentito; file condivisi senza filtro shop. Configurazioni e moduli diversi non devono essere presentati come congelati universalmente.
+- [ ] **C — Lingua BO diversa dall'inglese:** controllare conferme, fasi, etichette, stati, errori e notifiche tramite traduzioni native, se una lingua alternativa è disponibile. Nuove stringhe possono richiedere cataloghi aggiornati; non è richiesta una traduzione completa. Il dialogo `beforeunload` usa testo/lingua del browser.
+- [ ] **C — Altri listener `beforeunload` effettivamente presenti nella pagina:** verificare che la rimozione del nostro non rimuova gli altri; un loro avviso ancora attivo è legittimo. In assenza di altri listener, il controllo statico dell'uso di add/remove con lo stesso riferimento è sufficiente; non serve creare infrastruttura dedicata.
+- [ ] **C — Demo**, se l'ambiente è disponibile: rifiuto JSON delle azioni AJAX senza effetti. La possibile asimmetria demo del percorso sincrono è preesistente e fuori scope, non una correzione necessaria di questa PR.
+- [ ] **F — Ulteriori entità/tipi/formati:** «Tutte», tipo singolo/tutti, categorie `_thumb`, JPG con qualità differenti, PNG/WebP/AVIF e placeholder con/senza originale della lingua. Ampliare solo dove emergono problemi distinti, oltre ai due casi N rappresentativi.
+- [ ] **F — Ulteriori errori operativi:** originale mancante/vuoto, permessi di scrittura o cancellazione negati, errore di salvataggio, nessun falso successo e dettagli nei log. I contratti essenziali sono già coperti automaticamente; non simulare ogni guasto nell'installazione.
+- [ ] **F — Concorrenza manuale estesa:** due schede/due impiegati, cancel mentre il lock è occupato, A sostituito da B durante conferma, cancel ripetuto e continuazioni dopo cancel. Coperti nei contratti automatici; una verifica browser aggiuntiva è utile se si sospetta un problema d'integrazione, non obbligatoria in ogni combinazione.
+- [ ] **F — Protocollo HTTP esteso:** limite fuori intervallo/form invalido (422), run perso/scaduto (410), proprietà/CSRF/demo (403), contesto/sequenza/lock (409), errori operativi (500). Non ripetere l'intera matrice dei test controller/storage; resta necessaria la prova HTTP reale minima sopra.
+- [ ] **F — Arresto in ogni fase, chiusura del browser e scadenza:** non occorre attendere 15 minuti per confermare una costante già verificata nel codice. Se provati, nessuna ripresa automatica o annullamento dichiarato riuscito senza risposta; la perdita della risposta può lasciare la prenotazione. Nessuna garanzia di avviso mobile o dopo chiusura forzata.
+- [ ] **F — Prestazioni/stress:** cataloghi molto grandi, costo delle liste/preparazione/regex, memoria, resize o moduli lenti e batch filigrana multipli. Osservare più batch nel campione N è sufficiente per questa chiusura; benchmark dettagliati solo se emergono anomalie. Non dichiarare timeout impossibili o obiettivi prestazionali misurati senza evidenza.
+- [ ] **F — Pulizia cache durante il run:** verificare che la normale pulizia dell'ambiente non rimuova stato/lock dedicati. Collocazione già verificata staticamente; nessuna cancellazione manuale di `var/cache/thumbnail_regeneration/` come prova o rimedio.
+- [ ] **F — CLI con eliminazione e fallback senza JavaScript:** regressione aggiuntiva su campione sacrificabile; il percorso sincrono con la firma precedente è già coperto nei punti modificati. Solo se utile, dalla root: `php bin/console prestashop:thumbnails:regenerate categories 0 --delete`.
+- [ ] **F — UI non direttamente modificata:** filtro tipi immagine, impostazioni e grid, se non già osservati nella sessione N; nessuna nuova campagna di regressione completa.
+- [ ] **F — E2E e matrice browser/mobile:** valutare eventuale adeguamento dei page object della campagna immagini se viene utilizzata la suite esterna `@prestashop-core/ui-testing`. Nel workspace UI precedentemente esaminato la libreria non era installata e nessun caso E2E era stato modificato. La prova manuale mirata non richiede installarla né eseguire l'intera suite PrestaShop.
+
+Per ispezioni DI aggiuntive, solo se servono a diagnosticare un problema reale:
+
+```powershell
+php bin/console debug:container 'PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor' --show-arguments
+php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\RegenerateThumbnailsHandler' --show-arguments
+```
+
+L'indicazione storica «Eseguite dall'utente, non da Codex» davanti al vecchio elenco di scenari descriveva chi avrebbe eseguito le prove, non un esito positivo: nessuna di quelle prove è stata marcata completata senza un riscontro specifico.

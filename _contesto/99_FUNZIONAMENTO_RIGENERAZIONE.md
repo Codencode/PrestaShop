@@ -1,6 +1,6 @@
 # Funzionamento della rigenerazione delle miniature in batch
 
-Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale l'11 dicembre 2026. Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi tecnica, piano e stato delle verifiche rimangono negli altri documenti di contesto.
+Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale l'11 dicembre 2026. Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
 
 ## Funzionamento generale
 

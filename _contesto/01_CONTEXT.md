@@ -1,41 +1,30 @@
 # Contesto della PR: rigenerazione delle miniature in batch
 
-## Reset del progresso e avviso nativo di abbandono — aggiornamento approvato
+Lo stato delle verifiche, i comandi e gli esiti sono mantenuti esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md); non duplicarli qui. Per la consultazione funzionale usare [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md).
 
-La nuova rigenerazione ripristina entrambe le etichette della fase, barra, contatori, ARIA, messaggi e pulsanti prima di aprire il progresso, riusando `showPhase()` anche senza dominio. Durante un'operazione del regenerator, compreso cancel del run precedente, un listener locale `beforeunload` richiede l'avviso nativo; viene rimosso all'inizio di `settled` in ogni esito senza rimuovere listener di altri componenti. `started` di `start()` è ora dentro il `try`, come in cancel, affinché errori iniziali attraversino il `finally`. L'annullamento precedente continua senza popup di progresso e senza aggiornarne gli indicatori. Nessun backend, protocollo, lock, evento o utility condivisa modificato.
+## Modalità operativa permanente
 
-Il browser controlla testo/lingua e disponibilità del dialogo; servono un'interazione precedente e il supporto della piattaforma. Non è garantito l'avviso in tutte le chiusure, soprattutto su mobile; nessun blocco forzato, annullamento automatico o salvataggio all'uscita. Test frontend adeguato ma non eseguito; verifiche BO pendenti nel piano. Modalità permanente su staging/commit e divieto di esecuzioni autonome invariati.
+Staging e creazione dei commit sono esclusivamente dell'utente. Codex lascia le modifiche nel working tree, senza staging o commit, e non effettua push, squash, rebase o amend. Suggerisce un titolo di commit in italiano e si ferma per revisione. Non esegue test, build o verifiche funzionali salvo esplicita autorizzazione dell'utente. Questa regola sostituisce le precedenti istruzioni di commit automatici.
 
-## Modalità operativa permanente — precedenza sulle indicazioni storiche
+## Riferimento del progetto
 
-Da questa consegna, staging e creazione dei commit sono esclusivamente dell'utente. Codex lascia le modifiche nel working tree, senza staging o commit, e non effettua push, squash, rebase o amend. Suggerisce un titolo di commit in italiano, consegna comandi e verifiche e si ferma per revisione. Non esegue test, build o verifiche funzionali salvo esplicita autorizzazione dell'utente. Questa disposizione sostituisce tutte le precedenti autorizzazioni/istruzioni di commit automatici riportate nei documenti, che rimangono soltanto come storico.
-
-Correzione approvata dopo la prova BO di `a8325c2cc108`: l'annullamento del run precedente deve usare notifiche native, senza aprire/aggiornare il progresso. Riutilizzato `cancelling`, form disabilitato fino all'esito e poi ripristinato; successo soltanto dopo conferma server per il run esatto. Eventi iniziali di cancel nel `try`, nessuna nuova astrazione o modifica backend. Comportamento dell'arresto durante una rigenerazione invariato. Test frontend aggiornati ma non eseguiti; build e verifica BO ancora dell'utente.
-
-## Recupero dell'annullamento dopo refresh — decisione approvata
-
-L'11 dicembre 2026 l'utente ha segnalato durante una prova BO la perdita della possibilità di annullare il run dopo il refresh: la prenotazione resta correttamente attiva e il nuovo avvio restituisce conflitto. Implementata l'estensione opzionale `cancellableRunId` del solo conflitto di avvio, per un run batch attivo dello stesso impiegato identificato sotto lock. Conferma tramite `ConfirmModal`, annullamento mediante endpoint e CQRS esistenti, nuova verifica di run/proprietario sul server. Modifiche alle immagini conservate; successivo avvio esclusivamente manuale.
-
-Accettato il limite del lock fisico occupato: nessuna lettura dello stato senza lock, nessuna conferma disponibile in quel momento e nessun retry automatico. Anche il cancel può trovare un batch nel frattempo iniziato e fallire con 409. Nessun reset del lock, heartbeat, storage browser o persistenza aggiuntiva. Proprietà, permessi, demo, CSRF, scadenze e protezione dai run sostituiti conservati. Test mirati aggiornati, soltanto revisione statica; verifiche dell'utente ancora pendenti nel piano. Nessuna ulteriore attività della roadmap autorizzata in questa consegna.
-
-## Riferimento e stato
-
-- Repository: `D:/cms/Prestashop/_Github/PrestaShop-dev`.
-- Branch analizzato: `develop`.
-- Branch di destinazione della PR: `develop`.
+- Root: `D:/cms/Prestashop/_Github/PrestaShop-dev`.
+- Base sorgente e destinazione PR: `develop`; commit sorgente analizzato `61a8cbef88aaecd49b7317a0add100785577ebf5`.
 - Branch di sviluppo: `improvement/batch-thumbnail-regeneration`.
-- Commit analizzato: `61a8cbef88aaecd49b7317a0add100785577ebf5`.
-- Documentazione iniziale: 10 dicembre 2026.
-- Verifica storica prima delle modifiche sorgente: HEAD di sviluppo `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`, allora differente dal commit analizzato soltanto per i quattro documenti; `develop` a `61a8cbef88aaecd49b7317a0add100785577ebf5`. Per la consegna corrente vedere stato e roadmap.
-- Stato dopo le verifiche di `eb7c31cdd69`, prima delle correzioni della revisione globale: approfondimento approvato; step 2–6 implementati e revisionati staticamente, inclusa rifinitura `eb7c31cdd69`. Ultime esecuzioni per file comunicate dall'utente: 37 test PHP superati, 164 asserzioni e 4 test frontend (41 complessivi), nessun errore o fallimento. Rotte e servizi Symfony verificati; dettagli, warning e storico in `03_IMPLEMENTATION_PLAN.md`, sezione «Esiti delle verifiche dopo `eb7c31cdd69`». Build, cache clear, verifiche funzionali/manuali e prestazionali pendenti; validazione funzionale non completata. Step 7 non avviato.
-- Dipendenze: verifica del 10 dicembre 2026 conclusa con 286 versioni installate corrispondenti al lockfile, senza pacchetti mancanti o aggiuntivi; precedente disallineamento risolto dall'aggiornamento dell'utente.
-- Tutti i percorsi dei documenti sono relativi alla root del repository, salvo diversa indicazione.
+- Documentazione iniziale: 10 dicembre 2026. HEAD documentale storico `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`, allora differente dalla base per i soli documenti.
+- Percorsi relativi alla root, salvo indicazione diversa.
 
-Leggere prima [00_ROADMAP.md](00_ROADMAP.md), poi questo file, [02_TECHNICAL_ANALYSIS.md](02_TECHNICAL_ANALYSIS.md) e [03_IMPLEMENTATION_PLAN.md](03_IMPLEMENTATION_PLAN.md).
+## Aggiornamenti progettuali approvati
+
+- **Run precedente dopo refresh:** conflitto di avvio con `cancellableRunId` solo per una prenotazione batch attiva dello stesso impiegato identificata sotto lock. Conferma tramite `ConfirmModal` e endpoint/CQRS cancel esistenti, nuova verifica di run e proprietario lato server. Modifiche alle immagini conservate, avvio successivo solo manuale. Lock fisico occupato: conflitto generico senza letture non protette; anche cancel può trovare un batch nel frattempo iniziato e fallire con 409. Nessun reset forzato, heartbeat, storage browser o nuova persistenza.
+- **UI del cancel precedente:** riusa `cancelling`, disabilita il form fino all'esito e poi lo ripristina; notifiche native, successo soltanto per lo stesso run confermato `cancelled`. Non apre né aggiorna il progresso. Gli eventi iniziali di cancel sono nel `try`; arresto ordinario durante rigenerazione invariato.
+- **Reset e uscita dalla pagina:** prima di una nuova apertura, `showPhase()` ripristina entrambe le etichette; barra, contatori, ARIA, messaggi e pulsanti tornano allo stato iniziale. Handler locale `beforeunload` da `started` a `settled`, anche durante cancel precedente, senza rimuovere i listener altrui. Anche `started` di start è nel `try`, così gli errori iniziali attraversano il `finally`.
+- **Limiti browser:** testo e lingua del dialogo dipendono dal browser; serve interazione precedente e non tutte le chiusure, soprattutto mobile, emettono l'evento. Nessun blocco forzato, salvataggio o annullamento automatico all'uscita.
+- **Rifiniture del flusso:** `phaseStarted` distingue la richiesta successiva dal checkpoint concluso; la lingua predefinita è risolta una volta nel batch placeholder. Messaggi HTTP specifici per fase con codici prioritari, dettagli nei log, nessun parsing delle traduzioni. Eliminata la classe inerte `btn-confirm-form`; flusso `ConfirmModal`, shop rappresentativo e contratto run/progressivi conservati. Regex non ottimizzate senza beneficio misurato; asimmetria demo sincrona preesistente fuori scope.
 
 ## Obiettivo e motivazione
 
-La rigenerazione BO attuale avviene in una sola richiesta sincrona. Su cataloghi grandi può superare i timeout PHP o HTTP e non fornisce avanzamento né interruzione controllata.
+Nella base precedente alla PR la rigenerazione BO avviene in una sola richiesta sincrona. Su cataloghi grandi può superare i timeout PHP o HTTP e non fornisce avanzamento né interruzione controllata.
 
 La PR deve distribuire il lavoro su richieste AJAX sequenziali, prendendo come riferimento l'importazione CSV effettivamente attiva. Privilegiare semplicità, codice condiviso, convenzioni upstream e minimo impatto; non trasformare la funzionalità in un sistema generico di job.
 
@@ -61,7 +50,7 @@ Tutti i testi destinati all’utente nel Back Office devono essere traducibili m
 
 ## Strategia dei test concordata
 
-Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test. Il consolidamento degli step 2–4 è concluso; i test mirati sono stati eseguiti dall'utente.
+Ogni step di implementazione (2–6) include creazione o aggiornamento dei soli test automatici realmente necessari a verificare funzionalità introdotte e prevenire regressioni concrete. Preferire l'estensione dei test esistenti. Non rinviarne la preparazione allo step 7, ma non perseguire una percentuale di copertura né trasformare gli elenchi di rischi in una matrice obbligatoria di test.
 
 Applicare anche ai test KISS, DRY, YAGNI, standard PrestaShop e massimo riutilizzo di suite, fixture, helper e strumenti disponibili. Scegliere test semplici, mirati e manutenibili su comportamenti osservabili e casi limite con rischio concreto. Evitare duplicazioni fra livelli, mock eccessivamente articolati, infrastrutture/astrazioni dedicate non necessarie e dettagli interni senza impatto funzionale. Non modificare API o produzione soltanto per facilitare un test; scegliere un solo livello adeguato quando sufficiente, anche di integrazione se indispensabile.
 
@@ -97,7 +86,7 @@ Lo step 7 completa soltanto la copertura necessaria e la revisione finale, prepa
 |---|---|---|
 | Concordato | Eliminazione preventiva nella prima PR; sostituzione progressiva rimandata. | Riduce cambiamenti semantici, problemi di hook, cleanup e ripresa. |
 | Concordato | Riutilizzare primitive e componenti esistenti, evitando nuove astrazioni generiche. | Coerenza upstream e minore rischio di regressioni. |
-| Concordato | Prima di implementare, conservare analisi e piano in questi quattro documenti. | Riprendere in nuove chat senza perdere contesto. |
+| Concordato | Conservare contesto, analisi e piano nella documentazione dedicata, con un registro unico delle verifiche. | Riprendere in nuove chat senza perdere contesto né duplicare gli esiti. |
 | Approvato | Cache filesystem dedicata senza scadenza fisica degli elementi attivi; prenotazione con scadenza logica dopo 15 minuti di inattività e lock Symfony. | Evita la scadenza indipendente delle liste; cleanup esplicito, senza tabella, cron o nuovo comando. |
 | Approvato | Una sola rigenerazione attiva per installazione, condivisa da BO e CLI. | File condivisi; evita il calcolo delle sovrapposizioni fra domini, tipi e shop. |
 | Approvato | Nessun file manifest dedicato; due elenchi separati in cache al massimo per il dominio corrente: originali e file da cancellare nella directory principale. | Stato ridotto e cleanup semplice; le liste rimangono logicamente un manifest e hanno costo di deserializzazione lineare. |
@@ -158,18 +147,8 @@ Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica.
 - Rendere esplicite le differenze intenzionali: errore per rigenerazione concorrente, errori di cancellazione finalmente rilevati, rifiuto di form non validi.
 - Nomi e organizzazione delle classi restano indicativi; soluzioni e valori approvati sono il riferimento da verificare nello sviluppo, non un obbligo di introdurre componenti superflui. Motivare e valutare prima di procedere eventuali semplificazioni.
 
-## Gestione di questa documentazione
+## Gestione della documentazione
 
-**Revisione globale e correzioni successive:** revisione indipendente del diff sorgente completo fino a `27c6a435b2d`, con esito positivo e complessità giudicata proporzionata ai requisiti; maturità statica sufficiente alla futura validazione funzionale, non al merge senza verifiche. Applicate soltanto le correzioni approvate: evento locale `phaseStarted` dopo avvio della richiesta, fase/dominio successivi con barra indeterminata e nessun contatore ereditato; lingua predefinita risolta una volta per batch placeholder usando il valore già letto nello scope e il parametro opzionale della primitiva. Percorso sincrono e contratti AJAX invariati. Regex non ottimizzate: eliminare la ricostruzione richiederebbe trasporto dei pattern fra primitive o stato aggiuntivo, senza beneficio ancora misurato. Possibile asimmetria demo del percorso sincrono preesistente, lasciata fuori scope. Test processore e frontend aggiornati, soltanto revisionati staticamente; gli esiti precedenti non validano queste nuove modifiche. Nessuna ulteriore attività di validazione dello step 7 o rimozione dello step 8 avviata.
+Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività dello step 8, trasferendo prima le informazioni utili nella descrizione della PR.
 
-**Consegna step 5:** autorizzati step 5–6 con commit distinti. Implementati tre comandi/handler CQRS con interfacce e unico DTO scalare, tre POST JSON e registrazioni DI. Controller: contesto/dipendente ottenuti dal server, form iniziale valido, CSRF dedicato per ogni azione, proprietà e progressivi delegati al processore. `AdminSecurity` con JSON; demo mode verificato esplicitamente come nelle azioni JSON del core, perché `DemoRestricted` effettua redirect HTML. Stato `failed` rilevato indipendentemente dal codice; messaggi funzionali traducibili al browser e dettagli nei log. Backend e percorso sincrono invariati. Test controller aggiornati, poi validati dall'utente dopo la rifinitura; esiti nel piano. Step 6 completato; step 7–8 non avviati.
-
-**Consegna step 6:** modale Bootstrap comune, conferma esistente, client sequenziale `ThumbnailRegenerator` e `ImportBatchSizeCalculator` invariato. Eventi del client separano trasporto/elaborazione dalla presentazione nella pagina, riutilizzando `EventEmitter` già disponibile. Misura browser, unità effettive, limiti 1–100 e reset per dominio/fase; nessun calcolo con durata zero o zero unità. Arresto dopo il batch corrente, nessun `abort()` o retry automatico. Se la risposta va persa, non dichiarare l'arresto confermato: la prenotazione può durare altri 15 minuti. Form disabilitato durante il run e ripristinato al termine; reset alla selezione iniziale solo dopo successo. Percorso sincrono conservato come action/fallback senza JavaScript. Tutti i testi passano dalle traduzioni PHP/Twig native; rendering dei messaggi come testo. Quattro test Mocha creati e poi superati dall'utente; build e verifica BO ancora pendenti. Step 7–8 non avviati.
-
-**Rifinitura approvata degli step 5–6:** messaggi AJAX specifici per preparazione, eliminazione, generazione, filigrana e placeholder, usando la fase server soltanto come fallback dei codici già mappati. Fase assente/sconosciuta: messaggio generico. Dettagli tecnici nei log; nessun parsing delle stringhe tradotte o nuova classificazione degli errori. Rimossa soltanto la classe inerte `btn-confirm-form`; corretto il test CSRF affinché chiami il batch. Confermati senza modifiche flusso `ConfirmModal`, ID shop rappresentativo e contratto server di run/progressivi. Nessun cambiamento sincrono o avvio dello step 7.
-
-Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.
-
-Il consolidamento degli step 2–4 è concluso (`3bf89c19efd`), con esiti automatici registrati dall'output dell'utente. L'autorizzazione storica degli step 5–6 con commit separati è stata eseguita; non autorizza nuovi commit automatici. Ora staging e commit sono esclusivamente dell'utente. Nessun push, squash, rebase o amend; nessuna modifica alle dipendenze/lockfile o esecuzione autonoma di test, build o verifica funzionale.
-
-Stato della consegna: primitive, guardia sincrona e storage collegati da `ThumbnailRegenerationProcessor`; selezione, fingerprint, cursori e fasi implementati. Contesto server esplicito, nessun filtro shop alle immagini. Risultati esposti tramite CQRS/HTTP con errori localizzati e dettagli nei log; modale e client collegati. Test automatici mirati precedenti superati dall'utente; processore e frontend ora aggiornati da rieseguire; da completare build/cache e verifiche funzionali/manuali, prestazionali e finali. I riferimenti a test non eseguiti nelle consegne descrivono lo stato di allora, aggiornato dagli esiti successivi nel piano. Decisioni progettuali invariate; nessun avvio dello step 7.
+Contesto, analisi e piano conservano principi e decisioni; il riferimento funzionale descrive il comportamento. Registrare esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md) copertura, stato, esecuzioni ed evidenze, senza attribuire a una revisione statica il valore di una prova runtime.
