@@ -80,13 +80,17 @@ con implementazione sequenziale e un commit per gruppo. Nessun test o build eseg
 | Gruppo | Stato |
 |---|---|
 | 1 — Frontend, cinque interventi | Implementato e revisionato staticamente. |
-| 2 — Backend, tre interventi | Da implementare. |
+| 2 — Backend, tre interventi | Implementato e revisionato staticamente. |
 | 3 — Controller, un intervento | Da implementare. |
 
 Verifiche da ripetere soltanto in `04_TEST_E_VERIFICHE.md`. La prima checkbox
 include la separazione dell'attesa di chiusura dalla conferma condivisa;
 barra e riferimenti DOM hanno un unico punto di aggiornamento. Conservati
 API, eventi, modalità di notifica e compatibilità `beforeunload` concordati.
+Nel backend `isProductPhase()` classifica le fasi SQL nei due punti di uso;
+`failAndThrow(): never` conserva priorità degli errori di persistenza e ordine
+cleanup/salvataggio/eccezione, senza promettere atomicità. Le guardie delle
+primitive preservano letture, messaggi, timeout e firme pubbliche.
 
 - [x] **Conferme e callback `settled` — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
   Le due conferme duplicano creazione, flag `confirmed`, ripristino di `confirming`
@@ -130,7 +134,7 @@ API, eventi, modalità di notifica e compatibilità `beforeunload` concordati.
   di `errors` su `message`, gestione di valori malformati e fallback localizzato;
   lasciare distinti riconoscimento del conflitto, validazione e ciclo degli eventi.
 
-- [ ] **Classificazione delle fasi — `src/Adapter/Image/ThumbnailRegenerationProcessor.php`.**
+- [x] **Classificazione delle fasi — `src/Adapter/Image/ThumbnailRegenerationProcessor.php`.**
   `processPhase()` elenca positivamente le fasi SQL dei prodotti, mentre
   `advance()` le riconosce escludendo placeholder e cancellazione principale
   dentro una condizione negata. Condividere il predicato privato per
@@ -141,16 +145,16 @@ API, eventi, modalità di notifica e compatibilità `beforeunload` concordati.
   devono continuare con totale stimato zero fino all'esaurimento della query;
   watermark senza moduli e checkpoint prima/dopo `advance()` restano invariati.
 
-- [ ] **Fallimento persistito ed eccezione — `src/Adapter/Image/ThumbnailRegenerationStorage.php`.**
+- [x] **Fallimento persistito ed eccezione — `src/Adapter/Image/ThumbnailRegenerationStorage.php`.**
   I due chiamanti di `fail()` ripetono immediatamente messaggio e codice nel
   `throw` successivo. Fare terminare il metodo privato con l'eccezione dopo il
-  salvataggio, con ritorno `never`, rimuovendo le due duplicazioni e rendendo
-  indivisibile il contratto «registra il fallimento e rifiuta la richiesta».
+  salvataggio, rinominandolo `failAndThrow(): never`, rimuovendo le due duplicazioni
+  e accorpando il contratto «registra il fallimento e rifiuta la richiesta».
   **Beneficio medio; impatto su un metodo privato e due rami; rischio medio:**
   mantenere cleanup prima del salvataggio e propagazione prioritaria degli
   errori di persistenza, senza alterare marker, scadenza, replay o proprietà.
 
-- [ ] **Guardie nelle primitive — `src/Adapter/ImageThumbnailsRegenerator.php`.**
+- [x] **Guardie nelle primitive — `src/Adapter/ImageThumbnailsRegenerator.php`.**
   In `regenerateProductImage()` e `regenerateImageWatermark()` usare ritorni
   anticipati per originale assente/vuoto o assente, rispettivamente: i cicli
   principali perdono un livello di annidamento senza nuovi metodi.

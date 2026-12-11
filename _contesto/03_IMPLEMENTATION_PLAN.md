@@ -32,6 +32,8 @@ Ogni ulteriore cambiamento richiede una ragione funzionale concreta: applicare K
 
 ### 1. Confermare la base e chiudere il progetto minimo
 
+**Nove semplificazioni approvate — gruppo backend implementato:** classificazione condivisa delle fasi SQL, nome `phaseFinished`, `failAndThrow(): never` con priorità degli errori di storage, guardie iniziali nelle primitive prodotto/watermark e alias directory rimosso. Firme pubbliche, checkpoint, replay e timeout conservati; nessuna nuova classe o dipendenza.
+
 Decisioni approvate su directory, scadenze, cleanup, deduplicazione, unità/budget, fingerprint, CQRS e guardia sincrona. Base e call site nell'analisi; checklist ed evidenze nel registro centrale.
 
 ### 2. Estrarre le primitive e correggere i difetti direttamente coinvolti

@@ -104,7 +104,7 @@ final class ThumbnailRegenerationProcessor
 
             $progress = $state['progress'] ?: $this->initialProgress();
             $batchCount = 0;
-            $finished = false;
+            $phaseFinished = false;
             $status = 'running';
             $errors = [];
             $errorCode = 0;
@@ -119,9 +119,9 @@ final class ThumbnailRegenerationProcessor
                 $types = $configuration['types'][$domain->value];
                 if ($progress['phase'] === 'prepare') {
                     $this->prepare($progress, $domain, $types, $state['selection']['erasePreviousImages']);
-                    $finished = true;
+                    $phaseFinished = true;
                 } else {
-                    $finished = $this->processPhase(
+                    $phaseFinished = $this->processPhase(
                         $progress,
                         $domain,
                         $types,
@@ -135,7 +135,7 @@ final class ThumbnailRegenerationProcessor
                 // Keep the processed checkpoint for domain/phase; advance() may reset
                 // progress for the next domain, reported separately as nextDomain/nextPhase.
                 $reportedProgress = $progress;
-                if ($finished) {
+                if ($phaseFinished) {
                     $status = $this->advance($progress, $state['selection'], $configuration['languages']) ? 'finished' : 'running';
                 }
             } catch (RegenerateThumbnailsException|ImageTypeException $e) {
@@ -146,7 +146,7 @@ final class ThumbnailRegenerationProcessor
             }
 
             $state['status'] = $status;
-            $result = $this->result($state, $reportedProgress, $batchCount, (hrtime(true) - $startedAt) / 1e6, $finished);
+            $result = $this->result($state, $reportedProgress, $batchCount, (hrtime(true) - $startedAt) / 1e6, $phaseFinished);
             $result['errors'] = $errors;
             $result['errorCode'] = $errorCode;
             $result['nextDomain'] = $state['selection']['domains'][$progress['domainIndex']];
@@ -231,7 +231,7 @@ final class ThumbnailRegenerationProcessor
             throw new RegenerateThumbnailsException('The watermark modules have changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
         }
 
-        $productPhase = $domain->isProduct() && in_array($phase, ['delete_products', 'generate', 'watermark'], true);
+        $productPhase = $this->isProductPhase($domain, $phase);
         $images = $productPhase ? $this->productImageRepository->getImagesForThumbnailGeneration($progress['cursor'], $progress['maximumId'], $limit) : [];
         $names = $phase === 'delete_root' ? $lists['thumbnails'] : $lists['originals'];
         $available = match (true) {
@@ -284,6 +284,11 @@ final class ThumbnailRegenerationProcessor
         return $productPhase ? $batchCount === $available && $available < $limit : $progress['cursor'] >= $progress['total'];
     }
 
+    private function isProductPhase(ImageDomain $domain, string $phase): bool
+    {
+        return $domain->isProduct() && in_array($phase, ['delete_products', 'generate', 'watermark'], true);
+    }
+
     /**
      * Advance only after the current phase has completely finished.
      *
@@ -318,7 +323,7 @@ final class ThumbnailRegenerationProcessor
                 'placeholders' => count($selection['fingerprint']['types'][$domain->value]) * count($languages),
                 default => $progress['imageCount'],
             };
-            if ($total === 0 && !($domain->isProduct() && $phase !== 'placeholders' && $phase !== 'delete_root')) {
+            if ($total === 0 && !$this->isProductPhase($domain, $phase)) {
                 continue;
             }
             $progress['phase'] = $phase;

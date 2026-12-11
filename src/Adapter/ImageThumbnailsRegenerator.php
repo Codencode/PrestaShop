@@ -220,18 +220,16 @@ class ImageThumbnailsRegenerator
         $errors = [];
         $configuredImageFormats ??= $this->imageFormatConfiguration->getGenerationFormats();
         foreach ($types as $imageType) {
-            // Customizable writing dir.
-            $newDir = $dir;
-            if (!file_exists($newDir)) {
+            if (!file_exists($dir)) {
                 continue;
             }
 
             foreach ($configuredImageFormats as $imageFormat) {
                 $thumbnailName = substr($originalImageName, 0, -4) . '-' . stripslashes($imageType->getName()) . '.' . $imageFormat;
-                if (!file_exists($newDir . $thumbnailName)) {
+                if (!file_exists($dir . $thumbnailName)) {
                     if (!file_exists($dir . $originalImageName) || !filesize($dir . $originalImageName)) {
                         $errors[] = $this->translator->trans('Source file does not exist or is empty (%filepath%)', ['%filepath%' => $dir . $originalImageName], 'Admin.Design.Notification');
-                    } elseif (!$this->resizeImage($dir . $originalImageName, $newDir . $thumbnailName, $imageType, $imageFormat)) {
+                    } elseif (!$this->resizeImage($dir . $originalImageName, $dir . $thumbnailName, $imageType, $imageFormat)) {
                         $errors[] = $this->translator->trans('Failed to resize image file (%filepath%)', ['%filepath%' => $dir . $originalImageName], 'Admin.Design.Notification');
                     }
                 }
@@ -261,23 +259,7 @@ class ImageThumbnailsRegenerator
         $errors = [];
         $configuredImageFormats ??= $this->imageFormatConfiguration->getGenerationFormats();
         $originalImagePath = $this->productImagePathFactory->getPath($image->getImageId());
-        if (file_exists($originalImagePath) && filesize($originalImagePath)) {
-            foreach ($types as $imageType) {
-                foreach ($configuredImageFormats as $imageFormat) {
-                    $thumbnailPath = $this->productImagePathFactory->getPathByType($image->getImageId(), $imageType->getName(), $imageFormat);
-                    if (!file_exists($thumbnailPath) && !$this->resizeImage($originalImagePath, $thumbnailPath, $imageType, $imageFormat)) {
-                        $errors[] = $this->translator->trans(
-                            'Original image is corrupt (%filename%) for product ID %id% or bad permission on folder.',
-                            [
-                                '%filename%' => $originalImagePath,
-                                '%id%' => $image->getProductId()->getValue(),
-                            ],
-                            'Admin.Design.Notification'
-                        );
-                    }
-                }
-            }
-        } else {
+        if (!file_exists($originalImagePath) || !filesize($originalImagePath)) {
             $errors[] = $this->translator->trans(
                 'Original image is missing or empty (%filename%) for product ID %id%',
                 [
@@ -286,6 +268,24 @@ class ImageThumbnailsRegenerator
                 ],
                 'Admin.Design.Notification'
             );
+
+            return $errors;
+        }
+
+        foreach ($types as $imageType) {
+            foreach ($configuredImageFormats as $imageFormat) {
+                $thumbnailPath = $this->productImagePathFactory->getPathByType($image->getImageId(), $imageType->getName(), $imageFormat);
+                if (!file_exists($thumbnailPath) && !$this->resizeImage($originalImagePath, $thumbnailPath, $imageType, $imageFormat)) {
+                    $errors[] = $this->translator->trans(
+                        'Original image is corrupt (%filename%) for product ID %id% or bad permission on folder.',
+                        [
+                            '%filename%' => $originalImagePath,
+                            '%id%' => $image->getProductId()->getValue(),
+                        ],
+                        'Admin.Design.Notification'
+                    );
+                }
+            }
         }
 
         return $errors;
@@ -339,23 +339,25 @@ class ImageThumbnailsRegenerator
         ?array $formats = null,
         bool $checkExecutionTime = false,
     ): bool|string {
-        if (file_exists($this->productImagePathFactory->getPath($image->getImageId()))) {
-            foreach ($modules as $module) {
-                $moduleInstance = LegacyModule::getInstanceByName($module['name']);
-                if ($moduleInstance && is_callable([$moduleInstance, 'hookActionWatermark'])) {
-                    call_user_func(
-                        [$moduleInstance, 'hookActionWatermark'],
-                        [
-                            'id_image' => $image->getImageId()->getValue(),
-                            'id_product' => $image->getProductId()->getValue(),
-                            'image_type' => $formats,
-                        ]
-                    );
-                }
+        if (!file_exists($this->productImagePathFactory->getPath($image->getImageId()))) {
+            return true;
+        }
 
-                if ($checkExecutionTime && time() - $this->startTime > $this->maxExecutionTime - 4) {
-                    return 'timeout';
-                }
+        foreach ($modules as $module) {
+            $moduleInstance = LegacyModule::getInstanceByName($module['name']);
+            if ($moduleInstance && is_callable([$moduleInstance, 'hookActionWatermark'])) {
+                call_user_func(
+                    [$moduleInstance, 'hookActionWatermark'],
+                    [
+                        'id_image' => $image->getImageId()->getValue(),
+                        'id_product' => $image->getProductId()->getValue(),
+                        'image_type' => $formats,
+                    ]
+                );
+            }
+
+            if ($checkExecutionTime && time() - $this->startTime > $this->maxExecutionTime - 4) {
+                return 'timeout';
             }
         }
 

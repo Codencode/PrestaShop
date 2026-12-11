@@ -33,6 +33,15 @@ Implementati i cinque interventi frontend. Revisione statica: un solo ciclo di c
 
 Nessuna ripetizione PHP richiesta dal solo gruppo frontend.
 
+### Gruppo 2 — Backend
+
+Implementati i tre interventi backend. Revisione statica: il predicato coincide con le sole fasi SQL raggiungibili nel ciclo di avanzamento; totale zero, query fino all'esaurimento e watermark senza moduli conservati. `failAndThrow()` mantiene cleanup → salvataggio → eccezione, senza mascherare errori di persistenza. Le guardie iniziali preservano short-circuit, errori, ordine dei formati e timeout dopo ogni modulo, anche non invocabile; generazione non prodotto e firme pubbliche invariate. Controllati diff, UTF-8/LF e newline finale. Nessun test modificato o eseguito.
+
+- [ ] **N — Rieseguire `ThumbnailRegenerationProcessorTest`, `ThumbnailRegenerationStorageTest` e `ImageThumbnailsRegeneratorTest`**, con i tre comandi PHP già nelle rispettive sezioni sotto: classificazione/fine fase e replay, fallimento persistito/marker, generazione dei mancanti e compatibilità sincrona.
+- [ ] **N — Percorso reale batch e CLI minimo**, riutilizzando la sessione BO e il comando CLI già previsti: osservare preparazione, cambio fase, Stop e completamento su campione limitato. Nessuna matrice aggiuntiva di domini/formati; watermark reale resta condizionale alla disponibilità del modulo.
+
+Non occorrono nuove verifiche DI/rotte o del repository keyset per questo gruppo.
+
 ## Test automatici PHP
 
 ### Ultime esecuzioni confermate

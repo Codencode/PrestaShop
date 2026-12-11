@@ -141,8 +141,7 @@ final class ThumbnailRegenerationStorage
     ): array {
         $state = $this->requireState($runId, $employeeId);
         if ($state['inProgress']) {
-            $this->fail($state, 'The previous thumbnail batch did not complete.', RegenerateThumbnailsException::PROCESS_INTERRUPTED);
-            throw new RegenerateThumbnailsException('The previous thumbnail batch did not complete.', RegenerateThumbnailsException::PROCESS_INTERRUPTED);
+            $this->failAndThrow($state, 'The previous thumbnail batch did not complete.', RegenerateThumbnailsException::PROCESS_INTERRUPTED);
         }
         if (
             $sequence > 0
@@ -157,8 +156,7 @@ final class ThumbnailRegenerationStorage
             throw new RegenerateThumbnailsException('Invalid thumbnail batch sequence.', RegenerateThumbnailsException::INVALID_SEQUENCE);
         }
         if ($state['context'] !== $context) {
-            $this->fail($state, 'The thumbnail run context has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
-            throw new RegenerateThumbnailsException('The thumbnail run context has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
+            $this->failAndThrow($state, 'The thumbnail run context has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
         }
 
         $state['sequence'] = $sequence;
@@ -267,9 +265,9 @@ final class ThumbnailRegenerationStorage
     }
 
     /**
-     * Mark an interrupted run terminal; it cannot be replayed as image work.
+     * Persist the terminal failure before rejecting the request; storage errors take precedence.
      */
-    private function fail(array $state, string $message, int $errorCode): void
+    private function failAndThrow(array $state, string $message, int $errorCode): never
     {
         $state['status'] = 'failed';
         $state['inProgress'] = false;
@@ -277,6 +275,8 @@ final class ThumbnailRegenerationStorage
         $state['lastActivity'] = time();
         $this->clearLists();
         $this->write(self::STATE_KEY, $state);
+
+        throw new RegenerateThumbnailsException($message, $errorCode);
     }
 
     /**

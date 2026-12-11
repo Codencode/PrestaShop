@@ -78,6 +78,8 @@ Risultati normali/terminali del processore conservati; `failed` genera errore an
 
 ## Consolidamento degli step 2–4
 
+Refactoring successivo approvato: `isProductPhase()` condivide la classificazione SQL fra elaborazione e avanzamento, senza saltare fasi SQL con totale stimato zero; il locale `phaseFinished` distingue la fine fase dal termine del run. `failAndThrow(): never` sostituisce le due coppie persistenza/throw: cleanup, salvataggio e poi eccezione funzionale; un errore di storage interrompe prima e conserva la propria priorità. Non è un'operazione atomica. Le primitive prodotto e watermark usano guardie iniziali; la generazione non prodotto conserva i controlli per tipo e perde soltanto l'alias della directory. Ordine delle letture, messaggi, moduli e controlli temporali invariati.
+
 Consolidamento sulla base `2cb42e4b1b5`, sul branch di sviluppo. Le correzioni sotto superano le indicazioni contrastanti delle consegne storiche; gli esiti delle revisioni sono nel registro centrale delle verifiche.
 
 | Punto | Esito verificato e intervento |
