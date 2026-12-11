@@ -301,7 +301,7 @@ class ImageSettingsController extends PrestaShopAdminController
                 $errors[] = $error->getMessage();
             }
 
-            return new JsonResponse(['status' => 'failed', 'errorCode' => 0, 'errors' => $errors ?: [$this->trans('Invalid form data.', [], 'Admin.Notifications.Error')]], Response::HTTP_UNPROCESSABLE_ENTITY);
+            return $this->thumbnailErrorResponse($errors ?: [$this->trans('Invalid form data.', [], 'Admin.Notifications.Error')], 0, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         return $this->thumbnailCommandResponse(new StartThumbnailRegenerationCommand(
@@ -368,11 +368,11 @@ class ImageSettingsController extends PrestaShopAdminController
     {
         // DemoRestricted redirects to HTML; use the existing JSON-action pattern instead.
         if ($this->isDemoModeEnabled()) {
-            return new JsonResponse(['status' => 'failed', 'errorCode' => RegenerateThumbnailsException::PROCESS_FORBIDDEN, 'errors' => [$this->trans('This functionality has been disabled.', [], 'Admin.Notifications.Error')]], Response::HTTP_FORBIDDEN);
+            return $this->thumbnailErrorResponse([$this->trans('This functionality has been disabled.', [], 'Admin.Notifications.Error')], RegenerateThumbnailsException::PROCESS_FORBIDDEN, Response::HTTP_FORBIDDEN);
         }
         $token = $request->request->all()['_token'] ?? null;
         if (!is_string($token) || !$this->isCsrfTokenValid('thumbnail_regeneration', $token)) {
-            return new JsonResponse(['status' => 'failed', 'errorCode' => RegenerateThumbnailsException::PROCESS_FORBIDDEN, 'errors' => [$this->trans('Invalid security token', [], 'Admin.Notifications.Error')]], Response::HTTP_FORBIDDEN);
+            return $this->thumbnailErrorResponse([$this->trans('Invalid security token', [], 'Admin.Notifications.Error')], RegenerateThumbnailsException::PROCESS_FORBIDDEN, Response::HTTP_FORBIDDEN);
         }
 
         return null;
@@ -385,7 +385,20 @@ class ImageSettingsController extends PrestaShopAdminController
 
     private function thumbnailInvalidRequest(): JsonResponse
     {
-        return new JsonResponse(['status' => 'failed', 'errorCode' => 0, 'errors' => [$this->trans('Invalid request.', [], 'Admin.Notifications.Error')]], Response::HTTP_UNPROCESSABLE_ENTITY);
+        return $this->thumbnailErrorResponse([$this->trans('Invalid request.', [], 'Admin.Notifications.Error')], 0, Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    /**
+     * @param string[] $errors
+     */
+    private function thumbnailErrorResponse(array $errors, int $code, int $status, ?string $cancellableRunId = null): JsonResponse
+    {
+        $data = ['status' => 'failed', 'errorCode' => $code, 'errors' => $errors];
+        if ($cancellableRunId !== null) {
+            $data['cancellableRunId'] = $cancellableRunId;
+        }
+
+        return new JsonResponse($data, $status);
     }
 
     private function thumbnailCommandResponse(object $command, LoggerInterface $logger): JsonResponse
@@ -404,20 +417,16 @@ class ImageSettingsController extends PrestaShopAdminController
             $code = $e->getCode();
             $logger->error('Thumbnail regeneration request failed.', ['exception' => $e]);
 
-            $response = ['status' => 'failed', 'errorCode' => $code, 'errors' => [$this->thumbnailErrorMessage($code)]];
-            if (
-                $command instanceof StartThumbnailRegenerationCommand
+            $cancellableRunId = $command instanceof StartThumbnailRegenerationCommand
                 && $code === RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING
-                && $e->getCancellableRunId() !== null
-            ) {
-                $response['cancellableRunId'] = $e->getCancellableRunId();
-            }
+                ? $e->getCancellableRunId()
+                : null;
 
-            return new JsonResponse($response, $this->thumbnailErrorStatus($code));
+            return $this->thumbnailErrorResponse([$this->thumbnailErrorMessage($code)], $code, $this->thumbnailErrorStatus($code), $cancellableRunId);
         } catch (Throwable $e) {
             $logger->error('Unexpected thumbnail regeneration error.', ['exception' => $e]);
 
-            return new JsonResponse(['status' => 'failed', 'errorCode' => 0, 'errors' => [$this->thumbnailErrorMessage(0)]], Response::HTTP_INTERNAL_SERVER_ERROR);
+            return $this->thumbnailErrorResponse([$this->thumbnailErrorMessage(0)], 0, Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
 

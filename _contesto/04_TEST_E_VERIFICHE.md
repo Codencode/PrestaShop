@@ -42,6 +42,15 @@ Implementati i tre interventi backend. Revisione statica: il predicato coincide 
 
 Non occorrono nuove verifiche DI/rotte o del repository keyset per questo gruppo.
 
+### Gruppo 3 — Controller
+
+Implementato l'intervento sui payload degli errori. Revisione statica: schema, codici applicativi e HTTP, messaggi e log conservati; ID annullabile opzionale deciso soltanto per start/conflitto; il risultato completo del processore non attraversa la nuova factory. Traduzioni letterali ancora nei chiamanti; firme pubbliche invariate. Controllati diff, UTF-8/LF e newline finale. Nessun test modificato o eseguito.
+
+- [ ] **N — Rieseguire `ImageSettingsControllerTest`**, con il comando PHP già sotto: form/CSRF, mapping e priorità dei codici, dettagli privati non esposti e metadato del solo conflitto start.
+- [ ] **N — Riscontro HTTP nel BO:** nella sessione già prevista osservare errore di validazione/CSRF e conflitto con run precedente; schema e status coerenti, `cancellableRunId` soltanto dove previsto, nessun falso successo. Non ripetere tutte le permutazioni coperte dalla suite.
+
+Il riepilogo delle esecuzioni necessarie per i tre gruppi è quindi: suite frontend mirata, build standard, tre test PHP backend e test controller, più le prove BO/CLI già indicate. Nessuna esecuzione di Codex e nessun nuovo obbligo su DI, rotte o installazione dipendenze.
+
 ## Test automatici PHP
 
 ### Ultime esecuzioni confermate

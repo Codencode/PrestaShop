@@ -74,14 +74,14 @@ Le cinque osservazioni sulla UI sono fondate, con due precisazioni: i tre
 aggiornamenti della barra hanno semantiche diverse; i selettori delle etichette
 sono già concentrati in `showPhase()`, ma vengono risolti a ogni chiamata.
 L'estrazione precedente ha separato le responsabilità senza semplificare
-duplicazioni e flusso interno. I nove interventi sotto sono ora approvati,
-con implementazione sequenziale e un commit per gruppo. Nessun test o build eseguito.
+duplicazioni e flusso interno. I nove interventi sotto sono approvati e implementati
+in sequenza, con un commit per gruppo. Nessun test o build eseguito.
 
 | Gruppo | Stato |
 |---|---|
 | 1 — Frontend, cinque interventi | Implementato e revisionato staticamente. |
 | 2 — Backend, tre interventi | Implementato e revisionato staticamente. |
-| 3 — Controller, un intervento | Da implementare. |
+| 3 — Controller, un intervento | Implementato e revisionato staticamente. |
 
 Verifiche da ripetere soltanto in `04_TEST_E_VERIFICHE.md`. La prima checkbox
 include la separazione dell'attesa di chiusura dalla conferma condivisa;
@@ -91,6 +91,10 @@ Nel backend `isProductPhase()` classifica le fasi SQL nei due punti di uso;
 `failAndThrow(): never` conserva priorità degli errori di persistenza e ordine
 cleanup/salvataggio/eccezione, senza promettere atomicità. Le guardie delle
 primitive preservano letture, messaggi, timeout e firme pubbliche.
+La factory HTTP privata costruisce lo schema comune; l'eventuale ID annullabile
+è un argomento opzionale specifico, deciso dal solo catch start/conflitto.
+Risultati completi, traduzioni e log conservati. Nessuno scostamento funzionale
+intenzionale; validazione runtime pendente, step 7 aperto e step 8 non avviato.
 
 - [x] **Conferme e callback `settled` — `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts`.**
   Le due conferme duplicano creazione, flag `confirmed`, ripristino di `confirming`
@@ -165,7 +169,7 @@ primitive preservano letture, messaggi, timeout e firme pubbliche.
   il modulo non è invocabile. Non anticipare la verifica della sorgente non
   prodotto prima del controllo delle destinazioni esistenti; firme invariate.
 
-- [ ] **Payload degli errori HTTP — `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php`.**
+- [x] **Payload degli errori HTTP — `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php`.**
   Lo schema senza checkpoint `status/errorCode/errors` viene ricostruito nei
   rami form invalido, demo, CSRF, richiesta invalida ed eccezioni. Condividere
   la sua costruzione in un helper privato che riceva elenco messaggi, codice
@@ -224,7 +228,7 @@ non aggiunge una migrazione di componente.
   non conserva pulsanti/testi personalizzati né il ciclo Bootstrap della nostra
   interfaccia. Neppure una modale Vue o un nuovo template di conferma riducono
   qui il lavoro rispetto al componente già disponibile.
-- **Decisione proposta:** mantenere `ConfirmModal` e l'API a oggetto nella prima
+- **Decisione approvata:** mantenere `ConfirmModal` e l'API a oggetto nella prima
   checkbox. Condividere il ciclo delle due conferme senza cambiarne il timing:
   `confirmCallback` registra soltanto l'assenso; `closeCallback`, invocato da
   `Modal` su `hidden.bs.modal`, avvia start/cancel soltanto se confermato.

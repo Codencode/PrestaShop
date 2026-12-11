@@ -68,6 +68,8 @@ Asset: import nel bundle esistente, nessuna entry/config webpack o bundle genera
 
 ## Aggiornamento implementativo: step 5
 
+Refactoring successivo approvato: `thumbnailErrorResponse()` costruisce in un solo punto gli errori senza checkpoint (`status/errorCode/errors`) e il relativo `JsonResponse`. Riceve l'eventuale ID annullabile già selezionato dal chiamante: soltanto il catch del comando start con conflitto può passarlo. Il parametro opzionale è specifico del campo esistente, senza opzioni generiche. Risultati completi del processore, HTTP status, messaggi, log e chiamate dirette al traduttore conservati.
+
 Base iniziale `15ba2c5cbe6`, branch previsto e working tree pulito. Tre comandi sotto `Core/Domain/ImageSettings/Command`, handler con interfacce nel dominio esistente, risultato `ThumbnailRegenerationState` (array scalare, senza entità). Delegazione diretta a `start/runBatch/cancel` del processore; nessuna duplicazione della pipeline o modifica allo storage.
 
 Tre POST `admin_image_settings_thumbnail_regeneration_start`, `_batch`, `_cancel`, con `_legacy_controller: AdminImages`, `_format: json`; rotta sincrona preservata. All'avvio validazione del form esistente, request ID esadecimale a 32 caratteri; negli altri POST run ID della stessa forma, progressivo intero positivo e limite 1–100. Dipendente, `ShopConstraint` e shop rappresentativo derivano esclusivamente dai servizi di contesto server; annullamento senza vincolo sul contesto iniziale.
