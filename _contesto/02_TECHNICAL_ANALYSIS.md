@@ -1,5 +1,17 @@
 # Analisi tecnica
 
+## Aggiornamento implementativo: step 5
+
+Base iniziale `15ba2c5cbe6`, branch previsto e working tree pulito. Tre comandi sotto `Core/Domain/ImageSettings/Command`, handler con interfacce nel dominio esistente, risultato `ThumbnailRegenerationState` (array scalare, senza entità). Delegazione diretta a `start/runBatch/cancel` del processore; nessuna duplicazione della pipeline o modifica allo storage.
+
+Tre POST `admin_image_settings_thumbnail_regeneration_start`, `_batch`, `_cancel`, con `_legacy_controller: AdminImages`, `_format: json`; rotta sincrona preservata. All'avvio validazione del form esistente, request ID esadecimale a 32 caratteri; negli altri POST run ID della stessa forma, progressivo intero positivo e limite 1–100. Dipendente, `ShopConstraint` e shop rappresentativo derivano esclusivamente dai servizi di contesto server; annullamento senza vincolo sul contesto iniziale.
+
+CSRF `thumbnail_regeneration` su ogni azione, oltre al CSRF del form iniziale. `AdminSecurity(jsonResponse: true)` preserva update; il listener nativo può restituire `{status:false,message}` per accesso negato. Demo: controllo JSON esplicito tramite `isDemoModeEnabled()`, come altre azioni core; l'attributo `DemoRestricted` è stato valutato ma produrrebbe redirect HTML. Nessuna modifica ai listener.
+
+Risultati normali/terminali del processore conservati; `failed` genera errore anche con codice zero. HTTP: 409 conflitto/contesto/progressivo/interruzione, 410 run perso, 403 proprietà/CSRF/demo, 422 parametri/form invalidi, 500 errore operativo o tecnico. Il codice non basta a stabilire il successo. Errori del form già localizzati; errori di protocollo mappati a stringhe estraibili nei domini PrestaShop; dettagli delle primitive/eccezioni registrati nel logger core e non esposti indiscriminatamente al browser. Nessun retry o riavvio implicito.
+
+Test controller esistente ampliato con sei casi essenziali: CSRF, form di avvio, limite, stato fallito con codice zero senza esposizione di dettagli, run perso e annullamento senza shop. Revisionati staticamente, non eseguiti. Verifiche HTTP/permessi reali ancora dell'utente. Nessun test precedente dichiarato nuovamente superato.
+
 ## Riscontro runtime disponibile
 
 L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti.

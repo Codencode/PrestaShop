@@ -8,8 +8,17 @@ declare(strict_types=1);
 
 namespace Tests\Unit\PrestaShopBundle\Controller\Admin\Improve\Design;
 
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use PrestaShop\PrestaShop\Core\Context\EmployeeContext;
+use PrestaShop\PrestaShop\Core\Context\ShopContext;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Command\RegenerateThumbnailsBatchCommand;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsException;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\QueryResult\ThumbnailRegenerationState;
+use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 use PrestaShopBundle\Controller\Admin\Improve\Design\ImageSettingsController;
+use Psr\Log\NullLogger;
+use Symfony\Component\Form\FormErrorIterator;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,5 +41,101 @@ class ImageSettingsControllerTest extends TestCase
             ->willReturn(new RedirectResponse('/images'));
 
         self::assertSame('/images', $controller->regenerateThumbnailsAction(new Request())->getTargetUrl());
+    }
+
+    public function testBatchRejectsInvalidCsrfBeforeDispatch(): void
+    {
+        $controller = $this->ajaxController(false);
+        $controller->expects(self::never())->method('dispatchCommand');
+
+        self::assertSame(403, $controller->cancelThumbnailRegenerationAction($this->batchRequest(), $this->createMock(EmployeeContext::class), new NullLogger())->getStatusCode());
+    }
+
+    public function testInvalidStartFormDoesNotReserveRun(): void
+    {
+        $controller = $this->ajaxController();
+        $form = $this->createMock(FormInterface::class);
+        $form->method('isSubmitted')->willReturn(true);
+        $form->method('isValid')->willReturn(false);
+        $form->method('getErrors')->willReturn(new FormErrorIterator($form, []));
+        $controller->method('createForm')->willReturn($form);
+        $controller->expects(self::never())->method('dispatchCommand');
+        $request = $this->batchRequest();
+        $request->request->set('requestId', str_repeat('b', 32));
+
+        self::assertSame(422, $controller->startThumbnailRegenerationAction($request, $this->createMock(EmployeeContext::class), $this->shopContext(), new NullLogger())->getStatusCode());
+    }
+
+    public function testBatchRejectsInvalidLimitBeforeDispatch(): void
+    {
+        $controller = $this->ajaxController();
+        $controller->expects(self::never())->method('dispatchCommand');
+        $request = $this->batchRequest();
+        $request->request->set('limit', 101);
+
+        self::assertSame(422, $controller->regenerateThumbnailsBatchAction($request, $this->createMock(EmployeeContext::class), $this->shopContext(), new NullLogger())->getStatusCode());
+    }
+
+    public function testFailedStateWithZeroCodeIsNotSuccessAndDoesNotExposeDetails(): void
+    {
+        $controller = $this->ajaxController();
+        $controller->expects(self::once())->method('dispatchCommand')
+            ->with(self::callback(static fn ($command): bool => $command instanceof RegenerateThumbnailsBatchCommand && $command->sequence === 1 && $command->limit === 1))
+            ->willReturn(new ThumbnailRegenerationState(['runId' => str_repeat('a', 32), 'status' => 'failed', 'errorCode' => 0, 'errors' => ['/private/server/path']]));
+
+        $response = $controller->regenerateThumbnailsBatchAction($this->batchRequest(), $this->createMock(EmployeeContext::class), $this->shopContext(), new NullLogger());
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertStringNotContainsString('/private/server/path', $response->getContent());
+        self::assertSame('failed', json_decode($response->getContent(), true)['status']);
+    }
+
+    public function testMissingRunIsGoneWithoutExposingException(): void
+    {
+        $controller = $this->ajaxController();
+        $controller->method('dispatchCommand')->willThrowException(new RegenerateThumbnailsException('private cache path', RegenerateThumbnailsException::PROCESS_NOT_FOUND));
+
+        $response = $controller->cancelThumbnailRegenerationAction($this->batchRequest(), $this->createMock(EmployeeContext::class), new NullLogger());
+
+        self::assertSame(410, $response->getStatusCode());
+        self::assertStringNotContainsString('private cache path', $response->getContent());
+    }
+
+    public function testCancelledStateIsReturnedWithoutShopContext(): void
+    {
+        $controller = $this->ajaxController();
+        $state = ['runId' => str_repeat('a', 32), 'status' => 'cancelled', 'sequence' => 2, 'errorCode' => 0, 'errors' => []];
+        $controller->method('dispatchCommand')->willReturn(new ThumbnailRegenerationState($state));
+
+        $response = $controller->cancelThumbnailRegenerationAction($this->batchRequest(), $this->createMock(EmployeeContext::class), new NullLogger());
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame($state, json_decode($response->getContent(), true));
+    }
+
+    private function ajaxController(bool $validCsrf = true): ImageSettingsController&MockObject
+    {
+        $controller = $this->getMockBuilder(ImageSettingsController::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['createForm', 'dispatchCommand', 'trans', 'isCsrfTokenValid', 'isDemoModeEnabled'])
+            ->getMock();
+        $controller->method('trans')->willReturnArgument(0);
+        $controller->method('isCsrfTokenValid')->willReturn($validCsrf);
+        $controller->method('isDemoModeEnabled')->willReturn(false);
+
+        return $controller;
+    }
+
+    private function batchRequest(): Request
+    {
+        return Request::create('/images/batch', 'POST', ['_token' => 'token', 'runId' => str_repeat('a', 32), 'sequence' => 1, 'limit' => 1]);
+    }
+
+    private function shopContext(): ShopContext
+    {
+        $context = $this->createMock(ShopContext::class);
+        $context->method('getShopConstraint')->willReturn(ShopConstraint::allShops());
+
+        return $context;
     }
 }

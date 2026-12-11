@@ -2,6 +2,8 @@
 
 ## Stato operativo corrente
 
+Richiesta successiva: step 5–6 autorizzati, con commit separati. Step 5 implementato e revisionato staticamente; test nuovi/aggiornati da eseguire dall'utente. Step 6 dopo commit e working tree pulito; non procedere agli step 7–8.
+
 Step 2–4 implementati e consolidati (`3bf89c19efd`). L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti. Step 5 solo dopo nuova autorizzazione. Sequenza degli otto step invariata.
 
 ## Stato e riferimenti
@@ -88,6 +90,8 @@ Non dichiarare supporto multi-nodo sulla base del solo `FlockStore`. Per distrib
 - **Test dello step:** creare/aggiornare i casi minimi per avanzamento senza salti/ripetizioni e preservazione delle fasi, riutilizzando i casi filesystem dello step 2. Aggiungere solo regressioni concrete per filigrana, placeholder o contesto che le modifiche espongono; non verificare la struttura dei cicli. Revisione statica e comandi per l'utente, senza esecuzione autonoma.
 
 ### 5. Esporre il protocollo HTTP
+
+**Implementato e revisionato staticamente; validazione pendente.**
 
 - Aggiungere tre azioni POST sottili: avvio, continuazione batch e annullamento.
 - Preservare rotta e comportamento del POST sincrono esistente come percorso disponibile.
@@ -320,6 +324,24 @@ Tutti i test automatici mirati previsti finora sono stati eseguiti; non l'intera
 
 
 ## Verifiche manuali previste
+
+### Consegna step 5
+
+Creati tre comandi e tre handler/interfacce `StartThumbnailRegeneration`, `RegenerateThumbnailsBatch`, `CancelThumbnailRegeneration`, più `QueryResult/ThumbnailRegenerationState`. Modificati controller immagini, routing immagini, DI del dominio e test controller esistente. Riutilizzati form, bus, contesti server, processore e logger; nessuna modifica alla rigenerazione sincrona o alle primitive.
+
+Nuovi test controller (sei casi) creati/aggiornati e revisionati staticamente, **non eseguiti**. Comando dalla root, che include anche il precedente caso sincrono interessato dal controller modificato:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php
+php bin/console debug:router admin_image_settings_thumbnail_regeneration_start
+php bin/console debug:router admin_image_settings_thumbnail_regeneration_batch
+php bin/console debug:router admin_image_settings_thumbnail_regeneration_cancel
+php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\StartThumbnailRegenerationHandler' --show-arguments
+php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\RegenerateThumbnailsBatchHandler' --show-arguments
+php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings\CommandHandler\CancelThumbnailRegenerationHandler' --show-arguments
+```
+
+Handler privati eventualmente inlined: usare `debug:container --show-hidden` per l'ispezione del container; la verifica operativa sarà il comando inviato dal BO. Controlli HTTP e permessi reali a carico dell'utente nello step 6. Messaggi tecnici solo nei log, JSON con stato fallito esplicito e codice non usato come unico indicatore. Nessun test, lint, compilazione container o verifica runtime eseguiti da Codex. Commit dedicato dello step 5, poi working tree pulito prima del 6.
 
 Eseguite dall'utente, non da Codex. L'elenco è un riferimento dei rischi: selezionare durante lo step soltanto le verifiche pertinenti, evitando una matrice esaustiva se i test esistenti o altri riscontri sono già sufficienti.
 
