@@ -19,7 +19,7 @@ Leggere anche le istruzioni applicabili del repository. Verificare branch, commi
 
 ## Stato e checklist
 
-Stato attuale: step 2–4 implementati, revisionati e consolidati; validazione automatica mirata completata dall’utente. Commit: step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`, step 4 `2cb42e4b1b5`; consolidamento `3bf89c19efd`. L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti.
+Stato attuale: step 2–6 implementati e test automatici mirati superati dall'utente. Considerando l'ultima esecuzione di ciascun file: 37 test PHP, 164 asserzioni e 4 test frontend (41 test complessivi), nessun errore o fallimento. Dopo `eb7c31cdd69` verificati anche rotte e servizi Symfony; revisione statica degli step 5–6 e rifinitura positiva. Dettagli, warning e storico in `03_IMPLEMENTATION_PLAN.md`. Validazione funzionale e prestazionale non completata.
 
 Verifica iniziale del consolidamento: branch `improvement/batch-thumbnail-regeneration`, HEAD `2cb42e4b1b5`, working tree pulito. Base sorgente `develop` e analisi storica indicate negli altri documenti.
 
@@ -31,12 +31,12 @@ Ogni step implementativo (2–6) comprende solo i test realmente necessari, pref
 - [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti:** implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
 - [x] **Step 3 — Implementare stato temporaneo e mutua esclusione:** implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
 - [x] **Step 4 — Implementare selezione, cursori e fasi:** implementazione, revisione statica e test automatici mirati completati; verifiche manuali pertinenti pendenti.
-- [x] **Step 5 — Esporre il protocollo HTTP:** endpoint AJAX e CQRS implementati, revisione statica completata; nuovi test da eseguire.
-- [x] **Step 6 — Implementare modale e client sequenziale:** implementazione e revisione statica completate; quattro test frontend, build e verifiche BO da eseguire.
+- [x] **Step 5 — Esporre il protocollo HTTP:** implementazione, revisione statica, test controller e registrazione rotte/servizi verificati; prove funzionali pendenti.
+- [x] **Step 6 — Implementare modale e client sequenziale:** implementazione e revisione statica completate; quattro test frontend superati, build e verifiche BO pendenti.
 - [ ] **Step 7 — Verificare e chiudere:** completare i test necessari, revisione complessiva, istruzioni per verifiche di integrazione/regressione e funzionali/manuali a carico dell'utente, sintesi degli esiti disponibili.
 - [ ] **Step 8 — Rimuovere `_contesto/`: ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.**
 
-Consegna corrente: step 5 e 6 implementati nella stessa sessione, con commit distinti: `b20ed3556d1` e `db0272126c7`. Revisione circoscritta dei sei punti approvata; rimossa classe residua, migliorati errori per fase e corretto test CSRF batch. Test controller adeguati e revisionati staticamente, da eseguire. Test frontend, build e verifiche BO ancora pendenti; nessun push. Gli esiti positivi precedenti non validano automaticamente le nuove modifiche. Step 7 non avviato.
+Consegna corrente: step 5 `b20ed3556d1`, step 6 `db0272126c7`, rifinitura `eb7c31cdd69`; verifiche automatiche e Symfony comunicate dall'utente registrate. Nessuna nuova esecuzione di Codex, nessun push. Step 7 non avviato.
 
 Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e procedura BO nelle consegne degli step 5–6 in `03_IMPLEMENTATION_PLAN.md`.
 
@@ -49,7 +49,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Revisione dell'utente, esecuzione dei test nuovi/aggiornati, build e prova nel BO.** In seguito step 7 solo con nuova autorizzazione. Step 7 e 8 non avviati.
+**Compilazione degli asset, pulizia cache e prove BO, sincrone/CLI e prestazionali a carico dell'utente.** Validazione finale nello step 7 solo con nuova autorizzazione. Step 7 e 8 non avviati.
 
 ## Manutenzione
 

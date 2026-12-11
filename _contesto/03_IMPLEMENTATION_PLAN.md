@@ -2,16 +2,32 @@
 
 ## Stato operativo corrente
 
-Step 5–6 implementati e revisionati staticamente, con commit separati. Step 5 `b20ed3556d1`; working tree pulito verificato prima del 6. Test nuovi/aggiornati, build e prova BO da eseguire dall'utente. Nessun test precedente dichiarato nuovamente superato. Step 7–8 non avviati.
+Step 5–6 implementati (`b20ed3556d1`, `db0272126c7`) e rifiniti (`eb7c31cdd69`). Revisione statica positiva; tutti i test automatici mirati degli step 2–6 superati dall'utente, con rotte e servizi Symfony verificati. Build, cache clear, prove funzionali/manuali e prestazionali pendenti. Step 7–8 non avviati.
 
-Step 6 committato in `db0272126c7`. Successiva rifinitura dei sei punti approvata e applicata esclusivamente a controller, template del pulsante, test controller e documentazione; dettagli nella sezione seguente. Sequenza degli otto step invariata.
+Successiva rifinitura dei sei punti approvata e applicata esclusivamente a controller, template del pulsante, test controller e documentazione; dettagli nella sezione seguente. Sequenza degli otto step invariata.
+
+### Esiti delle verifiche dopo `eb7c31cdd69`
+
+Fonte: risultati comunicati dall'utente, che ha eseguito le verifiche; Codex non ha rieseguito test, build o verifiche funzionali. Revisione statica degli step 5–6, inclusa la rifinitura, completata con esito positivo.
+
+**PHP:** Windows, PHP 8.5.10, PHPUnit 10.5.63. `ImageSettingsControllerTest.php`: 15 test superati, 57 asserzioni, nessun errore o fallimento; una deprecazione PHPUnit di origine non ancora accertata. Gli altri cinque file PHP già validati e non modificati non sono stati rieseguiti. Considerando l'ultima esecuzione di ciascuno dei sei file: **37 test PHP superati e 164 asserzioni**. È un riepilogo delle ultime esecuzioni per file, non una nuova esecuzione cumulativa o dell'intera suite.
+
+**Rotte:** registrazione positiva per `admin_image_settings_thumbnail_regeneration_start`, `admin_image_settings_thumbnail_regeneration_batch`, `admin_image_settings_thumbnail_regeneration_cancel` e `admin_image_settings_regenerate_thumbnails`. Tutte POST; le tre nuove AJAX con formato JSON e associate ad `AdminImages`.
+
+**Servizi:** registrazione positiva di `StartThumbnailRegenerationHandler`, `RegenerateThumbnailsBatchHandler`, `CancelThumbnailRegenerationHandler` e `ThumbnailRegenerationProcessor`. I tre handler hanno il tag `messenger.message_handler`, sono associati ai rispettivi comandi e ricevono il processore come dipendenza. Le segnalazioni di inlining dei servizi privati nel container Symfony non sono errori. Questa verifica non equivale alla prova funzionale di una richiesta BO.
+
+**Frontend:** `admin-dev/themes/new-theme/tests/pages/image-settings/thumbnail-regenerator.spec.js`, eseguito con Mocha: **4 test superati in 45 ms**. Verificati doppio avvio/arresto dopo il batch corrente; stato `failed` anche con codice zero; adattamento sulle unità effettive e reset al cambio fase; rete senza retry. Warning Node.js non bloccante `MODULE_TYPELESS_PACKAGE_JSON`: nessuna modifica a `package.json` richiesta per questa attività.
+
+**Totale mirato step 2–6:** 37 test PHP + 4 frontend = **41 test superati**, 164 asserzioni PHP, nessun errore o fallimento. Non è completata la validazione funzionale dell'implementazione.
+
+**Ancora da effettuare dall'utente:** compilazione asset frontend, pulizia cache, verifiche funzionali BO, verifiche manuali dei percorsi sincrono e CLI, verifiche prestazionali. Validazione finale riservata allo step 7, non avviato. Comandi e procedura manuale sono conservati nelle sezioni delle consegne sotto; non serve rieseguire automaticamente quanto già verificato senza nuove modifiche o rischi concreti.
 
 ### Rifinitura circoscritta degli step 5–6
 
 - `ImageSettingsController.php`: fallback traducibile degli errori secondo la fase già restituita, con codici esistenti prioritari e log invariati; nessuna modifica al percorso sincrono.
 - `form-regenerate-thumbnails.html.twig`: rimossa solo `btn-confirm-form` dal pulsante. Nessuna modifica TypeScript o agli asset compilati.
 - `ImageSettingsControllerTest.php`: azione batch nel test CSRF (403 e nessun dispatch); parametrizzato il test degli stati falliti con nove casi, riutilizzando i mock esistenti. Copre le sei fasi, fallback assente/sconosciuto e priorità del codice, mantenendo il controllo sui dettagli sensibili.
-- Revisione statica completata; test aggiornati **non eseguiti**. Nessuna nuova validazione runtime. Gli altri tre punti della revisione non richiedono modifiche. Step 7 non avviato.
+- Revisione statica completata; test aggiornati successivamente **superati dall'utente**, come registrato sopra. Validazione funzionale ancora pendente. Gli altri tre punti della revisione non richiedono modifiche. Step 7 non avviato.
 
 Verifica mirata dalla root del repository:
 
@@ -22,9 +38,9 @@ php bin/console cache:clear --env=dev
 php bin/console cache:clear --env=prod --no-debug
 ```
 
-Il test completo comprende anche il percorso sincrono del controller. Nessun test frontend o rebuild aggiuntivo necessario per questa rifinitura: JavaScript invariato e classe residua priva di listener core. Restano pendenti i test frontend, la build iniziale degli step 5–6 e le verifiche BO già documentate più avanti. Controllo manuale pertinente: conferma/avvio invariati; su errore noto il messaggio indica la fase senza percorsi, mentre i codici di contesto/stato conservano il messaggio prioritario. Nuove stringhe estraibili dal sistema nativo; cataloghi aggiornati necessari per la localizzazione effettiva.
+Il test completo comprende anche il percorso sincrono del controller. Nessun test frontend o rebuild aggiuntivo necessario per questa rifinitura: JavaScript invariato e classe residua priva di listener core. Test frontend successivamente superati; restano pendenti la build iniziale degli step 5–6 e le verifiche BO già documentate più avanti. Controllo manuale pertinente: conferma/avvio invariati; su errore noto il messaggio indica la fase senza percorsi, mentre i codici di contesto/stato conservano il messaggio prioritario. Nuove stringhe estraibili dal sistema nativo; cataloghi aggiornati necessari per la localizzazione effettiva.
 
-Step 2–4 implementati e consolidati (`3bf89c19efd`). L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti. Step 5 solo dopo nuova autorizzazione. Sequenza degli otto step invariata.
+Step 2–4 implementati e consolidati (`3bf89c19efd`). L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti. Stato storico precedente agli step 5–6, ora implementati e verificati nei limiti indicati sopra. Sequenza degli otto step invariata.
 
 ## Stato e riferimenti
 
@@ -351,7 +367,7 @@ Tutti i test automatici mirati previsti finora sono stati eseguiti; non l'intera
 
 Creati tre comandi e tre handler/interfacce `StartThumbnailRegeneration`, `RegenerateThumbnailsBatch`, `CancelThumbnailRegeneration`, più `QueryResult/ThumbnailRegenerationState`. Modificati controller immagini, routing immagini, DI del dominio e test controller esistente. Riutilizzati form, bus, contesti server, processore e logger; nessuna modifica alla rigenerazione sincrona o alle primitive.
 
-Nuovi test controller (sei casi) creati/aggiornati e revisionati staticamente, **non eseguiti**. Comando dalla root, che include anche il precedente caso sincrono interessato dal controller modificato:
+Nuovi test controller (sei casi alla consegna iniziale) creati/aggiornati e revisionati staticamente, poi adeguati e superati dall'utente dopo la rifinitura; risultati nella sezione iniziale. Comando dalla root, che include anche il precedente caso sincrono interessato dal controller modificato:
 
 ```powershell
 php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php
@@ -365,11 +381,11 @@ php bin/console debug:container 'PrestaShop\PrestaShop\Core\Domain\ImageSettings
 
 Handler privati eventualmente inlined: usare `debug:container --show-hidden` per l'ispezione del container; la verifica operativa sarà il comando inviato dal BO. Controlli HTTP e permessi reali a carico dell'utente nello step 6. Messaggi tecnici solo nei log, JSON con stato fallito esplicito e codice non usato come unico indicatore. Nessun test, lint, compilazione container o verifica runtime eseguiti da Codex. Commit dedicato dello step 5, poi working tree pulito prima del 6.
 
-### Consegna step 6 — test, build e verifica BO pendenti
+### Consegna step 6 — test superati, build e verifica BO pendenti
 
 Creati `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts`, `admin-dev/themes/new-theme/tests/pages/image-settings/thumbnail-regenerator.spec.js` e `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSettings/Blocks/regeneration_progress_modal.html.twig`. Modificati l'entry `js/pages/image-settings/index.ts`, `form-regenerate-thumbnails.html.twig` e `index.html.twig` della pagina immagini, oltre ai quattro documenti di contesto. Nessuna modifica PHP, CSV, dipendenze, configurazione webpack o asset compilati nello step 6.
 
-Riutilizzati conferma, template Bootstrap comune come nel CSV, `EventEmitter`, jQuery AJAX e `ImportBatchSizeCalculator` invariato. Eventi del client separano la sequenza di richieste dal rendering, senza nuova classe di presentazione o framework. Quattro test Mocha semplici su sequenzialità/doppio avvio/arresto, errore applicativo con codice zero, adattamento sulle unità effettive con durata zero/reset di fase, rete senza retry. Nessun test DOM artificiale o nuova dipendenza. Creati e revisionati staticamente, **non eseguiti**.
+Riutilizzati conferma, template Bootstrap comune come nel CSV, `EventEmitter`, jQuery AJAX e `ImportBatchSizeCalculator` invariato. Eventi del client separano la sequenza di richieste dal rendering, senza nuova classe di presentazione o framework. Quattro test Mocha semplici su sequenzialità/doppio avvio/arresto, errore applicativo con codice zero, adattamento sulle unità effettive con durata zero/reset di fase, rete senza retry. Nessun test DOM artificiale o nuova dipendenza. Creati e revisionati staticamente, poi superati dall'utente come registrato nella sezione iniziale.
 
 **Comandi frontend**, da `D:/cms/Prestashop/_Github/PrestaShop-dev/admin-dev/themes/new-theme`, con Node/npm compatibili e dipendenze del lockfile già installate (se mancanti, installarle con `npm ci`; Codex non le ha modificate):
 
@@ -387,7 +403,7 @@ npm run build
 
 Build standard del tema: l'entry `image_settings` esiste già e include il nuovo client tramite import. Non suggerire una build parziale che, con il `CleanWebpackPlugin` presente, possa rimuovere gli altri bundle. Bundle generati non modificati da Codex; senza build l'interfaccia installata può continuare a usare il JavaScript precedente. Ricaricare senza cache il browser dopo la compilazione.
 
-**PHP, rotte, servizi e cache**, dalla root: eseguire il test controller e i comandi di ispezione dello step 5 sopra. Il comando unit comprende anche il precedente caso sincrono del controller; gli altri cinque file già validati negli step 2–4 non sono stati modificati e non viene richiesta una loro riesecuzione senza nuovi rischi. Per la cache scegliere l'ambiente effettivamente usato dal BO:
+**PHP, rotte, servizi e cache**, dalla root: test controller e ispezioni dello step 5 eseguiti positivamente dall'utente; comandi conservati come riferimento. Il comando unit comprende anche il precedente caso sincrono del controller; gli altri cinque file già validati negli step 2–4 non sono stati modificati e non viene richiesta una loro riesecuzione senza nuovi rischi. Per la cache scegliere l'ambiente effettivamente usato dal BO:
 
 ```powershell
 php bin/console cache:clear --env=dev

@@ -1,5 +1,11 @@
 # Analisi tecnica
 
+## Stato delle verifiche dopo `eb7c31cdd69`
+
+L'utente ha comunicato esito positivo di tutti i test automatici mirati degli step 2–6: considerando l'ultima esecuzione per file, 37 test PHP e 164 asserzioni, più 4 test Mocha (41 test complessivi). Rieseguito solo il controller PHP aggiornato; gli altri cinque file conservano l'esito precedente. Verificate registrazione delle quattro rotte POST e dei quattro servizi, tag e dipendenze dei tre handler. Revisione statica degli step 5–6 e rifinitura positiva. Ambiente, risultati specifici e warning sono raccolti una sola volta nel piano, sezione «Esiti delle verifiche dopo `eb7c31cdd69`».
+
+Questi risultati aggiornano le note storiche di test da eseguire riportate nelle consegne sotto. Nessuna esecuzione aggiuntiva di Codex. Build, pulizia cache, prove funzionali BO, manuali sincrone/CLI e prestazionali ancora pendenti: non considerare conclusa la validazione funzionale. Step 7 non avviato; nessun cambiamento alle decisioni progettuali.
+
 ## Revisione circoscritta e rifinitura degli step 5–6
 
 Verificati sul commit `db0272126c7` i sei punti richiesti; esito approvato dall'utente. `ConfirmModal` invoca la conferma sul click e `Modal` invoca `closeCallback` su `hidden.bs.modal` anche dopo la conferma: il flag `confirmed` della pagina garantisce l'avvio successivo alla chiusura. Nessun listener core trovato per `btn-confirm-form`, presente solo sul pulsante: rimossa la classe residua, mantenendo tutti gli altri attributi. Nessun cambiamento al client o ai componenti modal.
@@ -8,7 +14,7 @@ Verificati sul commit `db0272126c7` i sei punti richiesti; esito approvato dall'
 
 Correzione approvata: `ImageSettingsController::thumbnailErrorMessage()` riceve facoltativamente la fase del risultato fallito. Il mapping esplicito dei codici resta prioritario; solo il fallback distingue `prepare`, `delete_root/delete_products`, `generate`, `watermark`, `placeholders`, con cinque stringhe native `Admin.Design.Notification`. Nei cataloghi esaminati non risultano stringhe equivalenti riutilizzabili senza percorsi o riferimenti impropri a timeout. Fase assente/sconosciuta o eccezione senza risultato: messaggio generico preesistente. Logging tecnico invariato. Le primitive aggregano stringhe tradotte con percorsi: non tentare di ricavarne cause più fini tramite parsing. Nessun nuovo codice, classe o modifica sincrona.
 
-Corretto `testBatchRejectsInvalidCsrfBeforeDispatch()` (prima chiamava cancel). Parametrizzato il test controller sugli stati falliti: sei fasi operative, fallback assente/sconosciuto e priorità di un codice esistente, sempre senza esporre percorsi. Revisione soltanto statica; esecuzione ancora pendente. Nessun test/build/verifica funzionale eseguito, step 7 non avviato.
+Corretto `testBatchRejectsInvalidCsrfBeforeDispatch()` (prima chiamava cancel). Parametrizzato il test controller sugli stati falliti: sei fasi operative, fallback assente/sconosciuto e priorità di un codice esistente, sempre senza esporre percorsi. Revisione statica completata; successiva esecuzione positiva dell'utente registrata nel piano. Nessun test/build/verifica funzionale eseguito da Codex, step 7 non avviato.
 
 ## Aggiornamento implementativo: step 6
 
@@ -32,7 +38,7 @@ CSRF `thumbnail_regeneration` su ogni azione, oltre al CSRF del form iniziale. `
 
 Risultati normali/terminali del processore conservati; `failed` genera errore anche con codice zero. HTTP: 409 conflitto/contesto/progressivo/interruzione, 410 run perso, 403 proprietà/CSRF/demo, 422 parametri/form invalidi, 500 errore operativo o tecnico. Il codice non basta a stabilire il successo. Errori del form già localizzati; errori di protocollo mappati a stringhe estraibili nei domini PrestaShop; dettagli delle primitive/eccezioni registrati nel logger core e non esposti indiscriminatamente al browser. Nessun retry o riavvio implicito.
 
-Test controller esistente ampliato con sei casi essenziali: CSRF, form di avvio, limite, stato fallito con codice zero senza esposizione di dettagli, run perso e annullamento senza shop. Revisionati staticamente, non eseguiti. Verifiche HTTP/permessi reali ancora dell'utente. Nessun test precedente dichiarato nuovamente superato.
+Test controller esistente ampliato con sei casi essenziali: CSRF, form di avvio, limite, stato fallito con codice zero senza esposizione di dettagli, run perso e annullamento senza shop. Revisionati staticamente e poi superati dall'utente dopo la rifinitura. Verifiche HTTP/permessi reali ancora pendenti. Nessun test precedente dichiarato nuovamente superato.
 
 ## Riscontro runtime disponibile
 
