@@ -1,5 +1,15 @@
 # Analisi tecnica
 
+## Revisione circoscritta e rifinitura degli step 5–6
+
+Verificati sul commit `db0272126c7` i sei punti richiesti; esito approvato dall'utente. `ConfirmModal` invoca la conferma sul click e `Modal` invoca `closeCallback` su `hidden.bs.modal` anche dopo la conferma: il flag `confirmed` della pagina garantisce l'avvio successivo alla chiusura. Nessun listener core trovato per `btn-confirm-form`, presente solo sul pulsante: rimossa la classe residua, mantenendo tutti gli altri attributi. Nessun cambiamento al client o ai componenti modal.
+
+`ShopContext::getId(): int` è coerente con i comandi: `ShopContextSubscriber` usa `ShopListResolver::resolveRepresentativeShopId()` per shop/gruppo/tutti e fallback allo shop predefinito; il builder carica uno shop concreto. Scope e ID rappresentativo restano distinti nel fingerprint. `ThumbnailRegenerationStorage::requireState()/beginBatch()` e `ThumbnailRegenerationProcessor::response()` garantiscono identità, proprietario e progressivo; non aggiunti confronti client. Un confronto rigido con il progressivo richiesto sarebbe incompatibile con il replay terminale ammesso dal server.
+
+Correzione approvata: `ImageSettingsController::thumbnailErrorMessage()` riceve facoltativamente la fase del risultato fallito. Il mapping esplicito dei codici resta prioritario; solo il fallback distingue `prepare`, `delete_root/delete_products`, `generate`, `watermark`, `placeholders`, con cinque stringhe native `Admin.Design.Notification`. Nei cataloghi esaminati non risultano stringhe equivalenti riutilizzabili senza percorsi o riferimenti impropri a timeout. Fase assente/sconosciuta o eccezione senza risultato: messaggio generico preesistente. Logging tecnico invariato. Le primitive aggregano stringhe tradotte con percorsi: non tentare di ricavarne cause più fini tramite parsing. Nessun nuovo codice, classe o modifica sincrona.
+
+Corretto `testBatchRejectsInvalidCsrfBeforeDispatch()` (prima chiamava cancel). Parametrizzato il test controller sugli stati falliti: sei fasi operative, fallback assente/sconosciuto e priorità di un codice esistente, sempre senza esporre percorsi. Revisione soltanto statica; esecuzione ancora pendente. Nessun test/build/verifica funzionale eseguito, step 7 non avviato.
+
 ## Aggiornamento implementativo: step 6
 
 Step 5 committato in `b20ed3556d1`, working tree pulito verificato prima del 6. Nuovo `admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts`: trasporto AJAX sequenziale, stato terminale, arresto cooperativo, adattamento sulle unità effettive. Non contiene DOM: emette eventi tramite `EventEmitter` già fra le dipendenze; la pagina esistente gestisce form, conferma e rendering. Nessuna nuova dipendenza o astrazione di job.

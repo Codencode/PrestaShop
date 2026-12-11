@@ -36,7 +36,7 @@ Ogni step implementativo (2–6) comprende solo i test realmente necessari, pref
 - [ ] **Step 7 — Verificare e chiudere:** completare i test necessari, revisione complessiva, istruzioni per verifiche di integrazione/regressione e funzionali/manuali a carico dell'utente, sintesi degli esiti disponibili.
 - [ ] **Step 8 — Rimuovere `_contesto/`: ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.**
 
-Consegna corrente: step 5 e 6 implementati nella stessa sessione, con commit distinti. Step 5 `b20ed3556d1`; step 6 con proprio commit dedicato, dopo verifica del working tree pulito. Test nuovi/aggiornati, build e verifiche BO da eseguire dall'utente; nessun push. Gli esiti positivi precedenti non validano automaticamente le nuove modifiche.
+Consegna corrente: step 5 e 6 implementati nella stessa sessione, con commit distinti: `b20ed3556d1` e `db0272126c7`. Revisione circoscritta dei sei punti approvata; rimossa classe residua, migliorati errori per fase e corretto test CSRF batch. Test controller adeguati e revisionati staticamente, da eseguire. Test frontend, build e verifiche BO ancora pendenti; nessun push. Gli esiti positivi precedenti non validano automaticamente le nuove modifiche. Step 7 non avviato.
 
 Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e procedura BO nelle consegne degli step 5–6 in `03_IMPLEMENTATION_PLAN.md`.
 

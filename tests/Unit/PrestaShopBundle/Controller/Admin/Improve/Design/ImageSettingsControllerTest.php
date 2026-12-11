@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\PrestaShopBundle\Controller\Admin\Improve\Design;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use PrestaShop\PrestaShop\Core\Context\EmployeeContext;
@@ -48,7 +49,7 @@ class ImageSettingsControllerTest extends TestCase
         $controller = $this->ajaxController(false);
         $controller->expects(self::never())->method('dispatchCommand');
 
-        self::assertSame(403, $controller->cancelThumbnailRegenerationAction($this->batchRequest(), $this->createMock(EmployeeContext::class), new NullLogger())->getStatusCode());
+        self::assertSame(403, $controller->regenerateThumbnailsBatchAction($this->batchRequest(), $this->createMock(EmployeeContext::class), $this->shopContext(), new NullLogger())->getStatusCode());
     }
 
     public function testInvalidStartFormDoesNotReserveRun(): void
@@ -76,18 +77,34 @@ class ImageSettingsControllerTest extends TestCase
         self::assertSame(422, $controller->regenerateThumbnailsBatchAction($request, $this->createMock(EmployeeContext::class), $this->shopContext(), new NullLogger())->getStatusCode());
     }
 
-    public function testFailedStateWithZeroCodeIsNotSuccessAndDoesNotExposeDetails(): void
+    #[DataProvider('provideFailedStates')]
+    public function testFailedStateDoesNotExposeDetails(?string $phase, int $code, int $status, string $message): void
     {
         $controller = $this->ajaxController();
         $controller->expects(self::once())->method('dispatchCommand')
             ->with(self::callback(static fn ($command): bool => $command instanceof RegenerateThumbnailsBatchCommand && $command->sequence === 1 && $command->limit === 1))
-            ->willReturn(new ThumbnailRegenerationState(['runId' => str_repeat('a', 32), 'status' => 'failed', 'errorCode' => 0, 'errors' => ['/private/server/path']]));
+            ->willReturn(new ThumbnailRegenerationState(['runId' => str_repeat('a', 32), 'status' => 'failed', 'phase' => $phase, 'errorCode' => $code, 'errors' => ['/private/server/path']]));
 
         $response = $controller->regenerateThumbnailsBatchAction($this->batchRequest(), $this->createMock(EmployeeContext::class), $this->shopContext(), new NullLogger());
 
-        self::assertSame(500, $response->getStatusCode());
+        self::assertSame($status, $response->getStatusCode());
         self::assertStringNotContainsString('/private/server/path', $response->getContent());
-        self::assertSame('failed', json_decode($response->getContent(), true)['status']);
+        $data = json_decode($response->getContent(), true);
+        self::assertSame('failed', $data['status']);
+        self::assertSame([$message], $data['errors']);
+    }
+
+    public static function provideFailedStates(): iterable
+    {
+        yield 'prepare' => ['prepare', 0, 500, 'An error occurred while preparing images for thumbnail regeneration. See the log files for details.'];
+        yield 'delete root' => ['delete_root', 0, 500, 'An error occurred while deleting previous thumbnails. See the log files for details.'];
+        yield 'delete products' => ['delete_products', 0, 500, 'An error occurred while deleting previous thumbnails. See the log files for details.'];
+        yield 'generate' => ['generate', 0, 500, 'An error occurred while generating thumbnails. See the log files for details.'];
+        yield 'watermark' => ['watermark', 0, 500, 'An error occurred while applying watermarks. See the log files for details.'];
+        yield 'placeholders' => ['placeholders', 0, 500, 'An error occurred while generating placeholder images. See the log files for details.'];
+        yield 'no phase' => [null, 0, 500, 'An error occurred while regenerating thumbnails. See the log files for details.'];
+        yield 'unknown phase' => ['unknown', 0, 500, 'An error occurred while regenerating thumbnails. See the log files for details.'];
+        yield 'code takes priority' => ['generate', RegenerateThumbnailsException::CONTEXT_CHANGED, 409, 'The shop context or image settings have changed. Start a new regeneration.'];
     }
 
     public function testMissingRunIsGoneWithoutExposingException(): void

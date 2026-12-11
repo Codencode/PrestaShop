@@ -394,7 +394,7 @@ class ImageSettingsController extends PrestaShopAdminController
             $state = $this->dispatchCommand($command)->toArray();
             if ($state['status'] === 'failed') {
                 $logger->error('Thumbnail regeneration failed.', ['runId' => $state['runId'], 'errors' => $state['errors']]);
-                $state['errors'] = [$this->thumbnailErrorMessage($state['errorCode'])];
+                $state['errors'] = [$this->thumbnailErrorMessage($state['errorCode'], $state['phase'] ?? null)];
 
                 return new JsonResponse($state, $this->thumbnailErrorStatus($state['errorCode']));
             }
@@ -425,7 +425,7 @@ class ImageSettingsController extends PrestaShopAdminController
         };
     }
 
-    private function thumbnailErrorMessage(int $code): string
+    private function thumbnailErrorMessage(int $code, ?string $phase = null): string
     {
         return match ($code) {
             RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING => $this->trans('Another thumbnail regeneration is already running.', [], 'Admin.Design.Notification'),
@@ -434,7 +434,14 @@ class ImageSettingsController extends PrestaShopAdminController
             RegenerateThumbnailsException::INVALID_SEQUENCE => $this->trans('The thumbnail regeneration request is out of sequence. Start a new regeneration.', [], 'Admin.Design.Notification'),
             RegenerateThumbnailsException::PROCESS_INTERRUPTED => $this->trans('The previous thumbnail batch was interrupted. Start a new regeneration.', [], 'Admin.Design.Notification'),
             RegenerateThumbnailsException::CONTEXT_CHANGED => $this->trans('The shop context or image settings have changed. Start a new regeneration.', [], 'Admin.Design.Notification'),
-            default => $this->trans('An error occurred while regenerating thumbnails. See the log files for details.', [], 'Admin.Design.Notification'),
+            default => match ($phase) {
+                'prepare' => $this->trans('An error occurred while preparing images for thumbnail regeneration. See the log files for details.', [], 'Admin.Design.Notification'),
+                'delete_root', 'delete_products' => $this->trans('An error occurred while deleting previous thumbnails. See the log files for details.', [], 'Admin.Design.Notification'),
+                'generate' => $this->trans('An error occurred while generating thumbnails. See the log files for details.', [], 'Admin.Design.Notification'),
+                'watermark' => $this->trans('An error occurred while applying watermarks. See the log files for details.', [], 'Admin.Design.Notification'),
+                'placeholders' => $this->trans('An error occurred while generating placeholder images. See the log files for details.', [], 'Admin.Design.Notification'),
+                default => $this->trans('An error occurred while regenerating thumbnails. See the log files for details.', [], 'Admin.Design.Notification'),
+            },
         };
     }
 

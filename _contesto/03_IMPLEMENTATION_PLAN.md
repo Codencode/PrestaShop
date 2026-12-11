@@ -4,6 +4,26 @@
 
 Step 5–6 implementati e revisionati staticamente, con commit separati. Step 5 `b20ed3556d1`; working tree pulito verificato prima del 6. Test nuovi/aggiornati, build e prova BO da eseguire dall'utente. Nessun test precedente dichiarato nuovamente superato. Step 7–8 non avviati.
 
+Step 6 committato in `db0272126c7`. Successiva rifinitura dei sei punti approvata e applicata esclusivamente a controller, template del pulsante, test controller e documentazione; dettagli nella sezione seguente. Sequenza degli otto step invariata.
+
+### Rifinitura circoscritta degli step 5–6
+
+- `ImageSettingsController.php`: fallback traducibile degli errori secondo la fase già restituita, con codici esistenti prioritari e log invariati; nessuna modifica al percorso sincrono.
+- `form-regenerate-thumbnails.html.twig`: rimossa solo `btn-confirm-form` dal pulsante. Nessuna modifica TypeScript o agli asset compilati.
+- `ImageSettingsControllerTest.php`: azione batch nel test CSRF (403 e nessun dispatch); parametrizzato il test degli stati falliti con nove casi, riutilizzando i mock esistenti. Copre le sei fasi, fallback assente/sconosciuto e priorità del codice, mantenendo il controllo sui dettagli sensibili.
+- Revisione statica completata; test aggiornati **non eseguiti**. Nessuna nuova validazione runtime. Gli altri tre punti della revisione non richiedono modifiche. Step 7 non avviato.
+
+Verifica mirata dalla root del repository:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php
+php bin/console cache:clear --env=dev
+# In alternativa al cache clear dev, se il BO usa prod:
+php bin/console cache:clear --env=prod --no-debug
+```
+
+Il test completo comprende anche il percorso sincrono del controller. Nessun test frontend o rebuild aggiuntivo necessario per questa rifinitura: JavaScript invariato e classe residua priva di listener core. Restano pendenti i test frontend, la build iniziale degli step 5–6 e le verifiche BO già documentate più avanti. Controllo manuale pertinente: conferma/avvio invariati; su errore noto il messaggio indica la fase senza percorsi, mentre i codici di contesto/stato conservano il messaggio prioritario. Nuove stringhe estraibili dal sistema nativo; cataloghi aggiornati necessari per la localizzazione effettiva.
+
 Step 2–4 implementati e consolidati (`3bf89c19efd`). L'11 dicembre 2026 l'utente ha eseguito tutti i sei file di test mirati degli step 2–4 sul codice consolidato (`3bf89c19efd`): 23 test, 109 asserzioni, nessun errore o fallimento. Registrazione del processore nel container Symfony confermata. Deprecazioni presenti, origine non ancora accertata. Esiti e comandi in `03_IMPLEMENTATION_PLAN.md`, sezione «Validazione automatica degli step 2–4». Verifiche manuali e prestazionali ancora pendenti. Step 5 solo dopo nuova autorizzazione. Sequenza degli otto step invariata.
 
 ## Stato e riferimenti
