@@ -25,6 +25,9 @@ services:
       - '@prestashop.adapter.image.thumbnail_regeneration.cache'
       - '@prestashop.adapter.image.thumbnail_regeneration.lock_factory'
 
+  PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor:
+    autowire: true
+
   prestashop.adapter.image.uploader.category_cover_image_uploader:
     class: 'PrestaShop\PrestaShop\Adapter\Image\Uploader\CategoryCoverImageUploader'
     arguments:

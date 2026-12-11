@@ -19,9 +19,9 @@ Leggere anche le istruzioni applicabili del repository. Verificare branch, commi
 
 ## Stato e checklist
 
-Stato attuale: step 2 e 3 implementati e revisionati staticamente; test creati/aggiornati ma non eseguiti. Validazione funzionale a carico dell'utente; nessun esito runtime dichiarato. Step 2 committato in `bbeb6cb56dd`; step 3 accompagnato dal proprio commit dedicato.
+Stato attuale: step 2–4 implementati e revisionati staticamente; test creati/aggiornati ma non eseguiti. Validazione a carico dell'utente; nessun esito runtime dichiarato. Commit: step 2 `bbeb6cb56dd`, step 3 `4a979b9baed`; step 4 accompagnato dal proprio commit dedicato.
 
-Verifica del 10 dicembre 2026: branch `improvement/batch-thumbnail-regeneration`, HEAD `16f83b81985e2b54c48becfcc6ec82a2c7b125fc`; rispetto al `develop` analizzato cambia soltanto la documentazione. Working tree pulito prima di questo aggiornamento.
+Verifica dell'11 dicembre 2026: branch `improvement/batch-thumbnail-regeneration`, HEAD iniziale `4a979b9baed`, working tree pulito. Base sorgente `develop` e analisi storica indicate negli altri documenti.
 
 Gli step corrispondono alla sequenza di `03_IMPLEMENTATION_PLAN.md`:
 
@@ -30,15 +30,15 @@ Ogni step implementativo (2–6) comprende solo i test realmente necessari, pref
 - [x] **Step 1 — Confermare la base e chiudere il progetto minimo:** analisi, documentazione, principi, dipendenze e approvazione delle soluzioni completati.
 - [x] **Step 2 — Estrarre le primitive e correggere i difetti direttamente coinvolti:** implementazione e revisione statica completate; test e verifiche funzionali da eseguire dall'utente.
 - [x] **Step 3 — Implementare stato temporaneo e mutua esclusione:** implementazione e revisione statica completate; test e verifiche funzionali da eseguire dall'utente.
-- [ ] **Step 4 — Implementare selezione, cursori e fasi:** tutte le operazioni in batch.
+- [x] **Step 4 — Implementare selezione, cursori e fasi:** implementazione e revisione statica completate; test creati, da eseguire dall'utente.
 - [ ] **Step 5 — Esporre il protocollo HTTP:** endpoint AJAX di avvio, continuazione e annullamento.
 - [ ] **Step 6 — Implementare modale e client sequenziale:** avanzamento e interruzione.
 - [ ] **Step 7 — Verificare e chiudere:** completare i test necessari, revisione complessiva, istruzioni per verifiche di integrazione/regressione e funzionali/manuali a carico dell'utente, sintesi degli esiti disponibili.
 - [ ] **Step 8 — Rimuovere `_contesto/`: ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.**
 
-Richiesta corrente: implementare sequenzialmente step 2 e 3 con commit separati; test e verifiche funzionali solo dell'utente, nessun push. Step 4 facoltativo solo con quota residua determinabile: Codex non può rilevarla e si fermerà dopo lo step 3.
+Richiesta corrente: autorizzazione esplicita allo step 4, con test minimi, revisione statica e commit dedicato; nessun push. Fermarsi prima degli endpoint AJAX e della modale.
 
-Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e casi manuali degli step 2 e 3 in `03_IMPLEMENTATION_PLAN.md`.
+Strategia: test minimi, revisione statica di Codex ed esecuzione manuale dell'utente. Comandi e casi manuali degli step 2–4 in `03_IMPLEMENTATION_PLAN.md`.
 
 ## Criticità aperte
 
@@ -49,7 +49,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Step 4 — Implementare selezione, cursori e fasi**, in una successiva attività dopo la revisione dell'utente. Non avviato: quota residua non determinabile. Prima raccogliere gli esiti delle verifiche degli step 2 e 3; la revisione statica non sostituisce la validazione runtime.
+**Step 5 — Esporre il protocollo HTTP: endpoint AJAX di avvio, continuazione e annullamento**, dopo la revisione dell'utente e una nuova autorizzazione. Raccogliere gli esiti dei test degli step 2–4; la revisione statica non sostituisce la validazione runtime.
 
 ## Manutenzione
 
