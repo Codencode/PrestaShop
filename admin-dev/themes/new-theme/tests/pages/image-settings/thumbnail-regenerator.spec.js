@@ -117,4 +117,116 @@ describe('thumbnail regeneration requests', () => {
     expect(message).to.equal('Localized network error');
     expect(client.isRunning()).to.equal(false);
   });
+
+  [
+    {label: 'own reservation', status: 409, values: {}, expected: 'b'.repeat(32)},
+    {label: 'undisclosed conflict', status: 409, values: {cancellableRunId: undefined}},
+    {label: 'invalid run ID', status: 409, values: {cancellableRunId: 'invalid'}},
+    {label: 'other error code', status: 409, values: {errorCode: 4}},
+    {label: 'forbidden request', status: 403, values: {}},
+  ].forEach(({label, status, values, expected}) => {
+    it(`handles ${label} without sending automatic cancellation or batch requests`, async () => {
+      let conflict;
+      let failure;
+      client.on('conflict', (runId) => { conflict = runId; });
+      client.on('failed', (message) => { failure = message; });
+      const responseJSON = {
+        status: 'failed', errorCode: 1, errors: ['Localized conflict'], cancellableRunId: 'b'.repeat(32), ...values,
+      };
+      // eslint-disable-next-line prefer-promise-reject-errors
+      window.$.ajax = ({url}) => { calls.push(url); return Promise.reject({status, responseJSON}); };
+      await client.start([]);
+      expect(calls).to.deep.equal(['start']);
+      expect(conflict).to.equal(expected);
+      expect(failure).to.equal(expected ? undefined : 'Localized conflict');
+      expect(client.isRunning()).to.equal(false);
+    });
+  });
+
+  it('cancels the confirmed run once and never starts another regeneration', async () => {
+    let resolveCancel;
+    const pending = new Promise((resolve) => { resolveCancel = resolve; });
+    const runId = 'b'.repeat(32);
+    window.$.ajax = ({url, data}) => { calls.push({url, data}); return pending; };
+    let cancelled = false;
+    const events = [];
+    client.on('started', (cancelling) => { events.push(['started', cancelling]); });
+    client.on('stopping', () => { events.push(['stopping']); });
+    client.on('settled', () => { events.push(['settled']); });
+    client.on('cancelled', () => { cancelled = true; });
+    const completion = client.cancel(runId);
+    await client.cancel(runId);
+    await client.start([]);
+    expect(calls).to.deep.equal([{
+      url: 'cancel', data: [{name: 'runId', value: runId}, {name: '_token', value: 'csrf'}],
+    }]);
+    expect(cancelled).to.equal(false);
+    expect(events).to.deep.equal([['started', true], ['stopping']]);
+    resolveCancel(state({runId, status: 'cancelled'}));
+    await completion;
+    expect(cancelled).to.equal(true);
+    expect(calls).to.have.lengthOf(1);
+    expect(client.isRunning()).to.equal(false);
+    expect(events).to.deep.equal([['started', true], ['stopping'], ['settled']]);
+  });
+
+  ['started', 'stopping'].forEach((event) => {
+    it(`restores cancellation state when the ${event} listener throws`, async () => {
+      window.$.ajax = ({url}) => { calls.push(url); return Promise.resolve(state({status: 'cancelled'})); };
+      client.on(event, () => { throw new Error('Listener failure'); });
+      let failure;
+      let settled = false;
+      client.on('failed', (message) => { failure = message; });
+      client.on('settled', () => { settled = true; });
+
+      await client.cancel('a'.repeat(32));
+
+      expect(calls).to.deep.equal([]);
+      expect(failure).to.equal('Listener failure');
+      expect(settled).to.equal(true);
+      expect(client.isRunning()).to.equal(false);
+    });
+  });
+
+  [
+    {label: 'another run', values: {runId: 'b'.repeat(32), status: 'cancelled'}},
+    {label: 'an active run', values: {status: 'running'}},
+  ].forEach(({label, values}) => {
+    it(`does not report successful cancellation when the server returns ${label}`, async () => {
+      window.$.ajax = ({url}) => { calls.push(url); return Promise.resolve(state(values)); };
+      let cancelled = false;
+      let failure;
+      client.on('cancelled', () => { cancelled = true; });
+      client.on('failed', (message) => { failure = message; });
+
+      await client.cancel('a'.repeat(32));
+
+      expect(calls).to.deep.equal(['cancel']);
+      expect(cancelled).to.equal(false);
+      expect(failure).to.equal('Localized network error');
+      expect(client.isRunning()).to.equal(false);
+    });
+  });
+
+  [403, 409, 410, 502].forEach((status) => {
+    it(`reports cancellation HTTP ${status} without retrying or offering another cancellation`, async () => {
+      let failure;
+      let cancelled = false;
+      let conflict = false;
+      client.on('failed', (message) => { failure = message; });
+      client.on('cancelled', () => { cancelled = true; });
+      client.on('conflict', () => { conflict = true; });
+      const responseJSON = {
+        status: 'failed', errorCode: 1, errors: ['Localized cancellation error'], cancellableRunId: 'b'.repeat(32),
+      };
+      // eslint-disable-next-line prefer-promise-reject-errors
+      window.$.ajax = ({url}) => { calls.push(url); return Promise.reject({status, responseJSON}); };
+      await client.cancel('a'.repeat(32));
+      expect(calls).to.deep.equal(['cancel']);
+      expect(failure).to.equal('Localized cancellation error');
+      expect(cancelled).to.equal(false);
+      expect(conflict).to.equal(false);
+      expect(client.isRunning()).to.equal(false);
+    });
+  });
 });

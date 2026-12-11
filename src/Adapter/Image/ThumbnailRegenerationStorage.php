@@ -61,11 +61,16 @@ final class ThumbnailRegenerationStorage
     /**
      * Also used by synchronous regeneration, which needs no progress record.
      */
-    public function assertAvailable(): void
+    public function assertAvailable(?int $employeeId = null): void
     {
         $state = $this->readState();
         if ($state !== null && !$this->isExpired($state) && $state['status'] === 'running') {
-            throw new RegenerateThumbnailsException('A thumbnail regeneration run is reserved.', RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING);
+            throw new RegenerateThumbnailsException(
+                'A thumbnail regeneration run is reserved.',
+                RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING,
+                null,
+                $employeeId !== null && $state['employeeId'] === $employeeId ? $state['runId'] : null,
+            );
         }
     }
 
@@ -94,7 +99,7 @@ final class ThumbnailRegenerationStorage
             return $state;
         }
 
-        $this->assertAvailable();
+        $this->assertAvailable($employeeId);
         try {
             $cleared = $this->cache->clear();
         } catch (CacheException $e) {

@@ -13,7 +13,9 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use PrestaShop\PrestaShop\Core\Context\EmployeeContext;
 use PrestaShop\PrestaShop\Core\Context\ShopContext;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Command\CancelThumbnailRegenerationCommand;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Command\RegenerateThumbnailsBatchCommand;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Command\StartThumbnailRegenerationCommand;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\QueryResult\ThumbnailRegenerationState;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
@@ -118,13 +120,73 @@ class ImageSettingsControllerTest extends TestCase
         self::assertStringNotContainsString('private cache path', $response->getContent());
     }
 
+    #[DataProvider('provideStartConflicts')]
+    public function testOnlyStartConflictExposesCancellableRun(?string $runId, int $code): void
+    {
+        $controller = $this->ajaxController();
+        $form = $this->createMock(FormInterface::class);
+        $form->method('isSubmitted')->willReturn(true);
+        $form->method('isValid')->willReturn(true);
+        $form->method('get')->willReturnCallback(function (string $name): FormInterface {
+            $field = $this->createMock(FormInterface::class);
+            $field->method('getData')->willReturn(match ($name) {
+                'image' => 'categories',
+                'image-type' => 0,
+                'erase-previous-images' => false,
+            });
+
+            return $field;
+        });
+        $controller->method('createForm')->willReturn($form);
+        $controller->expects(self::once())->method('dispatchCommand')
+            ->with(self::isInstanceOf(StartThumbnailRegenerationCommand::class))
+            ->willThrowException(new RegenerateThumbnailsException('private state', $code, null, $runId));
+        $request = $this->batchRequest();
+        $request->request->set('requestId', str_repeat('b', 32));
+
+        $response = $controller->startThumbnailRegenerationAction($request, $this->createMock(EmployeeContext::class), $this->shopContext(), new NullLogger());
+        $data = json_decode($response->getContent(), true);
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertSame('failed', $data['status']);
+        self::assertSame($code, $data['errorCode']);
+        self::assertStringNotContainsString('private state', $response->getContent());
+        if ($runId !== null && $code === RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING) {
+            self::assertSame($runId, $data['cancellableRunId']);
+        } else {
+            self::assertArrayNotHasKey('cancellableRunId', $data);
+        }
+    }
+
+    public static function provideStartConflicts(): iterable
+    {
+        yield 'own reservation' => [str_repeat('a', 32), RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING];
+        yield 'undisclosed conflict' => [null, RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING];
+        yield 'other error' => [str_repeat('a', 32), RegenerateThumbnailsException::INVALID_SEQUENCE];
+    }
+
+    public function testCancelConflictDoesNotExposeCancellableRun(): void
+    {
+        $controller = $this->ajaxController();
+        $controller->method('dispatchCommand')->willThrowException(new RegenerateThumbnailsException('busy', RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING, null, str_repeat('a', 32)));
+
+        $response = $controller->cancelThumbnailRegenerationAction($this->batchRequest(), $this->createMock(EmployeeContext::class), new NullLogger());
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertArrayNotHasKey('cancellableRunId', json_decode($response->getContent(), true));
+    }
+
     public function testCancelledStateIsReturnedWithoutShopContext(): void
     {
         $controller = $this->ajaxController();
         $state = ['runId' => str_repeat('a', 32), 'status' => 'cancelled', 'sequence' => 2, 'errorCode' => 0, 'errors' => []];
-        $controller->method('dispatchCommand')->willReturn(new ThumbnailRegenerationState($state));
+        $controller->expects(self::once())->method('dispatchCommand')
+            ->with(self::callback(static fn ($command): bool => $command instanceof CancelThumbnailRegenerationCommand && $command->runId === $state['runId'] && $command->employeeId === 0))
+            ->willReturn(new ThumbnailRegenerationState($state));
 
-        $response = $controller->cancelThumbnailRegenerationAction($this->batchRequest(), $this->createMock(EmployeeContext::class), new NullLogger());
+        $request = $this->batchRequest();
+        $request->request->set('employeeId', 999);
+        $response = $controller->cancelThumbnailRegenerationAction($request, $this->createMock(EmployeeContext::class), new NullLogger());
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame($state, json_decode($response->getContent(), true));

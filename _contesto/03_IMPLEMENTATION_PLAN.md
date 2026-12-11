@@ -1,5 +1,69 @@
 # Piano di implementazione
 
+## Modalità operativa permanente e consegna della correzione UI
+
+**Regola prevalente:** staging e commit sono effettuati esclusivamente dall'utente. Codex lascia le modifiche nel working tree senza staging, non crea commit e non effettua push, squash, rebase o amend. Suggerisce un titolo in italiano e si ferma per revisione/verifiche dell'utente. Test, build e controlli funzionali solo su esplicita autorizzazione. Le precedenti istruzioni di commit automatici sono sostituite da questa regola; i riferimenti alle vecchie consegne restano storici.
+
+Problema BO successivo a `a8325c2cc108`: dopo conferma di Stop del run precedente si riapre il progresso. Correzione approvata implementata in `js/pages/image-settings/index.ts` e `thumbnail-regenerator.ts`: riuso di `cancelling`, controlli del form disabilitati durante cancel, nessuna apertura/aggiornamento del progresso, notifiche native traducibili e ripristino dopo successo/errore; eventi iniziali dentro il `try`. Nessun backend o template modificato, nessun riavvio automatico; arresto durante rigenerazione invariato.
+
+`thumbnail-regenerator.spec.js` aggiornato e revisionato staticamente, **non eseguito**: verifica degli eventi con `cancelling=true`, ripristino dello stato dopo eccezione iniziale, nessun successo se la risposta non conferma lo stesso run annullato. Restano i casi esistenti di sequenzialità, arresto dopo batch corrente, doppio invio, errori HTTP/rete senza retry. Nessuna nuova infrastruttura di test; verifica del rendering affidata alla prova BO.
+
+Da `D:/cms/Prestashop/_Github/PrestaShop-dev/admin-dev/themes/new-theme`, con dipendenze disponibili, comandi riservati all'utente:
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:TS_NODE_FILES = 'true'
+node node_modules/mocha/bin/mocha.js --require ts-node/register --require tsconfig-paths/register --reporter spec tests/pages/image-settings/thumbnail-regenerator.spec.js
+npm run build
+```
+
+Per la successiva prova BO ricaricare gli asset senza cache. Verifiche manuali mirate:
+
+1. Ripetere avvio/refresh/nuovo tentativo/conferma Stop: la conferma si chiude; nessuna riapertura o aggiornamento del progresso, form disabilitato fino al termine, un solo POST cancel con run esatto e CSRF. Successo nativo soltanto dopo 200 con `status=cancelled` e stesso run, form riabilitato e nessuna chiamata start/batch automatica. Nuovo avvio solo manuale, senza prenotazione del vecchio run.
+2. Lock occupato (409), run sostituito/scaduto (410), proprietario diverso (403), errore di rete: notifica nativa d'errore senza falso successo, retry o popup di progresso; form riabilitato. Rifiuto/chiusura conferma: nessun cancel. Doppi invii non producono richieste aggiuntive.
+3. Rigenerazione ordinaria: progresso e indicatori invariati; Stop attende il batch corrente, poi cancel e messaggio nella modale, con Close disponibile al termine. Provare una successiva operazione ordinaria dopo cancel esterno per verificare l'azzeramento della modalità.
+4. Lingua BO diversa dall'inglese: messaggio di arresto già tradotto in Twig e messaggi d'errore localizzati nelle notifiche native. Nessun backdrop residuo o blocco dei controlli dopo gli esiti.
+
+Sola revisione statica e controllo del diff/formato: nessun test, lint, build o verifica funzionale eseguiti da Codex. I test PHP del precedente intervento e la riesecuzione pendente del processore conservano lo stato documentato, senza nuove richieste di riesecuzione per questa correzione frontend. Titolo suggerito: `Correzione dell'interfaccia di annullamento della precedente rigenerazione delle miniature`. Fermarsi senza avviare altre attività della roadmap.
+
+## Consegna: annullamento del run precedente dopo refresh — 11 dicembre 2026
+
+Implementazione approvata del problema riscontrato nella prova BO dell'utente: dopo refresh un nuovo avvio incontra la prenotazione precedente e non ne consente l'annullamento. Sei file di produzione modificati: storage, eccezione, controller, client TypeScript, entry della pagina immagini e template del form. Tre test esistenti adeguati. Endpoint, comandi/handler CQRS, processore, servizi, lock e persistenza riutilizzati senza modifiche. Dettagli tecnici nell'analisi; nessun nuovo avvio automatico.
+
+**Preparati e revisionati staticamente, non eseguiti:**
+
+- `ThumbnailRegenerationStorageTest.php`: esclusione del lock senza metadato, run esposto solo al proprietario di un nuovo avvio, guardia sincrona senza metadato, prenotazione invariata dopo conflitto; cancel estraneo rifiutato, cancel ripetuto e continuazione terminale, conferma obsoleta incapace di annullare il run sostitutivo.
+- `ImageSettingsControllerTest.php`: risposta 409 con campo opzionale solo per start e codice appropriato, conflitto senza metadato e altro errore; nessuna esposizione su cancel; comando cancel con run richiesto e impiegato derivato dal contesto server, ignorando il valore inviato dal browser.
+- `thumbnail-regenerator.spec.js`: riconoscimento del solo conflitto valido, assenza di richieste automatiche dopo il conflitto, cancel esplicito con run esatto e CSRF, blocco di doppi cancel/start durante la richiesta, errori 403/409/410/rete senza retry o falso annullamento.
+
+**Comandi ancora da eseguire dall'utente**, dalla root `D:/cms/Prestashop/_Github/PrestaShop-dev`, con PHP e dipendenze coerenti già disponibili. Per integration occorre l'ambiente previsto dal bootstrap integration; il test storage usa cache/lock temporanei e non interroga il database:
+
+```powershell
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsControllerTest.php
+php -d date.timezone=UTC vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Image/ThumbnailRegenerationStorageTest.php
+```
+
+Da `D:/cms/Prestashop/_Github/PrestaShop-dev/admin-dev/themes/new-theme`, con Node/npm e dipendenze già disponibili:
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:TS_NODE_FILES = 'true'
+node node_modules/mocha/bin/mocha.js --require ts-node/register --require tsconfig-paths/register --reporter spec tests/pages/image-settings/thumbnail-regenerator.spec.js
+```
+
+La precedente riesecuzione pendente di `ThumbnailRegenerationProcessorTest.php` resta tale; questa consegna non lo modifica. Nessun risultato precedente viene attribuito ai test ora aggiornati.
+
+**Verifiche BO ancora da effettuare dall'utente**, dopo build standard del tema e cache clear appropriato all'ambiente, secondo la consegna step 6:
+
+1. Su campione di sviluppo avviare un run, aggiornare la pagina e confermare un nuovo avvio: se la prenotazione è leggibile sotto lock, attesi 409 con `cancellableRunId`, chiusura del progresso e una sola conferma; verificare anche con risposta molto rapida. Chiudere/rifiutare: nessun cancel, nessun altro start.
+2. Confermare Stop: un solo POST cancel con il run proposto, nessuna riapertura del progresso e notifica nativa di arresto soltanto dopo successo (correzione UI successiva alla consegna iniziale). Immagini già modificate conservate; form riabilitato senza start automatico. Nuovo avvio solo tramite azione manuale. Doppi invii durante entrambe le conferme e durante cancel senza richieste aggiuntive.
+3. Due schede dello stesso impiegato: cancel durante batch occupato può restituire 409 senza interromperlo; se cancel riesce fra batch, la vecchia scheda non deve più lavorare sulle immagini. Confermare due volte lo stesso run resta idempotente se il record non cambia.
+4. Tenere aperta una conferma per A, annullare A nell'altra scheda e avviare manualmente B; confermare il vecchio cancel: 410, B non annullato. Verificare anche run concluso/scaduto, errore di rete e nessun retry/riavvio o falso successo.
+5. Altro impiegato e sincrono/CLI attivo: conflitto senza ID annullabile; cancel diretto di run altrui rifiutato. Token CSRF alterato, profilo senza update e demo continuano a impedire scritture. Cambio shop non impedisce cancel del proprietario.
+6. Lingua BO diversa dall'inglese: titolo, spiegazione e pulsanti passano dai cataloghi nativi; nuove stringhe potrebbero richiedere cataloghi aggiornati. Nessuna modale sovrapposta, backdrop residuo o blocco del form dopo chiusura/errore.
+
+Nessun test, build, lint, cache clear o controllo funzionale eseguiti da Codex. Revisione statica, controllo del diff e formato dei file soltanto. Consegna storica nel commit `a8325c2cc108`, `Gestione dell'annullamento di una precedente rigenerazione delle miniature`; da ora staging e commit sono esclusivamente dell'utente. Nessun push, squash, rebase o amend; fermarsi senza avviare ulteriori attività della roadmap.
+
 ## Stato operativo corrente
 
 Step 5–6 implementati (`b20ed3556d1`, `db0272126c7`) e rifiniti (`eb7c31cdd69`); revisione globale fino a `27c6a435b2d` positiva. I test automatici mirati precedenti sono stati superati dall'utente, con rotte e servizi verificati. Correzioni successive approvate applicate e revisionate staticamente: test processore/frontend aggiornati da rieseguire. Build, cache clear, prove funzionali/manuali e prestazionali pendenti. Nessuna ulteriore validazione dello step 7 o attività dello step 8 avviata.
@@ -191,7 +255,7 @@ Completare solo le lacune di test realmente necessarie dopo i casi creati/aggior
 
 Registrare test creati/aggiornati e revisione statica separatamente dai comandi forniti ancora da eseguire e dai risultati effettivamente verificati tramite riscontri dell'utente. Nessun test può risultare superato sulla sola base della revisione statica. Esaminare il diff e ogni variazione rispetto alla semantica precedente. Nessuna modifica di lockfile, configurazioni locali o codice estraneo.
 
-Aggiornare roadmap e contesto al completamento di ogni attività. Predisporre una sintesi dei risultati che possa entrare nella PR. Non aprire PR, fare commit o push senza relativa autorizzazione.
+Aggiornare roadmap e contesto al completamento di ogni attività. Predisporre una sintesi dei risultati che possa entrare nella PR. Non aprire PR senza relativa autorizzazione. Staging e commit riservati esclusivamente all'utente; nessun push, squash, rebase o amend da parte di Codex.
 
 ### 8. Rimuovere la documentazione temporanea
 

@@ -29,6 +29,10 @@ interface Options {
   technicalError: string;
 }
 
+interface ThumbnailRequestError extends Error {
+  cancellableRunId?: string;
+}
+
 /** Sequential transport and batch adaptation; the page owns modal rendering. */
 export default class ThumbnailRegenerator extends EventEmitter {
   private running = false;
@@ -111,6 +115,35 @@ export default class ThumbnailRegenerator extends EventEmitter {
 
       this.emit(state.status === 'finished' ? 'finished' : 'cancelled');
     } catch (error) {
+      const runId = (error as ThumbnailRequestError | null)?.cancellableRunId;
+      if (runId) {
+        this.emit('conflict', runId);
+      } else {
+        this.emit('failed', error instanceof Error ? error.message : this.options.technicalError);
+      }
+    } finally {
+      this.running = false;
+      this.emit('settled');
+    }
+  }
+
+  async cancel(runId: string): Promise<void> {
+    if (this.running) {
+      return;
+    }
+    this.running = true;
+    this.stopRequested = true;
+
+    try {
+      this.emit('started', true);
+      this.emit('stopping');
+      const state = await this.request(this.options.cancelUrl, [{name: 'runId', value: runId}]);
+      if (state.runId !== runId || state.status !== 'cancelled') {
+        throw new Error(this.options.technicalError);
+      }
+      this.emit('progress', state);
+      this.emit('cancelled');
+    } catch (error) {
       this.emit('failed', error instanceof Error ? error.message : this.options.technicalError);
     } finally {
       this.running = false;
@@ -152,7 +185,15 @@ export default class ThumbnailRegenerator extends EventEmitter {
       const message = Array.isArray(messages)
         ? messages.filter((value: unknown) => typeof value === 'string').join('\n')
         : '';
-      throw new Error(message || this.options.technicalError);
+      const requestError: ThumbnailRequestError = new Error(message || this.options.technicalError);
+      if (
+        url === this.options.startUrl && (error as JQuery.jqXHR | null)?.status === 409
+        && response?.status === 'failed' && response.errorCode === 1
+        && typeof response.cancellableRunId === 'string' && /^[a-f0-9]{32}$/.test(response.cancellableRunId)
+      ) {
+        requestError.cancellableRunId = response.cancellableRunId;
+      }
+      throw requestError;
     }
   }
 }

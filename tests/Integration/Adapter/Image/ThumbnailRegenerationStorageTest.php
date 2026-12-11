@@ -42,9 +42,72 @@ class ThumbnailRegenerationStorageTest extends TestCase
         $second = new ThumbnailRegenerationStorage($this->cache, $this->lockFactory);
         $lock = $first->acquire();
         try {
-            $this->expectException(RegenerateThumbnailsException::class);
-            $this->expectExceptionCode(RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING);
-            $second->acquire();
+            try {
+                $second->acquire();
+                self::fail('A held lock must exclude another request.');
+            } catch (RegenerateThumbnailsException $e) {
+                self::assertSame(RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING, $e->getCode());
+                self::assertNull($e->getCancellableRunId());
+            }
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function testReservedRunIsDisclosedOnlyToItsOwnerStartingAnotherRun(): void
+    {
+        $storage = new ThumbnailRegenerationStorage($this->cache, $this->lockFactory);
+        $lock = $storage->acquire();
+        try {
+            $state = $storage->start('first', 1, [], []);
+            foreach ([1 => $state['runId'], 2 => null] as $employeeId => $expectedRunId) {
+                try {
+                    $storage->start('second', $employeeId, [], []);
+                    self::fail('An active reservation must prevent a new start.');
+                } catch (RegenerateThumbnailsException $e) {
+                    self::assertSame(RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING, $e->getCode());
+                    self::assertSame($expectedRunId, $e->getCancellableRunId());
+                }
+            }
+            try {
+                $storage->assertAvailable();
+                self::fail('Synchronous regeneration must respect the reservation.');
+            } catch (RegenerateThumbnailsException $e) {
+                self::assertSame(RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING, $e->getCode());
+                self::assertNull($e->getCancellableRunId());
+            }
+            self::assertSame($state, $storage->start('first', 1, [], []));
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function testCancellationChecksOwnerAndCannotCancelAReplacementRun(): void
+    {
+        $storage = new ThumbnailRegenerationStorage($this->cache, $this->lockFactory);
+        $lock = $storage->acquire();
+        try {
+            $first = $storage->start('first', 1, [], []);
+            try {
+                $storage->cancel($first['runId'], 2);
+                self::fail('Another employee must not cancel the run.');
+            } catch (RegenerateThumbnailsException $e) {
+                self::assertSame(RegenerateThumbnailsException::PROCESS_FORBIDDEN, $e->getCode());
+            }
+            self::assertSame($first, $storage->start('first', 1, [], []));
+            $cancelled = $storage->cancel($first['runId'], 1);
+            self::assertSame('cancelled', $cancelled['status']);
+            self::assertSame($cancelled, $storage->cancel($first['runId'], 1));
+            self::assertSame($cancelled, $storage->beginBatch($first['runId'], 1, [], 1));
+
+            $second = $storage->start('second', 1, [], []);
+            try {
+                $storage->cancel($first['runId'], 1);
+                self::fail('A stale confirmation must not cancel the replacement run.');
+            } catch (RegenerateThumbnailsException $e) {
+                self::assertSame(RegenerateThumbnailsException::PROCESS_NOT_FOUND, $e->getCode());
+            }
+            self::assertSame($second, $storage->start('second', 1, [], []));
         } finally {
             $lock->release();
         }

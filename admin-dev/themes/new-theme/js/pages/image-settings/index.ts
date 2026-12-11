@@ -76,6 +76,8 @@ $(() => {
     technicalError: $regenerateThumbnailsForm.data('technical-error'),
   });
   let confirming = false;
+  let cancellingPrevious = false;
+  let cancellableRunId: string | null = null;
   let $enabledControls: JQuery;
   const showStatus = (message: string, type: string): void => {
     $status.removeClass('d-none alert-info alert-success alert-warning alert-danger')
@@ -86,9 +88,13 @@ $(() => {
     $progressModal.find('.progress-details-text').text(phases[phase] ?? '');
   };
 
-  regenerator.on('started', () => {
+  regenerator.on('started', (cancelling = false) => {
+    cancellingPrevious = cancelling;
     $enabledControls = $regenerateThumbnailsForm.find(':input:enabled');
     $enabledControls.prop('disabled', true);
+    if (cancellingPrevious) {
+      return;
+    }
     $status.addClass('d-none').text('');
     $progressModal.find('.js-thumbnail-phase').text(phases.prepare);
     $bar.css('width', '0%').find('span').text('');
@@ -97,11 +103,17 @@ $(() => {
     $progressModal.modal('show');
   });
   regenerator.on('phaseStarted', (domain: string, phase: string) => {
+    if (cancellingPrevious) {
+      return;
+    }
     showPhase(domain, phase);
     $bar.css('width', '100%').addClass('progress-bar-animated')
       .removeAttr('aria-valuenow').find('span').text('');
   });
   regenerator.on('progress', (state: ThumbnailRegenerationState) => {
+    if (cancellingPrevious) {
+      return;
+    }
     showPhase(state.domain, state.phase);
     const percent = state.total > 0 ? Math.min(100, Math.max(0, (state.processed / state.total) * 100)) : 100;
     $bar.css('width', `${percent}%`)
@@ -114,6 +126,9 @@ $(() => {
     $bar.find('span').text(state.total > 0 ? `${state.processed}/${state.total}` : phases[state.phase]);
   });
   regenerator.on('stopping', () => {
+    if (cancellingPrevious) {
+      return;
+    }
     $stop.prop('disabled', true);
     showStatus($labels.data('stopping'), 'info');
   });
@@ -122,13 +137,61 @@ $(() => {
     ($regenerateThumbnailsForm.get(0) as HTMLFormElement).reset();
     $selectImage.trigger('change');
   });
-  regenerator.on('cancelled', () => showStatus($labels.data('cancelled'), 'warning'));
-  regenerator.on('failed', (message: string) => showStatus(message, 'danger'));
+  regenerator.on('cancelled', () => {
+    if (cancellingPrevious) {
+      window.showSuccessMessage($labels.data('cancelled'));
+    } else {
+      showStatus($labels.data('cancelled'), 'warning');
+    }
+  });
+  regenerator.on('failed', (message: string) => {
+    if (cancellingPrevious) {
+      window.showErrorMessage(message);
+    } else {
+      showStatus(message, 'danger');
+    }
+  });
+  regenerator.on('conflict', (runId: string) => {
+    confirming = true;
+    cancellableRunId = runId;
+  });
   regenerator.on('settled', () => {
     $enabledControls.prop('disabled', false);
+    if (cancellingPrevious) {
+      cancellingPrevious = false;
+      return;
+    }
     $bar.removeClass('progress-bar-animated');
     $stop.addClass('d-none');
     $close.removeClass('d-none');
+    if (cancellableRunId !== null) {
+      const runId = cancellableRunId;
+      cancellableRunId = null;
+      const hideProgress = (): void => { $progressModal.modal('hide'); };
+      $progressModal.one('hidden.bs.modal', () => {
+        $progressModal.off('shown.bs.modal', hideProgress);
+        let confirmed = false;
+        const modal = new ConfirmModal({
+          id: 'regeneration-cancel-confirm-modal',
+          confirmTitle: $regenerateThumbnailsForm.data('cancel-title'),
+          confirmMessage: $regenerateThumbnailsForm.data('cancel-message'),
+          closeButtonLabel: $regenerateThumbnailsForm.data('cancel-keep'),
+          confirmButtonLabel: $regenerateThumbnailsForm.data('cancel-apply'),
+          closable: true,
+          confirmCallback: () => { confirmed = true; },
+          closeCallback: () => {
+            confirming = false;
+            if (confirmed) {
+              void regenerator.cancel(runId);
+            }
+          },
+        });
+        modal.show();
+      });
+      // Bootstrap ignores hide while the opening transition is still running.
+      $progressModal.one('shown.bs.modal', hideProgress);
+      hideProgress();
+    }
   });
   $stop.on('click', () => regenerator.stop());
   $close.on('click', () => $progressModal.modal('hide'));

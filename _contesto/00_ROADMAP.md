@@ -2,6 +2,20 @@
 
 # Roadmap
 
+## Modalità operativa permanente
+
+Staging e commit sono riservati esclusivamente all'utente. Codex lascia le modifiche nel working tree senza staging, non crea commit e non effettua push, squash, rebase o amend. A ogni consegna propone un titolo di commit in italiano e si ferma per revisione. Test, build e verifiche funzionali solo su esplicita autorizzazione dell'utente. Questa disposizione sostituisce tutte le precedenti istruzioni sulla creazione automatica dei commit; le consegne sottostanti restano uno storico.
+
+## Correzione dell'interfaccia di annullamento precedente
+
+Nella prova BO successiva a `a8325c2cc108`, l'utente ha riscontrato la riapertura indesiderata del progresso dopo Stop nella conferma. Corretto il rendering mediante il parametro `cancelling` esistente: form disabilitato durante cancel, nessuna apertura/aggiornamento della modale, notifiche native di esito, ripristino del form dopo successo/errore, nessun riavvio. Eventi iniziali di cancel spostati nel `try`; backend e arresto ordinario invariati. Test frontend adeguati e sola revisione statica; verifiche dell'utente pendenti nel piano. Modifiche lasciate senza staging né commit, senza avanzare nella roadmap.
+
+## Annullamento di una precedente esecuzione — 11 dicembre 2026
+
+Durante la prova BO l'utente ha riscontrato che, dopo un refresh, un nuovo avvio restituisce `Another thumbnail regeneration is already running.` e non offre più l'annullamento della prenotazione precedente. Soluzione approvata implementata: conflitto di avvio con `cancellableRunId` opzionale, identificato sotto lock soltanto per il proprietario; `ConfirmModal` e cancel/CQRS esistenti riutilizzati, nessun riavvio automatico. Lock fisico occupato: conflitto generico, limite accettato.
+
+Test storage, controller e frontend aggiornati e revisionati staticamente; nessun test, build o verifica funzionale eseguiti da Codex. Comandi e prove ancora da effettuare nella sezione dedicata di `03_IMPLEMENTATION_PLAN.md`. Questa consegna non avvia ulteriori attività degli step 7–8; attendere gli esiti dell'utente.
+
 ## Obiettivo
 
 Preparare una PR per `develop` che suddivida la rigenerazione delle miniature BO in batch AJAX sequenziali, con avanzamento e interruzione, preservando eliminazione preventiva, CQRS sincrono e CLI.
@@ -49,7 +63,7 @@ Dettagli e limiti sono negli altri documenti: non duplicarli qui.
 
 ## Prossimo passo
 
-**Revisione dell'utente e riesecuzione dei due file di test aggiornati**, poi compilazione asset, pulizia cache e prove BO, sincrone/CLI e prestazionali. Ulteriore validazione dello step 7 solo con nuova autorizzazione; step 8 non avviato.
+**Revisione dell'utente della correzione UI**, esecuzione del test frontend aggiornato, build e prova BO secondo la nuova consegna nel piano. Staging e commit esclusivamente dell'utente. Le verifiche pregresse ancora pendenti restano documentate, senza avviare altre attività dello step 7; step 8 non avviato.
 
 ## Manutenzione
 

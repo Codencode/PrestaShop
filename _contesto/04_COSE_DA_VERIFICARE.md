@@ -1,7 +1,7 @@
 // TODO <cnc> ##### RIGENERAZIONE IMMAGINI BATCH ##### <<<<<<<<<<<<<<<<<<<<<<<<<<<< COSE DA VERIFICARE >>>>>>>>>>>>>>>>>>>>>>>>>>>>
-- Se aggiorno la pagina mentre c'è una sincro in corso e riprovo mi appare questo messaggio: `Another thumbnail regeneration is already running.`
-Potremmo pensare ad un modo per resettarlo?
+- Refresh durante un run batch e nuovo avvio: riscontrato nel BO il messaggio `Another thumbnail regeneration is already running.` senza più possibilità di annullare la prenotazione precedente. Soluzione approvata implementata: conflitto con `cancellableRunId` solo per il proprietario identificato sotto lock, conferma e cancel esistenti; nessun reset del lock o riavvio automatico. Test aggiornati e sola revisione statica; prove dell'utente ancora da effettuare come indicato nel piano. Durante un batch fisicamente occupato, oppure un sincrono/CLI, resta il conflitto generico senza possibilità di annullamento.
 - il `lock` viene salvato in `var/cache/thumbnail_regeneration`
+- Prova BO dopo `a8325c2cc108`: Stop nella conferma riapre indebitamente il progresso. Correzione UI applicata, da verificare dall'utente: nessuna riapertura/aggiornamento, form disabilitato durante cancel e ripristinato in ogni esito, notifiche native, successo solo su conferma server. Arresto ordinario invariato; dettagli e comandi nel piano. Nessun test/build eseguito; modifiche senza staging/commit, ora riservati esclusivamente all'utente.
 
 - Potremmo evitare che si possa chiudere la pagina, mi pare che ci sia qualcosa che mostra un avviso in JS
 - devo capire i vari step mostrati durante la rigenerazione

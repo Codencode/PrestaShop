@@ -404,7 +404,16 @@ class ImageSettingsController extends PrestaShopAdminController
             $code = $e->getCode();
             $logger->error('Thumbnail regeneration request failed.', ['exception' => $e]);
 
-            return new JsonResponse(['status' => 'failed', 'errorCode' => $code, 'errors' => [$this->thumbnailErrorMessage($code)]], $this->thumbnailErrorStatus($code));
+            $response = ['status' => 'failed', 'errorCode' => $code, 'errors' => [$this->thumbnailErrorMessage($code)]];
+            if (
+                $command instanceof StartThumbnailRegenerationCommand
+                && $code === RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING
+                && $e->getCancellableRunId() !== null
+            ) {
+                $response['cancellableRunId'] = $e->getCancellableRunId();
+            }
+
+            return new JsonResponse($response, $this->thumbnailErrorStatus($code));
         } catch (Throwable $e) {
             $logger->error('Unexpected thumbnail regeneration error.', ['exception' => $e]);
 

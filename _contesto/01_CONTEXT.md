@@ -1,5 +1,17 @@
 # Contesto della PR: rigenerazione delle miniature in batch
 
+## Modalità operativa permanente — precedenza sulle indicazioni storiche
+
+Da questa consegna, staging e creazione dei commit sono esclusivamente dell'utente. Codex lascia le modifiche nel working tree, senza staging o commit, e non effettua push, squash, rebase o amend. Suggerisce un titolo di commit in italiano, consegna comandi e verifiche e si ferma per revisione. Non esegue test, build o verifiche funzionali salvo esplicita autorizzazione dell'utente. Questa disposizione sostituisce tutte le precedenti autorizzazioni/istruzioni di commit automatici riportate nei documenti, che rimangono soltanto come storico.
+
+Correzione approvata dopo la prova BO di `a8325c2cc108`: l'annullamento del run precedente deve usare notifiche native, senza aprire/aggiornare il progresso. Riutilizzato `cancelling`, form disabilitato fino all'esito e poi ripristinato; successo soltanto dopo conferma server per il run esatto. Eventi iniziali di cancel nel `try`, nessuna nuova astrazione o modifica backend. Comportamento dell'arresto durante una rigenerazione invariato. Test frontend aggiornati ma non eseguiti; build e verifica BO ancora dell'utente.
+
+## Recupero dell'annullamento dopo refresh — decisione approvata
+
+L'11 dicembre 2026 l'utente ha segnalato durante una prova BO la perdita della possibilità di annullare il run dopo il refresh: la prenotazione resta correttamente attiva e il nuovo avvio restituisce conflitto. Implementata l'estensione opzionale `cancellableRunId` del solo conflitto di avvio, per un run batch attivo dello stesso impiegato identificato sotto lock. Conferma tramite `ConfirmModal`, annullamento mediante endpoint e CQRS esistenti, nuova verifica di run/proprietario sul server. Modifiche alle immagini conservate; successivo avvio esclusivamente manuale.
+
+Accettato il limite del lock fisico occupato: nessuna lettura dello stato senza lock, nessuna conferma disponibile in quel momento e nessun retry automatico. Anche il cancel può trovare un batch nel frattempo iniziato e fallire con 409. Nessun reset del lock, heartbeat, storage browser o persistenza aggiuntiva. Proprietà, permessi, demo, CSRF, scadenze e protezione dai run sostituiti conservati. Test mirati aggiornati, soltanto revisione statica; verifiche dell'utente ancora pendenti nel piano. Nessuna ulteriore attività della roadmap autorizzata in questa consegna.
+
 ## Riferimento e stato
 
 - Repository: `D:/cms/Prestashop/_Github/PrestaShop-dev`.
@@ -152,6 +164,6 @@ Riferimenti alle evidenze e ai limiti sono nella sezione 8 dell'analisi tecnica.
 
 Questi file sono temporanei, devono rimanere aggiornati e non devono entrare nella PR definitiva. Non modificare `.gitignore` o `.git/info/exclude` per nasconderli. Rimuovere `_contesto/` solo come ultima attività, dopo le verifiche e prima della preparazione definitiva della PR.
 
-Il consolidamento degli step 2–4 è concluso (`3bf89c19efd`), con esiti automatici registrati dall'output dell'utente. La nuova richiesta autorizza step 5–6, in ordine e con commit separati; poi fermarsi. Nessun push, squash, rebase o amend; nessuna modifica alle dipendenze/lockfile, esecuzione autonoma di test, build o verifica funzionale.
+Il consolidamento degli step 2–4 è concluso (`3bf89c19efd`), con esiti automatici registrati dall'output dell'utente. L'autorizzazione storica degli step 5–6 con commit separati è stata eseguita; non autorizza nuovi commit automatici. Ora staging e commit sono esclusivamente dell'utente. Nessun push, squash, rebase o amend; nessuna modifica alle dipendenze/lockfile o esecuzione autonoma di test, build o verifica funzionale.
 
 Stato della consegna: primitive, guardia sincrona e storage collegati da `ThumbnailRegenerationProcessor`; selezione, fingerprint, cursori e fasi implementati. Contesto server esplicito, nessun filtro shop alle immagini. Risultati esposti tramite CQRS/HTTP con errori localizzati e dettagli nei log; modale e client collegati. Test automatici mirati precedenti superati dall'utente; processore e frontend ora aggiornati da rieseguire; da completare build/cache e verifiche funzionali/manuali, prestazionali e finali. I riferimenti a test non eseguiti nelle consegne descrivono lo stato di allora, aggiornato dagli esiti successivi nel piano. Decisioni progettuali invariate; nessun avvio dello step 7.
