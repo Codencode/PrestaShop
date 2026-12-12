@@ -1,5 +1,7 @@
 # Analisi tecnica
 
+**Raccordo del 12 dicembre 2026:** questo documento conserva le analisi e le decisioni precedenti. La [review indipendente](06_CODE_REVIEW_2026-12-12.md), riferita all'intera PR fino a `fab052f6d4d2625b55c9ce486865af199b1e6a28`, distingue l'arresto storico fra fasi dall'interruzione anticipata per immagine del nuovo batch e approva quattro interventi ancora da implementare. Le precedenti valutazioni positive restano storiche; non descrivono una correzione già avvenuta. Test e validazione restano esclusivamente nel documento 04.
+
 Checklist, coperture, comandi ed esiti sono mantenuti esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md). Qui restano evidenze del sorgente, motivazioni, decisioni e limiti tecnici; i riferimenti alla base storica non descrivono lo stato attuale delle verifiche.
 
 ## Reset della modale e avviso prima dell'abbandono

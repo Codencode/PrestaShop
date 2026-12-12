@@ -1,6 +1,8 @@
 # Piano di implementazione
 
-Questo documento organizza l'implementazione e i contratti. Checklist, coperture, comandi, esiti e condizioni di chiusura sono mantenuti soltanto in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md). Funzionamento per PR/reviewer in [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md).
+**Aggiornamento del 12 dicembre 2026:** questo piano conserva la sequenza storica. I quattro interventi successivi approvati, ma non implementati, sono descritti in [06_CODE_REVIEW_2026-12-12.md](06_CODE_REVIEW_2026-12-12.md), inclusi i vincoli dell'estrazione del controller. La checklist di implementazione resta nel documento 06; quella di validazione resta soltanto nel documento 04. L'attività corrente è esclusivamente documentale; step 7 aperto e step 8 non avviato.
+
+Questo documento organizza l'implementazione e i contratti. Checklist di validazione, coperture, comandi, esiti e condizioni di chiusura sono mantenuti soltanto in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md). Funzionamento per PR/reviewer in [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md).
 
 ## Modalità operativa permanente
 
@@ -22,13 +24,13 @@ Per dominio mantenere cancellazione opzionale completa, generazione, watermark p
 - **Correzioni dopo revisione globale (`6711eb02885`):** `phaseStarted` dopo l'avvio AJAX al cambio dominio/fase e nessun contatore ereditato; lingua predefinita riutilizzata nel batch placeholder. Regex lasciate invariate; demo sincrono fuori scope.
 - **Run precedente (`9ac096b4374`, richiesta originaria riferita ad `a8325c2cc108`):** eccezione retrocompatibile con metadato opzionale, `assertAvailable(?int $employeeId = null)`, conflitto start con ID del solo proprietario sotto lock; conferma e cancel esistenti. Separazione UI tramite `cancelling`, notifiche native e nessuna riapertura del progresso o ripartenza automatica.
 - **Reset/beforeunload (`567975e7871`):** riuso di `showPhase()` senza dominio per entrambe le etichette; ripristino barra/contatori/ARIA/messaggi/pulsanti prima dell'apertura; handler locale da `started` a `settled`, preservando altri listener. `started` di start nel `try`, come cancel. Nessuna nuova classe, utility o evento.
-- **Refactoring approvato:** UI trasferita senza variazioni in `thumbnail-regeneration-ui.ts`, con una sola funzione richiamata dall'entry point dopo la grid. Documentati eventi, strutture degli array, valori sentinella e controlli temporali nei cinque interventi di `05_REFACTORING.md`; nessuna modifica al protocollo o alla pipeline PHP.
+- **Refactoring approvato:** UI trasferita senza variazioni in `thumbnail-regeneration-ui.ts`, con una sola funzione richiamata dall'entry point dopo la grid. Documentati eventi, strutture degli array, valori sentinella e controlli temporali nei cinque interventi di `05_REFACTORING_2026-12-11.md`; nessuna modifica al protocollo o alla pipeline PHP.
 
 Ogni ulteriore cambiamento richiede una ragione funzionale concreta: applicare KISS, DRY, YAGNI, convenzioni upstream e nessun refactoring accessorio. I limiti dei batch, della persistenza e del browser sono nell'analisi e nel riferimento funzionale.
 
 ## Sequenza delle attività
 
-**Nove semplificazioni approvate — gruppo frontend implementato:** ciclo delle conferme condiviso, callback `settled` ridotta, aggiornamento barra e lookup DOM concentrati, filtro senza `else` e commenti ovvi rimossi; normalizzazione comune dei messaggi e tabella unica dei tre casi di errore dei listener. Ordine degli eventi e transizioni conservato. Autorizzazione limitata ai tre commit in `01_CONTEXT.md`; stato e verifiche in `04_TEST_E_VERIFICHE.md` e `05_REFACTORING.md`.
+**Nove semplificazioni approvate — gruppo frontend implementato:** ciclo delle conferme condiviso, callback `settled` ridotta, aggiornamento barra e lookup DOM concentrati, filtro senza `else` e commenti ovvi rimossi; normalizzazione comune dei messaggi e tabella unica dei tre casi di errore dei listener. Ordine degli eventi e transizioni conservato. Autorizzazione limitata ai tre commit in `01_CONTEXT.md`; stato e verifiche in `04_TEST_E_VERIFICHE.md` e `05_REFACTORING_2026-12-11.md`.
 
 **Nove semplificazioni approvate — gruppo backend implementato:** classificazione condivisa delle fasi SQL, nome `phaseFinished`, `failAndThrow(): never` con priorità degli errori di storage, guardie iniziali nelle primitive prodotto/watermark e alias directory rimosso. Firme pubbliche, checkpoint, replay e timeout conservati; nessuna nuova classe o dipendenza.
 

@@ -2,6 +2,16 @@
 
 # Refactoring
 
+## Data e stato del documento storico
+
+- **Data della revisione:** 11 dicembre 2026, verificata tramite date autore e committer della cronologia Git del documento (fuso Europe/Rome).
+- **Base:** `61a8cbef88aaecd49b7317a0add100785577ebf5`, destinazione `develop`.
+- **Commit di riferimento:** `226a7ebac640e20985a6bb710bb081ac15ba5aab` (prima documentazione della revisione, 11 dicembre); `c1a4b3ae88f719fe101aa6e1ebf5673485f37a5d` (prima implementazione); `2d5cfa29dcf72511dfc55e51317345d6547472b3` (ulteriore revisione); `e09420e0503d3d4a921683ccf9650905ff3060a6`, `e4ea6e193bda16ce928230598f5f76fb81ea0274` e `fab052f6d4d2625b55c9ce486865af199b1e6a28` (tre gruppi implementati).
+- **Stato della revisione:** conclusa; analisi, decisioni e osservazioni dell'11 dicembre conservate integralmente sotto come storico. Non costituiscono garanzia di correttezza né sostituiscono la [review indipendente del 12 dicembre](06_CODE_REVIEW_2026-12-12.md).
+- **Stato dell'implementazione:** i cinque interventi iniziali e i nove successivi qui descritti sono implementati; i quattro interventi della nuova review sono approvati ma non implementati.
+- **Stato della validazione:** validazione finale non conclusa; stato operativo, comandi ed esiti esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md). Step 7 aperto; step 8 non avviato.
+- **Riorganizzazione documentale:** 12 dicembre 2026; rinomina senza rimozione dello storico.
+
 Proposte dalla revisione qualitativa dei 32 file sorgente e test del branch
 rispetto alla base `61a8cbef88aaecd49b7317a0add100785577ebf5`.
 Interventi circoscritti per migliorare manutenibilità e comprensione dei contratti,
