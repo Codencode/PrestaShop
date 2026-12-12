@@ -18,7 +18,8 @@ Leggere nell'ordine:
 6. [05_REFACTORING_2026-12-11.md](05_REFACTORING_2026-12-11.md): storico della revisione e degli interventi implementati l'11 dicembre.
 7. [06_CODE_REVIEW_2026-12-12.md](06_CODE_REVIEW_2026-12-12.md): review indipendente completa e quattro interventi approvati, con stato di implementazione aggiornato.
 8. [07_READABILITY_REVIEW_2026-12-12.md](07_READABILITY_REVIEW_2026-12-12.md): nove interventi approvati e implementati di sola leggibilità e documentazione interna.
-9. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale aggiornato all'implementazione effettiva.
+9. [98_FLUSSO_ESECUZIONE.md](98_FLUSSO_ESECUZIONE.md): mappa tecnica delle chiamate frontend, HTTP/CQRS, batch, storage e primitive condivise.
+10. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale aggiornato all'implementazione effettiva.
 
 Leggere le istruzioni applicabili del repository e controllare branch, HEAD e working tree prima di riprendere. Root: `D:/cms/Prestashop/_Github/PrestaShop-dev`; branch di sviluppo `improvement/batch-thumbnail-regeneration`. Base sorgente e riferimenti storici negli altri documenti.
 

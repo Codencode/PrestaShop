@@ -2,6 +2,8 @@
 
 Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale e aggiornato il 12 dicembre 2026 per I1–I4 (I3 e I4 aggiungono soltanto copertura automatica, senza cambiare la produzione). Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
 
+La mappa tecnica delle chiamate e dei componenti è in [98_FLUSSO_ESECUZIONE.md](98_FLUSSO_ESECUZIONE.md).
+
 ## Funzionamento generale
 
 Dal Back Office si scelgono l'entità, i tipi immagine e l'eventuale eliminazione delle miniature precedenti. Dopo la conferma, il server prenota un'esecuzione identificata da un `runId` e associata all'impiegato; l'avvio non elabora immagini. Il browser invia poi richieste AJAX sequenziali, una alla volta: ciascuna elabora un batch di una sola fase e riceve dal server il progresso e la fase successiva.
