@@ -8,15 +8,25 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Adapter\Image;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor;
 use PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationStorage;
+use PrestaShop\PrestaShop\Adapter\ImageThumbnailsRegenerator;
+use PrestaShop\PrestaShop\Adapter\Product\Image\Repository\ProductImageRepository;
+use PrestaShop\PrestaShop\Core\Domain\Configuration\ShopConfigurationInterface;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsException;
+use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
+use PrestaShop\PrestaShop\Core\Language\LanguageRepositoryInterface;
+use PrestaShopBundle\Entity\Repository\ImageTypeRepository;
+use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\Store\FlockStore;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class ThumbnailRegenerationStorageTest extends TestCase
 {
@@ -216,5 +226,97 @@ class ThumbnailRegenerationStorageTest extends TestCase
         } finally {
             $lock->release();
         }
+    }
+
+    #[DataProvider('provideCheckpointCompletions')]
+    public function testFailedCompletionKeepsMarkerAndDoesNotReplayImageEffects(bool $terminal): void
+    {
+        $regenerator = $this->createMock(ImageThumbnailsRegenerator::class);
+        $images = $this->createMock(ProductImageRepository::class);
+        $types = $this->createMock(ImageTypeRepository::class);
+        $types->method('findBy')->willReturn([]);
+        $languages = $this->createMock(LanguageRepositoryInterface::class);
+        $languages->method('findAll')->willReturn([]);
+        $configuration = $this->createMock(ShopConfigurationInterface::class);
+        $configuration->method('get')->willReturn(null);
+        $translator = $this->createMock(TranslatorInterface::class);
+        $effects = [];
+        $regenerator->expects(self::once())->method('getOriginalImageNames')
+            ->willReturn($terminal ? ['1.jpg'] : ['1.jpg', '2.jpg']);
+        $regenerator->expects(self::once())->method('regenerateImage')
+            ->willReturnCallback(static function (string $directory, string $name) use (&$effects): array {
+                $effects[] = $name;
+
+                return [];
+            });
+
+        $failedCompletion = false;
+        $failingCache = $this->createMock(CacheItemPoolInterface::class);
+        $failingCache->method('getItem')->willReturnCallback(fn (string $key): CacheItemInterface => $this->cache->getItem($key));
+        $failingCache->method('clear')->willReturnCallback(fn (): bool => $this->cache->clear());
+        $failingCache->method('deleteItems')->willReturnCallback(fn (array $keys): bool => $this->cache->deleteItems($keys));
+        $failingCache->method('save')->willReturnCallback(function (CacheItemInterface $item) use (&$failedCompletion, $terminal): bool {
+            $value = $item->get();
+            if ($item->getKey() === 'state' && $value['sequence'] === 2 && !$value['inProgress']) {
+                self::assertSame($terminal ? 'finished' : 'running', $value['status']);
+                $failedCompletion = true;
+
+                return false;
+            }
+
+            return $this->cache->save($item);
+        });
+        $newProcessor = static fn (ThumbnailRegenerationStorage $storage): ThumbnailRegenerationProcessor => new ThumbnailRegenerationProcessor(
+            $storage,
+            $regenerator,
+            $images,
+            $types,
+            $languages,
+            $configuration,
+            $translator,
+        );
+        $processor = $newProcessor(new ThumbnailRegenerationStorage($failingCache, $this->lockFactory));
+        $constraint = ShopConstraint::allShops();
+        $run = $processor->start('checkpoint', 1, 'categories', 0, false, $constraint, 1);
+        $confirmed = $processor->runBatch($run['runId'], 1, 1, 1, $constraint, 1);
+        self::assertSame('running', $confirmed['status']);
+
+        try {
+            $processor->runBatch($run['runId'], 1, 2, 1, $constraint, 1);
+            self::fail('A failed completion must not return a successful checkpoint.');
+        } catch (RegenerateThumbnailsException $e) {
+            self::assertSame(RegenerateThumbnailsException::STATE_STORAGE_ERROR, $e->getCode());
+        }
+
+        self::assertTrue($failedCompletion);
+        self::assertSame(['1.jpg'], $effects);
+        $persisted = $this->cache->getItem('state')->get();
+        self::assertTrue($persisted['inProgress']);
+        self::assertSame(2, $persisted['sequence']);
+        self::assertSame('running', $persisted['status']);
+        self::assertSame(0, $persisted['progress']['processed']);
+        self::assertSame($confirmed, $persisted['result']);
+        self::assertSame(!$terminal, $this->cache->hasItem('originals'));
+        self::assertSame(!$terminal, $this->cache->hasItem('thumbnails'));
+
+        $processor = $newProcessor(new ThumbnailRegenerationStorage($this->cache, new LockFactory(new FlockStore($this->directory . '/locks'))));
+        try {
+            $processor->runBatch($run['runId'], 1, 2, 1, $constraint, 1);
+            self::fail('A fresh request must reject the uncertain batch instead of replaying images.');
+        } catch (RegenerateThumbnailsException $e) {
+            self::assertSame(RegenerateThumbnailsException::PROCESS_INTERRUPTED, $e->getCode());
+        }
+        $failed = $processor->runBatch($run['runId'], 1, 2, 1, $constraint, 1);
+        self::assertSame('failed', $failed['status']);
+        self::assertSame(RegenerateThumbnailsException::PROCESS_INTERRUPTED, $failed['errorCode']);
+        self::assertSame(0, $failed['batchCount']);
+        self::assertSame(0, $failed['processed']);
+        self::assertSame(['1.jpg'], $effects);
+    }
+
+    public static function provideCheckpointCompletions(): iterable
+    {
+        yield 'intermediate checkpoint' => [false];
+        yield 'terminal checkpoint after list cleanup' => [true];
     }
 }
