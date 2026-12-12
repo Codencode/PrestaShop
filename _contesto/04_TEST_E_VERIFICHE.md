@@ -10,6 +10,35 @@ Unica fonte per checklist, comandi, coperture ed esiti. Principi di testing in [
 
 - [ ] **N — Chiusura step 7:** le verifiche N operative della precedente sessione finale restano confermate sulla versione allora eseguita. Le correzioni di conformità, i relativi controlli automatici autorizzati, le riesecuzioni dei due test modificati e la build successiva risultano completati, secondo gli esiti distinti sotto. Rimangono da chiarire le condizioni C prive di conferma e da concordare il trattamento dei limiti ambientali documentati; la chiusura resta riservata all'utente e non viene effettuata con questo aggiornamento. La rimozione di `_contesto/` appartiene allo step 8, non avviato.
 
+## Revisione tecnica finale indipendente — 12 dicembre 2026
+
+**Riferimenti e perimetro:** intero diff dalla base `61a8cbef88aaecd49b7317a0add100785577ebf5` all'HEAD analizzato `e716c0d82f0a5383e376fa0eafcce7a9a9afbffb`: **27 file di produzione e 3.092 righe di diff**, oltre alla documentazione temporanea. Nuovi file considerati integralmente; nei file preesistenti esaminate le modifiche della PR e il contesto necessario. Test considerati soltanto rispetto a eventuali problemi concreti, senza una nuova revisione qualitativa.
+
+**Esito positivo:** non sono emersi ulteriori difetti concreti che richiedano modifiche al codice prima della revisione dei maintainer. **Sviluppo, refactoring e revisione tecnica del codice sono conclusi.**
+
+| Area | Riscontro statico conclusivo |
+|---|---|
+| Retrocompatibilità | Conservati firme pubbliche preesistenti, comando CQRS completo, CLI e rotte originali; storage opzionale compatibile con le precedenti costruzioni dell'handler. |
+| Sicurezza | Confermati autorizzazioni, contesto `AdminImages`, CSRF, demo e validazione degli input; identità e contesto ricavati dal server, dettagli tecnici separati dai messaggi pubblici AJAX. |
+| Concorrenza e checkpoint | Lock mantenuto durante stato ed effetti, marker preventivo, duplicati completati senza riesecuzione e propagazione del fallimento del checkpoint finale senza replay automatico degli effetti incerti. |
+| Generazione e transizioni | Prosecuzione dopo errori recuperabili anche fra batch, diagnostica limitata e fallimento a fine generazione prima delle fasi successive; checkpoint distinto dal progresso del dominio/fase seguente. |
+| Immagini, formati e hook | Preservati selezione dei file, formati, fitment, generazione dei mancanti, fallback dei placeholder e modalità del watermark; resize e relativo hook affidati al core. |
+| Prestazioni e risorse | Query prodotti tramite cursore e massimo iniziale, senza offset crescente; un solo run e liste del dominio corrente, cleanup e rilascio del lock nei percorsi previsti. Nessuna nuova criticità concreta individuata; nessun benchmark effettuato. |
+| Multistore | Contesto e fingerprint controllati prima dei nuovi batch, file condivisi senza filtro shop e cancel consentito al proprietario dopo cambio contesto. Esito limitato all'analisi statica, non alla prova multistore reale. |
+| Traduzioni e compatibilità PHP | Messaggi pubblici tramite traduzioni native e chiamate letterali estraibili; nessuna incompatibilità concreta individuata con PHP 8.1 o con le API locali richiamate. Soppressioni ESLint circoscritte e motivate dai vincoli del flusso. |
+| Integrità del codice | Nessun residuo accidentale di debug, dipendenza aggiuntiva o modifica estranea individuato nei sorgenti. |
+| Documentazione finale | I documenti [98](98_FLUSSO_ESECUZIONE.md) e [99](99_FUNZIONAMENTO_RIGENERAZIONE.md) risultano coerenti con chiamate, responsabilità, transizioni, dati scambiati e limiti dell'implementazione definitiva. |
+
+**Natura e limiti dell'esito:** revisione esclusivamente statica; non costituisce una nuova validazione runtime e non aggiunge esecuzioni ai risultati già registrati. Nessun test, build o controllo di conformità rieseguito; CI e discussioni remote non verificate.
+
+**Distinzioni mantenute:**
+
+- **Limiti progettuali già approvati:** restano quelli dell'analisi e del documento 99, compresi budget cooperativo, costo delle liste/preparazione, assenza di rollback e ripresa automatica, coordinamento locale e modifiche esterne escluse dal lock. Non sono nuovi difetti né nuove attività di sviluppo. L'asimmetria demo del percorso sincrono è preesistente.
+- **Verifiche condizionali:** restano esclusivamente le C della sezione «Verifiche condizionali o facoltative» e la pulizia cache condizionale in «Build e asset»; nessuna checkbox duplicata o automaticamente chiusa da questa revisione. Le F restano facoltative.
+- **Impedimenti ambientali:** restano il controllo TypeScript non conclusivo, il Container Lint interrotto dall'errore Monolog e l'assenza di `yamllint`, con le evidenze e i limiti già registrati sotto; non sono attribuiti alla PR senza dimostrazione e richiedono accettazione esplicita, non una dichiarazione di superamento.
+
+**Stato operativo:** step 7 aperto soltanto per definire applicabilità ed esiti o accettazione dei limiti delle C e per l'accettazione dei limiti ambientali. Nessuna nuova riesecuzione indiscriminata o revisione generale richiesta. Chiusura riservata all'utente; step 8 non avviato.
+
 ## Controlli preventivi di conformità e correzioni — 12 dicembre 2026
 
 **Riferimenti:** base dell'intera PR `61a8cbef88aaecd49b7317a0add100785577ebf5`; HEAD della prima esecuzione e prima delle correzioni `1145c9315c12e99230f92948eca37791f4ce9324`. Prima esecuzione su working tree pulito; seconda esecuzione sul working tree contenente le sole correzioni approvate. Nessuna baseline o configurazione globale modificata, nessun test funzionale o build eseguito da Codex. Step 7 aperto; step 8 non avviato.

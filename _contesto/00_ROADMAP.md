@@ -50,6 +50,8 @@ Restano le decisioni di semplicità: nessun reset del lock, heartbeat, retry, ri
 
 Il 12 dicembre è stata completata la review indipendente dell'intera PR fino a `fab052f6d4d2625b55c9ce486865af199b1e6a28`. I quattro interventi approvati sono registrati nel documento 06. Dopo la riorganizzazione documentale, l'utente ha autorizzato la loro implementazione sequenziale con quattro commit dedicati, senza test/build/prove funzionali; eccezione limitata descritta nel documento 01. L’implementazione I1–I4 è conclusa fino a `94c6ec3a6f2`; le conclusioni della review restano storiche e i rilievi sono stati affrontati. Per la validazione vale esclusivamente il documento 04, comprese le integrazioni della nuova review. Step 7 aperto; step 8 non avviato.
 
+**Stato corrente dopo la revisione tecnica finale indipendente:** sviluppo, refactoring e revisione tecnica del codice conclusi. Esito e perimetro dell'ultima revisione registrati esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md), sezione «Revisione tecnica finale indipendente — 12 dicembre 2026». Lo step 7 resta aperto soltanto per le verifiche condizionali applicabili e l'accettazione dei limiti ambientali; nessuna nuova attività generale sul codice prevista. Step 8 non avviato.
+
 L'utente aggiorna la checklist centrale con gli esiti e decide la chiusura dello step 7 secondo i criteri lì indicati; non riaprire automaticamente verifiche già sufficienti. Non duplicare stato, comandi o risultati in questa roadmap o negli altri documenti. Aggiornare decisioni e descrizioni tecniche soltanto quando cambiano.
 
 Non escludere `_contesto/` tramite Git; la sua rimozione resta l'ultima attività dello step 8.
