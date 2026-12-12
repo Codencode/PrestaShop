@@ -158,7 +158,7 @@ class ImageThumbnailsRegenerator
      *
      * @param ImageType[] $type
      *
-     * @return false|string[] False for a missing directory; otherwise errors (empty on success), or ['timeout'].
+     * @return false|string[] false for a missing directory; otherwise errors (empty on success), or ['timeout']
      */
     public function regenerateNewImages(string $dir, array $type, bool $productsImages = false): bool|array
     {
@@ -200,7 +200,7 @@ class ImageThumbnailsRegenerator
      * @param ImageType[] $types
      * @param string[]|null $configuredImageFormats
      *
-     * @return string[] Errors (empty on success), or ['timeout'] when the check expires.
+     * @return string[] errors (empty on success), or ['timeout'] when the check expires
      */
     public function regenerateImage(
         string $dir,
@@ -322,7 +322,7 @@ class ImageThumbnailsRegenerator
     }
 
     /**
-     * @param ImageType[]|null $formats Image types passed to watermark modules, not file extensions.
+     * @param ImageType[]|null $formats image types passed to watermark modules, not file extensions
      *
      * @return true|'timeout'
      */
@@ -345,7 +345,7 @@ class ImageThumbnailsRegenerator
      * When enabled, this primitive checks the synchronous timeout after each module.
      *
      * @param array<array{name: string}> $modules
-     * @param ImageType[]|null $formats Image types passed to modules, not file extensions.
+     * @param ImageType[]|null $formats image types passed to modules, not file extensions
      *
      * @return true|'timeout'
      */

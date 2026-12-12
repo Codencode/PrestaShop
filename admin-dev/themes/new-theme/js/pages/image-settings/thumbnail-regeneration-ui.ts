@@ -59,6 +59,7 @@ export default function initThumbnailRegenerationUI(): void {
   const beforeUnload = (event: BeforeUnloadEvent): void => {
     event.preventDefault();
     // Legacy compatibility; the browser supplies the displayed message.
+    // eslint-disable-next-line no-param-reassign
     event.returnValue = ' ';
   };
 
@@ -228,7 +229,7 @@ export default function initThumbnailRegenerationUI(): void {
       confirmMessage: $regenerateThumbnailsForm.data('cancel-message'),
       closeButtonLabel: $regenerateThumbnailsForm.data('cancel-keep'),
       confirmButtonLabel: $regenerateThumbnailsForm.data('cancel-apply'),
-    }, () => { void regenerator.cancel(runId); }));
+    }, () => { regenerator.cancel(runId); }));
   });
 
   $stop.on('click', () => regenerator.stop());
@@ -251,6 +252,6 @@ export default function initThumbnailRegenerationUI(): void {
       confirmMessage: $regenerateThumbnailsButton.data('confirm-message'),
       closeButtonLabel: $regenerateThumbnailsButton.data('confirm-cancel'),
       confirmButtonLabel: $regenerateThumbnailsButton.data('confirm-apply'),
-    }, () => { void regenerator.start($regenerateThumbnailsForm.serializeArray()); });
+    }, () => { regenerator.start($regenerateThumbnailsForm.serializeArray()); });
   });
 }

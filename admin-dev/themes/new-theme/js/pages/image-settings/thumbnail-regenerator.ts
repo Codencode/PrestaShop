@@ -90,6 +90,8 @@ export default class ThumbnailRegenerator extends EventEmitter {
 
       while (state.status === 'running') {
         if (this.stopRequested) {
+          // Wait for cancellation before reporting the terminal state.
+          // eslint-disable-next-line no-await-in-loop
           state = await this.request(this.options.cancelUrl, [
             {name: 'runId', value: state.runId},
           ]);
@@ -119,6 +121,8 @@ export default class ThumbnailRegenerator extends EventEmitter {
           this.emit('phaseStarted', state.nextDomain, state.nextPhase);
         }
 
+        // Each batch depends on the checkpoint returned by the previous request.
+        // eslint-disable-next-line no-await-in-loop
         state = await response;
         calculator.markImportEnd();
         this.emit('progress', state);

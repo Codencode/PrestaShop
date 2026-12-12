@@ -2,14 +2,27 @@
  * For the full copyright and license information, please view the
  * docs/licenses/LICENSE.txt file that was distributed with this source code.
  */
+/* eslint-env mocha */
+/* global globalThis:readonly */
+
 import {expect} from 'chai';
 import ThumbnailRegenerator from '../../../js/pages/image-settings/thumbnail-regenerator';
 import ImportBatchSizeCalculator from '../../../js/pages/import-data/ImportBatchSizeCalculator';
 
 const state = (values = {}) => ({
-  runId: 'a'.repeat(32), sequence: 0, status: 'running',
-  domain: 'products', phase: 'generate', nextDomain: 'products', nextPhase: 'generate',
-  processed: 0, total: 3, batchCount: 0, phaseFinished: false, errors: [], ...values,
+  runId: 'a'.repeat(32),
+  sequence: 0,
+  status: 'running',
+  domain: 'products',
+  phase: 'generate',
+  nextDomain: 'products',
+  nextPhase: 'generate',
+  processed: 0,
+  total: 3,
+  batchCount: 0,
+  phaseFinished: false,
+  errors: [],
+  ...values,
 });
 
 describe('thumbnail regeneration requests', () => {
@@ -24,7 +37,10 @@ describe('thumbnail regeneration requests', () => {
     calls = [];
     globalThis.window = {crypto: {getRandomValues: (bytes) => bytes.fill(1)}, $: {}};
     client = new ThumbnailRegenerator({
-      startUrl: 'start', batchUrl: 'batch', cancelUrl: 'cancel', token: 'csrf',
+      startUrl: 'start',
+      batchUrl: 'batch',
+      cancelUrl: 'cancel',
+      token: 'csrf',
       technicalError: 'Localized network error',
     });
   });
@@ -53,11 +69,17 @@ describe('thumbnail regeneration requests', () => {
     client.on('cancelled', () => { cancelled = true; });
     const completion = client.start([]);
     await client.start([]);
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => { setImmediate(resolve); });
     expect(calls).to.deep.equal(['start', 'batch']);
     client.stop();
     expect(calls).to.deep.equal(['start', 'batch']);
-    resolveBatch(state({sequence: 1, batchCount: 1, processed: 1, nextPhase: 'watermark', phaseFinished: true}));
+    resolveBatch(state({
+      sequence: 1,
+      batchCount: 1,
+      processed: 1,
+      nextPhase: 'watermark',
+      phaseFinished: true,
+    }));
     await completion;
     expect(calls).to.deep.equal(['start', 'batch', 'cancel']);
     expect(cancelled).to.equal(true);
@@ -84,9 +106,26 @@ describe('thumbnail regeneration requests', () => {
       state({sequence: 1, batchCount: 1, processed: 1}),
       state({sequence: 2, batchCount: 1, processed: 2}),
       state({sequence: 3, batchCount: 1, processed: 3}),
-      state({sequence: 4, batchCount: 1, processed: 4, nextPhase: 'watermark', phaseFinished: true}),
-      state({sequence: 5, phase: 'watermark', nextDomain: 'categories', nextPhase: 'generate', phaseFinished: true}),
-      state({sequence: 6, domain: 'categories', nextDomain: 'categories', status: 'finished'}),
+      state({
+        sequence: 4,
+        batchCount: 1,
+        processed: 4,
+        nextPhase: 'watermark',
+        phaseFinished: true,
+      }),
+      state({
+        sequence: 5,
+        phase: 'watermark',
+        nextDomain: 'categories',
+        nextPhase: 'generate',
+        phaseFinished: true,
+      }),
+      state({
+        sequence: 6,
+        domain: 'categories',
+        nextDomain: 'categories',
+        status: 'finished',
+      }),
     ];
     window.$.ajax = ({url, data}) => {
       if (url === 'batch') calls.push(data.find((entry) => entry.name === 'limit').value);
@@ -119,12 +158,19 @@ describe('thumbnail regeneration requests', () => {
   });
 
   [
-    {label: 'own reservation', status: 409, values: {}, expected: 'b'.repeat(32)},
+    {
+      label: 'own reservation',
+      status: 409,
+      values: {},
+      expected: 'b'.repeat(32),
+    },
     {label: 'undisclosed conflict', status: 409, values: {cancellableRunId: undefined}},
     {label: 'invalid run ID', status: 409, values: {cancellableRunId: 'invalid'}},
     {label: 'other error code', status: 409, values: {errorCode: 4}},
     {label: 'forbidden request', status: 403, values: {}},
-  ].forEach(({label, status, values, expected}) => {
+  ].forEach(({
+    label, status, values, expected,
+  }) => {
     it(`handles ${label} without sending automatic cancellation or batch requests`, async () => {
       let conflict;
       let failure;

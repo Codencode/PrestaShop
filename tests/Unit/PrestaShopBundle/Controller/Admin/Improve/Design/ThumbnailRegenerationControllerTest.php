@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\PrestaShopBundle\Controller\Admin\Improve\Design;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -136,6 +137,7 @@ class ThumbnailRegenerationControllerTest extends TestCase
                 'image' => 'categories',
                 'image-type' => 0,
                 'erase-previous-images' => false,
+                default => throw new InvalidArgumentException('Unexpected form field: ' . $name),
             });
 
             return $field;

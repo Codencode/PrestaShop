@@ -8,7 +8,167 @@ Unica fonte per checklist, comandi, coperture ed esiti. Principi di testing in [
 
 **Aggiornamento del 12 dicembre 2026:** [review indipendente](06_CODE_REVIEW_2026-12-12.md) conclusa sull'intervallo `61a8cbef88aaecd49b7317a0add100785577ebf5` → `fab052f6d4d2625b55c9ce486865af199b1e6a28`. Quattro interventi approvati e successivamente implementati in sequenza fino a `94c6ec3a6f2`; validazione finale effettuata dall’utente il 12 dicembre e registrata sotto. Le integrazioni qui sotto prevalgono sulle precedenti dichiarazioni di sufficienza della copertura per gli scenari interessati. Le sezioni storiche restano conservate con i relativi riferimenti temporali.
 
-- [ ] **N — Chiusura step 7:** le verifiche N operative risultano confermate dalla sessione finale sotto. Rimangono da chiarire le sole condizioni C prive di conferma e da riepilogare i limiti accettati; la chiusura resta riservata all'utente e non viene effettuata con questo aggiornamento. La rimozione di `_contesto/` appartiene allo step 8, non avviato.
+- [ ] **N — Chiusura step 7:** le verifiche N operative della precedente sessione finale restano confermate sulla versione allora eseguita. Le correzioni di conformità, i relativi controlli automatici autorizzati, le riesecuzioni dei due test modificati e la build successiva risultano completati, secondo gli esiti distinti sotto. Rimangono da chiarire le condizioni C prive di conferma e da concordare il trattamento dei limiti ambientali documentati; la chiusura resta riservata all'utente e non viene effettuata con questo aggiornamento. La rimozione di `_contesto/` appartiene allo step 8, non avviato.
+
+## Controlli preventivi di conformità e correzioni — 12 dicembre 2026
+
+**Riferimenti:** base dell'intera PR `61a8cbef88aaecd49b7317a0add100785577ebf5`; HEAD della prima esecuzione e prima delle correzioni `1145c9315c12e99230f92948eca37791f4ce9324`. Prima esecuzione su working tree pulito; seconda esecuzione sul working tree contenente le sole correzioni approvate. Nessuna baseline o configurazione globale modificata, nessun test funzionale o build eseguito da Codex. Step 7 aperto; step 8 non avviato.
+
+### Perimetro e comandi
+
+I controlli riguardano tutti i file interessati dall'intera PR, non soltanto l'ultimo commit: **35 file**, di cui 25 PHP (18 di produzione e 7 test), 3 TypeScript, 1 test JavaScript, 3 Twig e 3 YAML. Esclusi `_contesto/`, asset compilati e dipendenze; queste ultime sono risolte soltanto come contesto necessario degli strumenti. L'elenco PHP/Twig/YAML viene ricavato da Git; durante la seconda esecuzione nessun file è stato aggiunto a tale perimetro.
+
+Preparazione degli elenchi e comandi PHP dalla root, nella stessa sessione PowerShell:
+
+```powershell
+$prFiles = @(git diff --name-only 61a8cbef88aaecd49b7317a0add100785577ebf5 HEAD)
+$phpFiles = @($prFiles | Where-Object { $_ -like '*.php' })
+$twigFiles = @($prFiles | Where-Object { $_ -like '*.twig' })
+$yamlFiles = @($prFiles | Where-Object { $_ -like '*.yml' })
+
+& 'C:/xampp/8.1/php/php.exe' vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff --path-mode=intersection -- @phpFiles
+& 'C:/xampp/8.1/php/php.exe' -d memory_limit=-1 vendor/bin/phpstan analyse -c phpstan.neon.dist --no-progress --error-format=table @phpFiles
+foreach ($prFile in $phpFiles) { & 'C:/xampp/8.1/php/php.exe' -l $prFile }
+& 'C:/xampp/8.1/php/php.exe' vendor/bin/twig-cs-fixer lint @twigFiles
+git diff --check
+```
+
+Nella **prima esecuzione**, il primo CS Fixer è stato avviato con `php vendor/bin/php-cs-fixer fix --config=.php-cs-fixer.dist.php --dry-run --diff --path-mode=intersection -- @phpFiles`: PHP 8.5.10 non era supportato dal CS Fixer installato (massimo 8.3). Nessun `PHP_CS_FIXER_IGNORE_ENV` impostato. Dopo l'indicazione dell'utente sulla CLI alternativa è stato eseguito con PHP 8.1.25, senza override. PHPStan, già avviato, è stato completato con `php -d memory_limit=-1 vendor/bin/phpstan analyse -c phpstan.neon.dist --no-progress --error-format=table @phpFiles` su PHP 8.5.10; il target della configurazione resta PHP 8.1. La seconda esecuzione usa PHP 8.1.25 per tutti i controlli PHP autorizzati.
+
+Dalla directory `admin-dev/themes/new-theme`, per entrambe le esecuzioni:
+
+```powershell
+node node_modules/eslint/bin/eslint.js -c .eslintrc.js --no-ignore js/pages/image-settings/index.ts js/pages/image-settings/thumbnail-regeneration-ui.ts js/pages/image-settings/thumbnail-regenerator.ts tests/pages/image-settings/thumbnail-regenerator.spec.js
+```
+
+`--no-ignore` include esplicitamente il test richiesto dall'utente, escluso da `/tests/` nella `.eslintignore` ufficiale. Nessuna modifica alle configurazioni e nessun `--fix`.
+
+I comandi seguenti appartengono **soltanto alla prima esecuzione** e non sono stati ripetuti dopo le correzioni:
+
+```powershell
+# Dalla directory del tema:
+node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json --pretty false
+
+# Dalla root:
+& 'C:/xampp/8.1/php/php.exe' bin/console lint:yaml @yamlFiles --parse-tags
+& 'C:/xampp/8.1/php/php.exe' bin/console lint:container
+```
+
+### Prima esecuzione dei dieci controlli
+
+| Controllo | Configurazione e perimetro effettivo | Esito storico |
+|---|---|---|
+| PHP CS Fixer 3.54.0 | `.php-cs-fixer.dist.php`, 25 PHP, dry-run/diff | **NON SUPERATO:** 1 file con 4 descrizioni PHPDoc da normalizzare; iniziale impedimento PHP 8.5 superato usando la CLI 8.1 indicata dall'utente. |
+| PHPStan | `phpstan.neon.dist`, livello 5, target 80100, tre baseline/include ufficiali e bootstrap del repository, 25 PHP | **NON SUPERATO:** 1 errore `match.unhandled` nel test del controller. Nessuna modifica alle baseline. |
+| PHP Lint | PHP 8.1.25, 25 PHP | **SUPERATO:** nessun errore di sintassi. |
+| PHPDoc | Revisione manuale dei PHPDoc interessati, correlata a PHPStan e CS Fixer | **NON SUPERATO** per le quattro convenzioni stilistiche; nessun ulteriore problema di tipo individuato. Non è un'esecuzione di un validatore PHPDoc dedicato. |
+| ESLint | `.eslintrc.js`, 3 TS e 1 JS, Node 20.19.5 | **NON SUPERATO:** 47 errori, 0 warning; 5 nei sorgenti e 42 nel test normalmente ignorato. |
+| TypeScript 4.9.5 | `tsconfig.json` ufficiale, progetto completo del tema senza emissione, necessario per risolvere tipi/globali | **NON ESEGUIBILE in modo conclusivo:** 16 diagnostiche nelle dichiarazioni delle dipendenze; nessuna nei file della PR, ma nessuna certificazione di type check riuscito. |
+| Twig CS Fixer | Comando ufficiale `lint`, configurazione predefinita del repository, 3 Twig | **NON SUPERATO:** 1 errore, 0 warning/notices. |
+| YAML Symfony | `lint:yaml --parse-tags`, 3 YAML | **SUPERATO:** tutti validi sintatticamente. Parte aggiuntiva `yamllint` **NON ESEGUIBILE**, comando assente dal PATH locale. |
+| Container Symfony | `lint:container`, container dell'ambiente predefinito dell'installazione | **NON ESEGUIBILE:** TypeError Monolog, senza certificazione della DI. |
+| Licenze | Confronto testuale in sola lettura con `.header-stamp-osl3-license.txt` e base Git, secondo estensioni/configurazione `.header-stamp-config.yml` | **SUPERATO:** 32 intestazioni conformi, 0 difformità; 9 intestazioni preesistenti conservate. I 3 YAML non richiedono intestazione secondo la configurazione. Non è stata eseguita la scansione globale Header Stamp. |
+
+### Anomalie individuate e correzioni approvate
+
+Le righe in questa sottosezione sono quelle della prima esecuzione su `1145c9315c1`.
+
+**PHPStan — `tests/Unit/PrestaShopBundle/Controller/Admin/Improve/Design/ThumbnailRegenerationControllerTest.php:135`:** `Match expression does not handle remaining value: string` (`match.unhandled`). Il callback accetta una stringa generica, mentre i tre rami coprono solo i campi previsti. Aggiunto import `InvalidArgumentException` e `default => throw new InvalidArgumentException('Unexpected form field: ' . $name)`, seguendo il precedente `GetCombinationForEditingHandlerTest`. I tre rami validi, le asserzioni e gli scenari sono invariati; un campo inatteso continua a far fallire il test, ora con eccezione esplicita. Nessuna soppressione o baseline.
+
+**CS Fixer/PHPDoc — `src/Adapter/ImageThumbnailsRegenerator.php`, righe 161, 203, 325 e 348:** applicate soltanto le quattro modifiche del dry-run:
+
+| Riga | Descrizione precedente | Descrizione normalizzata |
+|---|---|---|
+| 161 | `False for a missing directory; otherwise errors (empty on success), or ['timeout'].` | `false for a missing directory; otherwise errors (empty on success), or ['timeout']` |
+| 203 | `Errors (empty on success), or ['timeout'] when the check expires.` | `errors (empty on success), or ['timeout'] when the check expires` |
+| 325 | `Image types passed to watermark modules, not file extensions.` | `image types passed to watermark modules, not file extensions` |
+| 348 | `Image types passed to modules, not file extensions.` | `image types passed to modules, not file extensions` |
+
+Tipi dei tag, contratti, sentinelle e significato conservati.
+
+**ESLint produzione — directory `admin-dev/themes/new-theme/js/pages/image-settings/`:**
+
+| File e righe | Messaggio originale | Intervento applicato |
+|---|---|---|
+| `thumbnail-regeneration-ui.ts:62:5` | `Assignment to property of function parameter 'event'` (`no-param-reassign`) | `eslint-disable-next-line no-param-reassign` sulla sola assegnazione a `event.returnValue`. Conservata la motivazione di compatibilità esistente, così come `preventDefault()`, valore assegnato e ordine. Nessun `Object.assign()` o artificio equivalente. |
+| Stesso file, `231:16`, `254:16` | `Expected 'undefined' and instead saw 'void'` (`no-void`) | Rimossi soltanto i due operatori `void` dalle istruzioni nelle callback a blocco. Le callback restano senza `return`: il valore restituito resta `undefined`; chiamate e gestione interna di Promise/errori in `start()`/`cancel()` invariate. |
+| `thumbnail-regenerator.ts:93:19`, `122:17` | `Unexpected await inside a loop` (`no-await-in-loop`) | Due `eslint-disable-next-line` sulle sole istruzioni segnalate. Commenti inglesi: attendere la conferma di cancellazione prima dello stato terminale; ogni batch dipende dal checkpoint della richiesta precedente. Nessuna parallelizzazione, ricorsione o helper aggiunto. |
+
+Queste sono le sole **tre nuove soppressioni**, tutte espressamente autorizzate e limitate a una istruzione. Le soppressioni preesistenti del test per rifiuti jqXHR sono conservate.
+
+**ESLint test — `admin-dev/themes/new-theme/tests/pages/image-settings/thumbnail-regenerator.spec.js`:** tutte le 42 diagnostiche della prima esecuzione, raggruppate per messaggio:
+
+| Regola e messaggio originale | Posizioni originarie |
+|---|---|
+| `object-property-newline`: `Object properties must go on a new line if they aren't all on the same line` | `10:26`, `10:39`, `11:23`, `11:42`, `11:66`, `12:17`, `12:27`, `12:42`, `12:64`, `12:76`, `27:26`, `27:45`, `27:66` |
+| `object-curly-newline`: `Expected a line break after this opening brace` | `60:24`, `87:13`, `88:13`, `89:13`, `122:5`, `127:14` |
+| `object-curly-newline`: `Expected a line break before this closing brace` | `60:110`, `87:99`, `88:115`, `89:93`, `122:81`, `127:46` |
+| `no-undef`: `'describe' is not defined` | `15:1` |
+| `no-undef`: `'beforeEach' is not defined` | `21:3` |
+| `no-undef`: `'afterEach' is not defined` | `32:3` |
+| `no-undef`: `'it' is not defined` | `41:3`, `68:3`, `79:3`, `109:3`, `128:5`, `146:3`, `178:5`, `199:5`, `216:5` |
+| `no-undef`: `'globalThis' is not defined` | `22:22`, `25:5`, `34:14`, `36:7` |
+| `no-promise-executor-return`: `Return values from promise executor functions cannot be read` | `56:36` |
+
+Applicate soltanto formattazione degli oggetti/pattern interessati, direttive locali `/* eslint-env mocha */` e `/* global globalThis:readonly */`, e callback executor a blocco `await new Promise((resolve) => { setImmediate(resolve); });`. L'executor continua a programmare lo stesso `resolve`; il valore di `setImmediate()` prima restituito non era utilizzato da Promise. Valori, ordine delle proprietà/spread, asserzioni, scenari e copertura invariati. Nessuna modifica alla configurazione globale ESLint. I precedenti `no-undef` non dimostravano un errore runtime di Mocha, perché il test era stato forzato nel lint ordinario del tema senza dichiararne il contesto.
+
+**Twig — `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSettings/form-regenerate-thumbnails.html.twig:19`:** `Multi-line arrays, objects and parameters lists should have trailing comma.` Aggiunta esclusivamente la virgola dopo la chiusura dell'array `attr`; nessun cambio a stringhe, attributi o whitespace renderizzato.
+
+Queste anomalie appartengono al codice introdotto dalla PR. PHPStan, i 5 errori ESLint di produzione, CS Fixer e Twig CS Fixer avrebbero potuto far fallire i job pertinenti; i 42 errori JS del test emergevano dal controllo aggiuntivo con `--no-ignore`, non dalla configurazione ordinaria della CI.
+
+### Seconda esecuzione autorizzata dopo le correzioni
+
+| Controllo | Perimetro | Esito |
+|---|---|---|
+| PHP CS Fixer dry-run | 25 PHP, configurazione ufficiale, PHP 8.1.25 | **SUPERATO:** 0 file da correggere, exit code 0. |
+| PHPStan | 25 PHP, livello/baseline/bootstrap ufficiali, PHP 8.1.25 | **SUPERATO:** `[OK] No errors`, exit code 0. |
+| PHP Lint | 25 PHP, PHP 8.1.25 | **SUPERATO:** nessun errore di sintassi. |
+| PHPDoc | Revisione statica manuale delle quattro descrizioni e dei relativi tag, più CS Fixer | **SUPERATO:** sola prosa normalizzata, tipi e contratti conservati. |
+| ESLint | 3 TS e 1 JS, stesso comando con `--no-ignore` | **SUPERATO:** exit code 0, nessuna diagnostica. |
+| Twig CS Fixer lint | 3 Twig | **SUPERATO:** 0 errori, 0 warning, 0 notices. |
+| `git diff --check` | Diff corrente | **SUPERATO:** nessun errore di whitespace. |
+
+**Revisione statica delle correzioni:** confronto testuale con l'HEAD iniziale: le modifiche di produzione coincidono con le tre direttive ESLint locali, la rimozione dei due `void`, la prosa dei quattro tag e la singola virgola Twig. Le callback a blocco restano senza `return`, quindi non restituiscono le Promise; gli errori continuano a essere gestiti all'interno di `start()`/`cancel()`. Il confronto del test PHP conferma invariati tutti i rami validi e le asserzioni, aggiungendo soltanto import e ramo inatteso. Il confronto lessicale mirato del test JS, escluse le direttive/commenti e le virgole finali opzionali, conferma invariati token, valori, ordine, asserzioni e scenari dopo aver considerato la sola conversione autorizzata dell'executor. Il valore prima restituito dall'executor è ignorato da Promise: scheduling e chiamata a `resolve` restano gli stessi. Nessuna nuova esecuzione del type checker TypeScript o del codice dei test. Tutti i controlli autorizzati della seconda esecuzione sono conclusi; nessuna ulteriore anomalia emersa.
+
+### Limiti ambientali conservati, senza nuovi tentativi
+
+**TypeScript:** la prima esecuzione ha prodotto 16 diagnostiche nelle dipendenze necessarie alla risoluzione dei tipi:
+
+| File relativo a `admin-dev/themes/new-theme/node_modules/` e righe | Diagnostica originale |
+|---|---|
+| `@intlify/core-base/dist/core-base.d.ts`, 6, 7, 8, 10 | `TS2307: Cannot find module '@intlify/devtools-types' or its corresponding type declarations.` |
+| `@types/jquery.growl/index.d.ts:34` | `TS2717: Subsequent property declarations must have the same type. Property 'growl' must be of type 'any', but here has type 'growl'.` |
+| `@types/vue-i18n/node_modules/vue/types/v3-setup-helpers.d.ts`, 150–153 | `TS2451: Cannot redeclare block-scoped variable` per `defineProps`, `defineEmits`, `defineExpose`, `withDefaults`. |
+| `@vue/reactivity/dist/reactivity.d.ts:420` | `TS2380: The return type of a 'get' accessor must be assignable to its 'set' accessor type`; `'S' could be instantiated with an arbitrary type which could be unrelated to 'T'.` |
+| `@vue/runtime-core/dist/runtime-core.d.ts`, 1825, 1826, 1827, 1831 | `TS2451: Cannot redeclare block-scoped variable` per `defineProps`, `defineEmits`, `defineExpose`, `withDefaults`. |
+| `@vue/runtime-dom/dist/runtime-dom.d.ts:499` | `TS2304: Cannot find name 'ToggleEvent'.` |
+| `resize-observer-polyfill/src/index.d.ts:19` | `TS2717: Subsequent property declarations must have the same type. Property 'contentRect' must be of type 'DOMRectReadOnly', but here has type 'DOMRectReadOnly'.` |
+
+Nessuna diagnostica nei file della PR, ma type check non certificato. Manifest, lockfile, `tsconfig.json` e configurazioni ESLint del tema non differiscono dalla base; origine delle anomalie esterne non accertata tramite una nuova esecuzione sulla base. Nessuna installazione, modifica di configurazione o tentativo alternativo.
+
+**Container:** `Monolog\Handler\RotatingFileHandler::__construct(): Argument #2 ($maxFiles) must be of type int, string given`, posizione riportata `RotatingFileHandler.php:52`. Nessun errore specifico dei nuovi servizi individuato prima dell'interruzione, ma DI non certificata; origine non accertata e non attribuita alla PR. Nessuna correzione o nuova esecuzione. `yamllint` resta assente; nessuna installazione. YAML e licenze non sono stati ricontrollati, come richiesto.
+
+**Differenze dalla CI:** locale Windows/Node 20.19.5; i workflow usano Linux/Node 26 e PHP 8.1 o matrice PHP. PHPStan locale è limitato ai file della PR, mentre la CI analizza l'intero perimetro configurato. La prima verifica licenze è mirata e testuale; il workflow esegue Header Stamp globale. Non è garantito il superamento delle GitHub Actions sulla sola base di questi controlli locali.
+
+### Verifiche funzionali mirate dopo queste correzioni
+
+Alla consegna delle correzioni erano richieste all'utente soltanto le riesecuzioni di `ThumbnailRegenerationControllerTest.php` e `thumbnail-regenerator.spec.js`, con i comandi già conservati nelle rispettive sezioni: sono i due test effettivamente modificati, rispettivamente per il ramo inatteso esplicito e per la forma dell'executor. Nessuna nuova matrice BO, suite PHP estesa o build era richiesta per queste sole modifiche. Le successive conferme dell'utente sono registrate qui sotto; Codex non ha eseguito questi test o la build. Non serve simulare in BO gli errori delle dipendenze o di Monolog.
+
+### Esiti successivi comunicati dall'utente — 12 dicembre 2026
+
+Fonte: conferma dell'utente dopo la correzione delle anomalie di conformità. Gli esiti si riferiscono alla versione corretta; non viene attribuito un ulteriore hash non fornito con questa conferma. Nessuna nuova esecuzione o controllo effettuato da Codex durante la registrazione documentale.
+
+- [x] **Riesecuzione PHP — `ThumbnailRegenerationControllerTest.php`:** PHP **8.5.10**, PHPUnit **10.5.63**; **23 test superati**, **92 asserzioni**, durata **146 ms**, memoria **14 MB**. Nessun errore o fallimento. Una deprecazione PHPUnit non bloccante, già riscontrata nelle precedenti esecuzioni; origine non approfondita e non attribuita alla PR senza evidenze.
+- [x] **Riesecuzione frontend — `thumbnail-regenerator.spec.js`:** **19 test superati** in **42 ms**, nessun errore o fallimento. Warning `MODULE_TYPELESS_PACKAGE_JSON` già noto e non bloccante.
+- [x] **Build finale dopo le ultime correzioni:** compilazione degli asset frontend completata, come confermato dall'utente. Il log completo non è stato fornito; non vengono attribuiti ulteriori dettagli, misurazioni o verifiche del bundle non comunicati.
+
+**Totale di questa sessione mirata:** **42 test superati**, con **92 asserzioni PHP** e durata complessiva riportata di **188 ms**. Questa sessione è distinta dalla precedente validazione completa di **67 test**: le due suite sono state rieseguite, quindi i conteggi non vanno sommati e non rappresentano 109 test distinti. Restano conservati tutti gli esiti precedenti con le rispettive durate e versioni.
+
+**Stato delle correzioni:** implementazione e controlli di conformità autorizzati completati, con i due test modificati ora rieseguiti positivamente dall'utente e build finale confermata. Non rimangono test automatici mirati da ripetere per queste sole correzioni. Gli impedimenti TypeScript, Monolog e `yamllint` rimangono quelli della prima esecuzione, senza nuovi tentativi né dichiarazioni di superamento.
+
+**Back Office:** nessuna nuova conferma BO è stata fornita dopo le correzioni. La precedente sessione positiva rimane riferita alla versione allora provata; non era stata richiesta un'ulteriore breve verifica BO finale obbligatoria per questi soli interventi e non ne viene introdotta una ora. Restano aperte esclusivamente le C già elencate nella sezione «Verifiche condizionali o facoltative», secondo la loro effettiva applicabilità.
+
+**Attività residue per la chiusura:** confermare applicabilità ed eventuali esiti delle C ancora aperte (cache Symfony se necessaria, watermark reale, utenti di sistema BO/CLI differenti, multistore, lingua BO alternativa, altri listener `beforeunload`, demo); concordare la gestione o l'accettazione esplicita dei limiti ambientali già documentati. Le F restano facoltative. Nessuna chiusura dello step 7 o avvio dello step 8 con questo aggiornamento.
 
 ## Verifiche statiche della revisione di leggibilità — 12 dicembre 2026
 

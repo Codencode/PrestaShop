@@ -9,7 +9,7 @@
 - **HEAD analizzato e riferimento prima delle modifiche:** `e075dad9d9ae3df6ff33322e583fd907015ead58`.
 - **Stato della revisione:** conclusa; nove proposte approvate dall'utente, comprese quelle facoltative.
 - **Stato dell'implementazione:** tutti e nove gli interventi applicati nel working tree, senza staging o commit.
-- **Stato della validazione:** revisione statica ed equivalenza prima/dopo registrate esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md). Nessuna nuova esecuzione funzionale; le precedenti conferme dell'utente restano riferite alla versione allora validata. Step 7 aperto; step 8 non avviato.
+- **Stato della validazione:** revisione statica, equivalenza prima/dopo e successive verifiche delle correzioni di conformità registrate esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md), compresi gli esiti successivamente comunicati dall'utente. Questo documento conserva lo storico della revisione di leggibilità; stato operativo e limiti residui restano nel documento 04. Step 7 aperto; step 8 non avviato.
 
 ## Perimetro e vincoli
 
