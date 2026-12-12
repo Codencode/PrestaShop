@@ -30,6 +30,8 @@ Ogni ulteriore cambiamento richiede una ragione funzionale concreta: applicare K
 
 ## Sequenza delle attività
 
+**I2 implementato il 12 dicembre:** endpoint start/batch/cancel e helper HTTP in `ThumbnailRegenerationController.php`; `ImageSettingsController.php` conserva azione sincrona e codice estraneo. Tre soli riferimenti `_controller` aggiornati; discovery e DI già fornite dal resource controller esistente. Requisiti e revisione statica nel documento 06, esecuzioni pendenti nel documento 04.
+
 **Nove semplificazioni approvate — gruppo frontend implementato:** ciclo delle conferme condiviso, callback `settled` ridotta, aggiornamento barra e lookup DOM concentrati, filtro senza `else` e commenti ovvi rimossi; normalizzazione comune dei messaggi e tabella unica dei tre casi di errore dei listener. Ordine degli eventi e transizioni conservato. Autorizzazione limitata ai tre commit in `01_CONTEXT.md`; stato e verifiche in `04_TEST_E_VERIFICHE.md` e `05_REFACTORING_2026-12-11.md`.
 
 **Nove semplificazioni approvate — gruppo backend implementato:** classificazione condivisa delle fasi SQL, nome `phaseFinished`, `failAndThrow(): never` con priorità degli errori di storage, guardie iniziali nelle primitive prodotto/watermark e alias directory rimosso. Firme pubbliche, checkpoint, replay e timeout conservati; nessuna nuova classe o dipendenza.
@@ -138,7 +140,7 @@ I prefissi `src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSetti
 | Modifica | `src/Adapter/ImageThumbnailsRegenerator.php` | Primitive condivise e metodi completi preservati; errori di cancellazione. |
 | Modifica realizzata allo step 4 | `src/Adapter/Product/Image/Repository/ProductImageRepository.php` | Query paginata, conteggio e massimo ID; nessun filtro shop nuovo. |
 | Modifica | `src/Core/Domain/ImageSettings/CommandHandler/RegenerateThumbnailsHandler.php` | Lock/prenotazione del flusso completo e propagazione degli errori di cancellazione. |
-| Modifica | `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php` | Validazione sincrona e azioni AJAX sottili. |
+| Modifica | `src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php` | Pagina, CRUD, impostazioni e azione sincrona conservati; endpoint AJAX estratti con I2. |
 | Modifica | `src/PrestaShopBundle/Resources/config/routing/admin/improve/design/image_settings.yml` | Nuove rotte POST; rotta esistente conservata. |
 | Modifica | `src/PrestaShopBundle/Resources/config/services/adapter/image.yml` | Processore, storage, pool e lock; verificare disponibilità nei container necessari. |
 | Adeguamento DI previsto | `src/PrestaShopBundle/Resources/config/services/core/domain/image_settings.yml` | Registrare nuovi handler e iniettare esplicitamente la guardia nel gestore completo; autoconfigure già attivo. |

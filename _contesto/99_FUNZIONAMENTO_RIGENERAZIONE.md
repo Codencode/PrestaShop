@@ -1,6 +1,6 @@
 # Funzionamento della rigenerazione delle miniature in batch
 
-Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale e aggiornato il 12 dicembre 2026 per I1. Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
+Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale e aggiornato il 12 dicembre 2026 per I1 e I2. Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
 
 ## Funzionamento generale
 
@@ -9,6 +9,8 @@ Dal Back Office si scelgono l'entità, i tipi immagine e l'eventuale eliminazion
 Le entità supportate sono **categorie, marchi, fornitori, prodotti e negozi**. «Tutte» le esegue in quest'ordine, completando tutte le fasi di un'entità prima di passare alla successiva. Non è prevista elaborazione in background: il browser guida la sequenza. Il form viene disabilitato durante l'operazione e riabilitato al termine; solo il successo completo ne ripristina i valori iniziali.
 
 Il percorso sincrono del comando CQRS e della CLI rimane disponibile; il form mantiene il POST sincrono come alternativa senza JavaScript. Le primitive di elaborazione delle immagini sono condivise con il batch.
+
+Le tre azioni AJAX sono esposte da `ThumbnailRegenerationController`; pagina e POST sincrono restano in `ImageSettingsController`. L'estrazione conserva URL, nomi delle rotte, metodi POST, contesto `AdminImages`, autorizzazioni, CSRF, demo, contesti server e contratti JSON.
 
 ## Fasi operative e unità di lavoro
 
@@ -116,4 +118,4 @@ Cancel verifica nuovamente run esatto e proprietario sotto lock: una conferma ve
 - Sequenze e condizioni: [`ThumbnailRegenerationProcessor::advance()/processPhase()`](../src/Adapter/Image/ThumbnailRegenerationProcessor.php) e [`ImageDomain`](../src/Core/Domain/ImageSettings/ImageDomain.php).
 - Operazioni sulle immagini: [`ImageThumbnailsRegenerator`](../src/Adapter/ImageThumbnailsRegenerator.php), [`ImageFormatConfiguration`](../src/Core/Image/ImageFormatConfiguration.php) e [`ProductImageRepository`](../src/Adapter/Product/Image/Repository/ProductImageRepository.php).
 - Etichette e interfaccia: [template della modale](../src/PrestaShopBundle/Resources/views/Admin/Improve/Design/ImageSettings/Blocks/regeneration_progress_modal.html.twig), [pagina immagini](../admin-dev/themes/new-theme/js/pages/image-settings/index.ts), [gestione UI](../admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regeneration-ui.ts), [client batch](../admin-dev/themes/new-theme/js/pages/image-settings/thumbnail-regenerator.ts) e [calcolatore](../admin-dev/themes/new-theme/js/pages/import-data/ImportBatchSizeCalculator.ts).
-- Prenotazione, lock e risposte: [`ThumbnailRegenerationStorage`](../src/Adapter/Image/ThumbnailRegenerationStorage.php) e [`ImageSettingsController`](../src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php).
+- Prenotazione, lock e risposte: [`ThumbnailRegenerationStorage`](../src/Adapter/Image/ThumbnailRegenerationStorage.php) e [`ThumbnailRegenerationController`](../src/PrestaShopBundle/Controller/Admin/Improve/Design/ThumbnailRegenerationController.php). Il POST sincrono resta in [`ImageSettingsController`](../src/PrestaShopBundle/Controller/Admin/Improve/Design/ImageSettingsController.php).
