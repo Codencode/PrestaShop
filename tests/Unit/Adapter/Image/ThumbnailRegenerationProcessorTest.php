@@ -18,6 +18,7 @@ use PrestaShop\PrestaShop\Adapter\Product\Image\Repository\ProductImageRepositor
 use PrestaShop\PrestaShop\Core\Domain\Configuration\ShopConfigurationInterface;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsException;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsWriteException;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\ImageDomain;
 use PrestaShop\PrestaShop\Core\Domain\Product\Image\QueryResult\ProductImageForThumbnailGeneration;
 use PrestaShop\PrestaShop\Core\Domain\Product\Image\ValueObject\ImageId;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductId;
@@ -38,6 +39,7 @@ class ThumbnailRegenerationProcessorTest extends TestCase
     private ProductImageRepository&MockObject $images;
     private ImageTypeRepository&MockObject $types;
     private LanguageRepositoryInterface&MockObject $languages;
+    private ArrayAdapter $cache;
     private string $format;
 
     protected function setUp(): void
@@ -55,8 +57,9 @@ class ThumbnailRegenerationProcessorTest extends TestCase
         $this->languages = $this->createMock(LanguageRepositoryInterface::class);
         $translator = $this->createMock(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
+        $this->cache = new ArrayAdapter();
         $this->processor = new ThumbnailRegenerationProcessor(
-            new ThumbnailRegenerationStorage(new ArrayAdapter(), new LockFactory(new InMemoryStore())),
+            new ThumbnailRegenerationStorage($this->cache, new LockFactory(new InMemoryStore())),
             $this->regenerator,
             $this->images,
             $this->types,
@@ -349,6 +352,187 @@ class ThumbnailRegenerationProcessorTest extends TestCase
         self::assertSame(1, $result['processed']);
         self::assertFalse($result['phaseFinished']);
         self::assertSame([], $result['errors']);
+    }
+
+    public function testAllDomainsReplaceListsAndResetProgressWithoutReplayingEffects(): void
+    {
+        $domains = ['categories', 'manufacturers', 'suppliers', 'products', 'stores'];
+        $originals = [
+            'categories' => ['11.jpg', '12.jpg'],
+            'manufacturers' => ['21.jpg'],
+            'suppliers' => ['31.jpg'],
+            'products' => [],
+            'stores' => ['51.jpg'],
+        ];
+        $thumbnails = [
+            'categories' => ['11-small.jpg', '12-small.jpg'],
+            'manufacturers' => ['21-small.jpg'],
+            'suppliers' => ['31-small.jpg'],
+            'products' => ['en-default-small.jpg'],
+            'stores' => ['51-small.jpg'],
+        ];
+        $domainByDirectory = [];
+        $domainByThumbnail = [];
+        $types = [];
+        foreach ($domains as $index => $domain) {
+            $directory = ImageDomain::from($domain)->getDirectory();
+            $domainByDirectory[$directory] = $domain;
+            foreach ($thumbnails[$domain] as $name) {
+                $domainByThumbnail[$directory . $name] = $domain;
+            }
+            $type = $this->createMock(ImageType::class);
+            $type->method('getId')->willReturn($index + 1);
+            $types[$domain] = $type;
+        }
+        $this->types->method('findBy')->willReturnCallback(static fn (array $criteria): array => [$types[array_key_first($criteria)]]);
+        $language = $this->createMock(LanguageInterface::class);
+        $language->method('getId')->willReturn(1);
+        $language->method('getIsoCode')->willReturn('en');
+        $this->languages->method('findAll')->willReturn([$language]);
+        $this->languages->method('findOneBy')->with(['id' => 1])->willReturn($language);
+
+        $events = [];
+        $this->regenerator->expects(self::exactly(4))->method('getOriginalImageNames')
+            ->willReturnCallback(static fn (string $directory): array => $originals[$domainByDirectory[$directory]]);
+        $this->regenerator->expects(self::exactly(5))->method('getThumbnailNames')
+            ->willReturnCallback(static function (string $directory) use (&$events, $domainByDirectory, $thumbnails): array {
+                $domain = $domainByDirectory[$directory];
+                $events[] = $domain . ':prepare';
+
+                return $thumbnails[$domain];
+            });
+        $this->regenerator->method('deleteThumbnail')->willReturnCallback(static function (string $path) use (&$events, $domainByThumbnail): void {
+            $events[] = $domainByThumbnail[$path] . ':delete_root:' . basename($path);
+        });
+        $this->regenerator->method('regenerateImage')->willReturnCallback(static function (string $directory, string $name, array $actualTypes) use (&$events, $domainByDirectory, $types): array {
+            $domain = $domainByDirectory[$directory];
+            self::assertSame([$types[$domain]], $actualTypes);
+            $events[] = $domain . ':generate:' . $name;
+
+            return [];
+        });
+        $this->images->method('getThumbnailGenerationBounds')->willReturn(['maximumId' => 42, 'count' => 2]);
+        $this->images->method('getImagesForThumbnailGeneration')->willReturnCallback(static function (int $last, int $maximum, int $limit): array {
+            self::assertSame(42, $maximum);
+            $ids = array_slice(array_values(array_filter([41, 42], static fn (int $id): bool => $id > $last)), 0, $limit);
+
+            return array_map(static fn (int $id): ProductImageForThumbnailGeneration => new ProductImageForThumbnailGeneration(new ImageId($id), new ProductId(1)), $ids);
+        });
+        $this->regenerator->method('deleteProductImageThumbnails')->willReturnCallback(static function (ImageId $id, array $actualTypes) use (&$events, $types): void {
+            self::assertSame([$types['products']], $actualTypes);
+            $events[] = 'products:delete_product:' . $id->getValue();
+        });
+        $this->regenerator->method('regenerateProductImage')->willReturnCallback(static function (ProductImageForThumbnailGeneration $image, array $actualTypes) use (&$events, $types): array {
+            self::assertSame([$types['products']], $actualTypes);
+            $events[] = 'products:generate:' . $image->getImageId()->getValue();
+
+            return [];
+        });
+        $modules = [['name' => 'watermark']];
+        $this->regenerator->method('getWatermarkModules')->willReturn($modules);
+        $this->regenerator->method('regenerateImageWatermark')->willReturnCallback(static function (ProductImageForThumbnailGeneration $image, array $actualModules, array $actualTypes) use (&$events, $modules, $types): bool {
+            self::assertSame($modules, $actualModules);
+            self::assertSame([$types['products']], $actualTypes);
+            $events[] = 'products:watermark:' . $image->getImageId()->getValue();
+
+            return true;
+        });
+        $this->regenerator->method('regenerateNoPictureImage')->willReturnCallback(static function (string $directory, ImageType $type, LanguageInterface $actualLanguage, LanguageInterface $defaultLanguage) use (&$events, $domainByDirectory, $types, $language): bool {
+            $domain = $domainByDirectory[$directory];
+            self::assertSame($types[$domain], $type);
+            self::assertSame($language, $actualLanguage);
+            self::assertSame($language, $defaultLanguage);
+            $events[] = $domain . ':placeholder';
+
+            return false;
+        });
+
+        $run = $this->processor->start('all-domains', 1, 'all', 0, true, ShopConstraint::allShops(), 1);
+        $preparedDomains = [];
+        $transitions = [];
+        $processedByPhase = [];
+        $requestedDomain = $run['nextDomain'];
+        $requestedPhase = $run['nextPhase'];
+        for ($sequence = 1; $sequence <= 60; ++$sequence) {
+            $result = $this->batch($run['runId'], $sequence);
+            self::assertSame($requestedDomain, $result['domain']);
+            self::assertSame($requestedPhase, $result['phase']);
+            $requestedDomain = $result['nextDomain'];
+            $requestedPhase = $result['nextPhase'];
+            $confirmedEvents = $events;
+            self::assertSame($result, $this->batch($run['runId'], $sequence));
+            self::assertSame($confirmedEvents, $events);
+            $domain = $result['domain'];
+            $phase = $result['phase'];
+            if ($phase === 'prepare') {
+                $preparedDomains[] = $domain;
+                self::assertSame(0, $result['processed']);
+                self::assertSame(0, $result['total']);
+                self::assertSame($originals[$domain], $this->cache->getItem('originals')->get());
+                self::assertSame($thumbnails[$domain], $this->cache->getItem('thumbnails')->get());
+            } else {
+                $key = $domain . ':' . $phase;
+                $processedByPhase[$key] = ($processedByPhase[$key] ?? 0) + $result['batchCount'];
+                self::assertSame($processedByPhase[$key], $result['processed']);
+                $expectedTotal = match ($phase) {
+                    'delete_root' => count($thumbnails[$domain]),
+                    'placeholders' => 1,
+                    default => $domain === 'products' ? 2 : count($originals[$domain]),
+                };
+                self::assertSame($expectedTotal, $result['total']);
+            }
+            if ($result['nextDomain'] !== $domain) {
+                self::assertSame('placeholders', $phase);
+                self::assertTrue($result['phaseFinished']);
+                self::assertSame('running', $result['status']);
+                $nextIndex = array_search($domain, $domains, true) + 1;
+                self::assertSame($domains[$nextIndex], $result['nextDomain']);
+                self::assertSame('prepare', $result['nextPhase']);
+                self::assertFalse($this->cache->hasItem('originals'));
+                self::assertFalse($this->cache->hasItem('thumbnails'));
+                self::assertSame([
+                    'domainIndex' => $nextIndex,
+                    'phase' => 'prepare',
+                    'cursor' => 0,
+                    'processed' => 0,
+                    'total' => 0,
+                ], $this->cache->getItem('state')->get()['progress']);
+                $transitions[] = $result['nextDomain'];
+            }
+            if ($result['status'] !== 'running') {
+                break;
+            }
+        }
+
+        self::assertSame('finished', $result['status']);
+        self::assertSame('stores', $result['domain']);
+        self::assertSame('placeholders', $result['phase']);
+        self::assertSame([], $result['errors']);
+        self::assertSame($domains, $preparedDomains);
+        self::assertSame(['manufacturers', 'suppliers', 'products', 'stores'], $transitions);
+        self::assertFalse($this->cache->hasItem('originals'));
+        self::assertFalse($this->cache->hasItem('thumbnails'));
+        $expectedEvents = [];
+        foreach ($domains as $domain) {
+            $expectedEvents[] = $domain . ':prepare';
+            foreach ($thumbnails[$domain] as $name) {
+                $expectedEvents[] = $domain . ':delete_root:' . $name;
+            }
+            if ($domain === 'products') {
+                $expectedEvents[] = 'products:delete_product:41';
+                $expectedEvents[] = 'products:delete_product:42';
+                $expectedEvents[] = 'products:generate:41';
+                $expectedEvents[] = 'products:generate:42';
+                $expectedEvents[] = 'products:watermark:41';
+                $expectedEvents[] = 'products:watermark:42';
+            } else {
+                foreach ($originals[$domain] as $name) {
+                    $expectedEvents[] = $domain . ':generate:' . $name;
+                }
+            }
+            $expectedEvents[] = $domain . ':placeholder';
+        }
+        self::assertSame($expectedEvents, $events);
     }
 
     private function batch(string $runId, int $sequence): array

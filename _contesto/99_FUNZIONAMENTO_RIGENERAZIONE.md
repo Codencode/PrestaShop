@@ -1,12 +1,14 @@
 # Funzionamento della rigenerazione delle miniature in batch
 
-Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale e aggiornato il 12 dicembre 2026 per I1 e I2. Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
+Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale e aggiornato il 12 dicembre 2026 per I1–I4 (I3 e I4 aggiungono soltanto copertura automatica, senza cambiare la produzione). Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
 
 ## Funzionamento generale
 
 Dal Back Office si scelgono l'entità, i tipi immagine e l'eventuale eliminazione delle miniature precedenti. Dopo la conferma, il server prenota un'esecuzione identificata da un `runId` e associata all'impiegato; l'avvio non elabora immagini. Il browser invia poi richieste AJAX sequenziali, una alla volta: ciascuna elabora un batch di una sola fase e riceve dal server il progresso e la fase successiva.
 
 Le entità supportate sono **categorie, marchi, fornitori, prodotti e negozi**. «Tutte» le esegue in quest'ordine, completando tutte le fasi di un'entità prima di passare alla successiva. Non è prevista elaborazione in background: il browser guida la sequenza. Il form viene disabilitato durante l'operazione e riabilitato al termine; solo il successo completo ne ripristina i valori iniziali.
+
+Al cambio di dominio le liste precedenti vengono rimosse e il progresso torna alla preparazione con cursore, contatore e totale azzerati. La risposta conserva il checkpoint del dominio appena concluso e indica separatamente il dominio e la fase successivi; un duplicato restituisce quel checkpoint senza ripetere gli effetti.
 
 Il percorso sincrono del comando CQRS e della CLI rimane disponibile; il form mantiene il POST sincrono come alternativa senza JavaScript. Le primitive di elaborazione delle immagini sono condivise con il batch.
 

@@ -2,7 +2,7 @@
 
 Lo stato delle verifiche, i comandi e gli esiti sono mantenuti esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md); non duplicarli qui. Per la consultazione funzionale usare [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md).
 
-**Aggiornamento del 12 dicembre 2026:** la [review indipendente](06_CODE_REVIEW_2026-12-12.md) esamina l'intera PR dalla base all'HEAD `fab052f6d4d2625b55c9ce486865af199b1e6a28` e registra quattro interventi approvati, non implementati. Lo [storico dell'11 dicembre](05_REFACTORING_2026-12-11.md) resta integralmente conservato, senza valore di approvazione al merge. L'attività corrente modifica soltanto `_contesto/`; nessuna implementazione, esecuzione o operazione Git di scrittura è autorizzata. Step 7 aperto; step 8 non avviato. La precedente eccezione sui commit riportata sotto è esclusivamente storica e non si estende ai nuovi interventi.
+**Aggiornamento documentale storico del 12 dicembre 2026:** la [review indipendente](06_CODE_REVIEW_2026-12-12.md) esamina l'intera PR dalla base all'HEAD `fab052f6d4d2625b55c9ce486865af199b1e6a28` e registra quattro interventi approvati, non implementati. Lo [storico dell'11 dicembre](05_REFACTORING_2026-12-11.md) resta integralmente conservato, senza valore di approvazione al merge. L'attività corrente modifica soltanto `_contesto/`; nessuna implementazione, esecuzione o operazione Git di scrittura è autorizzata. Step 7 aperto; step 8 non avviato. La precedente eccezione sui commit riportata sotto è esclusivamente storica e non si estende ai nuovi interventi.
 
 ## Eccezione autorizzata per I1–I4 — 12 dicembre 2026
 
