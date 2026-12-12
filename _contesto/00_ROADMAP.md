@@ -46,7 +46,7 @@ Restano le decisioni di semplicità: nessun reset del lock, heartbeat, retry, ri
 
 ## Prossimo passo e manutenzione
 
-Il 12 dicembre è stata completata la review indipendente dell'intera PR fino a `fab052f6d4d2625b55c9ce486865af199b1e6a28`. I quattro interventi approvati sono registrati nel documento 06. Dopo la riorganizzazione documentale, l'utente ha autorizzato la loro implementazione sequenziale con quattro commit dedicati, senza test/build/prove funzionali; eccezione limitata descritta nel documento 01. Le conclusioni precedenti restano storiche: la nuova review segnala una regressione nella generazione e lacune di copertura. Per la validazione vale esclusivamente il documento 04, comprese le integrazioni della nuova review. Step 7 aperto; step 8 non avviato.
+Il 12 dicembre è stata completata la review indipendente dell'intera PR fino a `fab052f6d4d2625b55c9ce486865af199b1e6a28`. I quattro interventi approvati sono registrati nel documento 06. Dopo la riorganizzazione documentale, l'utente ha autorizzato la loro implementazione sequenziale con quattro commit dedicati, senza test/build/prove funzionali; eccezione limitata descritta nel documento 01. L’implementazione I1–I4 è conclusa fino a `94c6ec3a6f2`; le conclusioni della review restano storiche e i rilievi sono stati affrontati. Per la validazione vale esclusivamente il documento 04, comprese le integrazioni della nuova review. Step 7 aperto; step 8 non avviato.
 
 L'utente aggiorna la checklist centrale con gli esiti e decide la chiusura dello step 7 secondo i criteri lì indicati; non riaprire automaticamente verifiche già sufficienti. Non duplicare stato, comandi o risultati in questa roadmap o negli altri documenti. Aggiornare decisioni e descrizioni tecniche soltanto quando cambiano.
 
