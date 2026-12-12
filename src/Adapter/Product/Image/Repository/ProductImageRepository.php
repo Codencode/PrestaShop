@@ -124,7 +124,8 @@ class ProductImageRepository extends AbstractMultiShopObjectModelRepository
         $row = $this->connection->createQueryBuilder()
             ->select('MAX(i.id_image) AS maximum_id', 'COUNT(i.id_image) AS image_count')
             ->from($this->dbPrefix . 'image', 'i')
-            ->executeQuery()->fetchAssociative();
+            ->executeQuery()
+            ->fetchAssociative();
 
         return ['maximumId' => (int) $row['maximum_id'], 'count' => (int) $row['image_count']];
     }
@@ -145,7 +146,8 @@ class ProductImageRepository extends AbstractMultiShopObjectModelRepository
             ->setParameter('maximum_id', $maximumId)
             ->orderBy('i.id_image', 'ASC')
             ->setMaxResults(max(1, min(100, $limit)))
-            ->executeQuery()->fetchAllNumeric();
+            ->executeQuery()
+            ->fetchAllNumeric();
 
         return array_map(static fn (array $row): ProductImageForThumbnailGeneration => new ProductImageForThumbnailGeneration(
             new ImageId((int) $row[0]),

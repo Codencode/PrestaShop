@@ -49,7 +49,11 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
                 $errors[] = $error->getMessage();
             }
 
-            return $this->thumbnailErrorResponse($errors ?: [$this->trans('Invalid form data.', [], 'Admin.Notifications.Error')], 0, Response::HTTP_UNPROCESSABLE_ENTITY);
+            return $this->thumbnailErrorResponse(
+                $errors ?: [$this->trans('Invalid form data.', [], 'Admin.Notifications.Error')],
+                0,
+                Response::HTTP_UNPROCESSABLE_ENTITY
+            );
         }
 
         return $this->thumbnailCommandResponse(new StartThumbnailRegenerationCommand(
@@ -116,11 +120,19 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
     {
         // DemoRestricted redirects to HTML; use the existing JSON-action pattern instead.
         if ($this->isDemoModeEnabled()) {
-            return $this->thumbnailErrorResponse([$this->trans('This functionality has been disabled.', [], 'Admin.Notifications.Error')], RegenerateThumbnailsException::PROCESS_FORBIDDEN, Response::HTTP_FORBIDDEN);
+            return $this->thumbnailErrorResponse(
+                [$this->trans('This functionality has been disabled.', [], 'Admin.Notifications.Error')],
+                RegenerateThumbnailsException::PROCESS_FORBIDDEN,
+                Response::HTTP_FORBIDDEN
+            );
         }
         $token = $request->request->all()['_token'] ?? null;
         if (!is_string($token) || !$this->isCsrfTokenValid('thumbnail_regeneration', $token)) {
-            return $this->thumbnailErrorResponse([$this->trans('Invalid security token', [], 'Admin.Notifications.Error')], RegenerateThumbnailsException::PROCESS_FORBIDDEN, Response::HTTP_FORBIDDEN);
+            return $this->thumbnailErrorResponse(
+                [$this->trans('Invalid security token', [], 'Admin.Notifications.Error')],
+                RegenerateThumbnailsException::PROCESS_FORBIDDEN,
+                Response::HTTP_FORBIDDEN
+            );
         }
 
         return null;
@@ -133,7 +145,11 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
 
     private function thumbnailInvalidRequest(): JsonResponse
     {
-        return $this->thumbnailErrorResponse([$this->trans('Invalid request.', [], 'Admin.Notifications.Error')], 0, Response::HTTP_UNPROCESSABLE_ENTITY);
+        return $this->thumbnailErrorResponse(
+            [$this->trans('Invalid request.', [], 'Admin.Notifications.Error')],
+            0,
+            Response::HTTP_UNPROCESSABLE_ENTITY
+        );
     }
 
     /**
@@ -170,7 +186,12 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
                 ? $e->getCancellableRunId()
                 : null;
 
-            return $this->thumbnailErrorResponse([$this->thumbnailErrorMessage($code)], $code, $this->thumbnailErrorStatus($code), $cancellableRunId);
+            return $this->thumbnailErrorResponse(
+                [$this->thumbnailErrorMessage($code)],
+                $code,
+                $this->thumbnailErrorStatus($code),
+                $cancellableRunId
+            );
         } catch (Throwable $e) {
             $logger->error('Unexpected thumbnail regeneration error.', ['exception' => $e]);
 

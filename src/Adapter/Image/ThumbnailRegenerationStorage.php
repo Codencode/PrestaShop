@@ -76,7 +76,8 @@ final class ThumbnailRegenerationStorage
     }
 
     /**
-     * Reserve a run without touching images. Repeated starts reuse the current run.
+     * Reserve a run without touching images. A duplicate request reuses the
+     * unexpired record only for the same owner, context and selection.
      */
     public function start(
         string $requestId,
@@ -130,8 +131,8 @@ final class ThumbnailRegenerationStorage
     }
 
     /**
-     * A returned inProgress=false means a completed duplicate or terminal run:
-     * return its result without image work. Otherwise save the marker first.
+     * Return completed duplicates or terminal results without image work.
+     * Otherwise persist the in-progress marker before returning to the caller.
      */
     public function beginBatch(
         string $runId,
@@ -180,7 +181,11 @@ final class ThumbnailRegenerationStorage
     ): array {
         // A running batch may legitimately outlive the inactivity timeout.
         $state = $this->requireState($runId, $employeeId, false);
-        if (!$state['inProgress'] || $state['sequence'] !== $sequence || !in_array($status, ['running', 'finished', 'failed'], true)) {
+        if (
+            !$state['inProgress']
+            || $state['sequence'] !== $sequence
+            || !in_array($status, ['running', 'finished', 'failed'], true)
+        ) {
             throw new RegenerateThumbnailsException('Invalid thumbnail batch completion.', RegenerateThumbnailsException::INVALID_SEQUENCE);
         }
 

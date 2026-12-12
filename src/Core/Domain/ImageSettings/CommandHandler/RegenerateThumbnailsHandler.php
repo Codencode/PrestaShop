@@ -27,6 +27,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[AsCommandHandler]
 final class RegenerateThumbnailsHandler extends AbstractObjectModelHandler implements RegenerateThumbnailsHandlerInterface
 {
+    /**
+     * The optional storage preserves existing constructor calls;
+     * instances created without it do not participate in regeneration locking.
+     */
     public function __construct(
         private readonly TranslatorInterface $translator,
         private readonly ImageTypeRepository $imageTypeRepository,
@@ -54,7 +58,7 @@ final class RegenerateThumbnailsHandler extends AbstractObjectModelHandler imple
     }
 
     /**
-     * Keep the full synchronous pipeline under the same lock as AJAX batches.
+     * Full synchronous pipeline; handle() applies locking when storage is configured.
      */
     private function regenerate(RegenerateThumbnailsCommand $command): void
     {

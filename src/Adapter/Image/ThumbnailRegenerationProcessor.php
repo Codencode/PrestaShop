@@ -110,6 +110,7 @@ final class ThumbnailRegenerationProcessor
             $errors = [];
             $errorCode = 0;
             $reportedProgress = $progress;
+
             try {
                 $configuration = $this->loadConfiguration($state['selection'], $shopConstraint);
                 if ($configuration['fingerprint'] !== $state['selection']['fingerprint']) {
@@ -133,6 +134,7 @@ final class ThumbnailRegenerationProcessor
                         $batchCount,
                     );
                 }
+
                 // Keep the processed checkpoint for domain/phase; advance() may reset
                 // progress for the next domain, reported separately as nextDomain/nextPhase.
                 $reportedProgress = $progress;
@@ -156,6 +158,7 @@ final class ThumbnailRegenerationProcessor
             $result['errorCode'] = $errorCode;
             $result['nextDomain'] = $state['selection']['domains'][$progress['domainIndex']];
             $result['nextPhase'] = $progress['phase'];
+
             // A failed checkpoint must propagate, leaving the persisted marker uncertain.
             $this->storage->completeBatch($runId, $employeeId, $sequence, $progress, $result, $status);
 
@@ -200,10 +203,15 @@ final class ThumbnailRegenerationProcessor
         if (!is_dir($directory)) {
             throw new RegenerateThumbnailsWriteException(sprintf('Missing image directory "%s".', $directory));
         }
+
         $originals = $domain->isProduct() ? [] : $this->regenerator->getOriginalImageNames($directory);
         $thumbnails = $erase ? $this->regenerator->getThumbnailNames($directory, $types) : [];
         $this->storage->storeLists($originals, $thumbnails);
-        $bounds = $domain->isProduct() ? $this->productImageRepository->getThumbnailGenerationBounds() : ['maximumId' => 0, 'count' => count($originals)];
+
+        $bounds = $domain->isProduct()
+            ? $this->productImageRepository->getThumbnailGenerationBounds()
+            : ['maximumId' => 0, 'count' => count($originals)];
+
         $progress['maximumId'] = $bounds['maximumId'];
         $progress['imageCount'] = $bounds['count'];
         $progress['thumbnailCount'] = count($thumbnails);
@@ -238,7 +246,9 @@ final class ThumbnailRegenerationProcessor
         }
 
         $productPhase = $this->isProductPhase($domain, $phase);
-        $images = $productPhase ? $this->productImageRepository->getImagesForThumbnailGeneration($progress['cursor'], $progress['maximumId'], $limit) : [];
+        $images = $productPhase
+            ? $this->productImageRepository->getImagesForThumbnailGeneration($progress['cursor'], $progress['maximumId'], $limit)
+            : [];
         $names = $phase === 'delete_root' ? $lists['thumbnails'] : $lists['originals'];
         $available = match (true) {
             $productPhase => count($images),
@@ -249,11 +259,14 @@ final class ThumbnailRegenerationProcessor
             ? $this->languageRepository->findOneBy(['id' => $defaultLanguageId])
             : null;
 
+        // Process at least one available unit; an image or hook may exceed the budget.
         while ($batchCount < min($limit, $available)) {
             if ($batchCount > 0 && (hrtime(true) - $startedAt) / 1e9 >= self::BATCH_SECONDS) {
                 break;
             }
+
             $errors = [];
+
             if ($productPhase) {
                 $image = $images[$batchCount];
                 if ($phase === 'delete_products') {
@@ -271,6 +284,7 @@ final class ThumbnailRegenerationProcessor
                 $errors = $this->regenerator->regenerateImage($directory, $names[$progress['cursor']], $types);
                 $cursor = $progress['cursor'] + 1;
             } else {
+                // Flatten type/language pairs with languages varying fastest.
                 $type = $types[intdiv($progress['cursor'], count($languages))];
                 $language = $languages[$progress['cursor'] % count($languages)];
                 if ($this->regenerator->regenerateNoPictureImage($directory, $type, $language, $defaultLanguage)) {
@@ -278,17 +292,21 @@ final class ThumbnailRegenerationProcessor
                 }
                 $cursor = $progress['cursor'] + 1;
             }
+
             if ($errors !== []) {
                 // Retain one bounded diagnostic across batches, then fail before advancing the phase.
                 $progress['generationError'] ??= mb_substr($errors[0], 0, self::MAX_ERROR_LENGTH, 'UTF-8');
             }
+
             $progress['cursor'] = $cursor;
             ++$progress['processed'];
             ++$batchCount;
         }
 
         // SQL totals are estimates. Only exhaustion (possibly next request) ends a phase.
-        return $productPhase ? $batchCount === $available && $available < $limit : $progress['cursor'] >= $progress['total'];
+        return $productPhase
+            ? $batchCount === $available && $available < $limit
+            : $progress['cursor'] >= $progress['total'];
     }
 
     private function isProductPhase(ImageDomain $domain, string $phase): bool
@@ -316,7 +334,9 @@ final class ThumbnailRegenerationProcessor
             $phases[] = 'watermark';
         }
         $phases[] = 'placeholders';
+
         $next = array_search($progress['phase'], $phases, true) + 1;
+
         while ($next < count($phases)) {
             $phase = $phases[$next++];
             if ($phase === 'watermark') {
@@ -325,6 +345,7 @@ final class ThumbnailRegenerationProcessor
                     continue;
                 }
             }
+
             $total = match ($phase) {
                 'delete_root' => $progress['thumbnailCount'],
                 'placeholders' => count($selection['fingerprint']['types'][$domain->value]) * count($languages),
@@ -333,6 +354,7 @@ final class ThumbnailRegenerationProcessor
             if ($total === 0 && !$this->isProductPhase($domain, $phase)) {
                 continue;
             }
+
             $progress['phase'] = $phase;
             $progress['cursor'] = 0;
             $progress['processed'] = 0;
@@ -344,6 +366,7 @@ final class ThumbnailRegenerationProcessor
         if ($progress['domainIndex'] + 1 === count($selection['domains'])) {
             return true;
         }
+
         $this->storage->clearLists();
         $domainIndex = $progress['domainIndex'] + 1;
         $progress = $this->initialProgress();
@@ -375,7 +398,9 @@ final class ThumbnailRegenerationProcessor
         foreach (self::CONFIGURATION_KEYS as $key) {
             $fingerprint['configuration'][$key] = $this->configuration->get($key, null, $constraint);
         }
+
         $types = [];
+
         foreach ($selection['domains'] as $domain) {
             $criteria = [$domain => 1];
             if ($selection['imageTypeId'] > 0) {
@@ -393,7 +418,9 @@ final class ThumbnailRegenerationProcessor
             $fingerprint['types'][$domain] = $metadata;
             $fingerprint['typeOrder'][$domain] = array_map(static fn (ImageType $type): int => $type->getId(), $types[$domain]);
         }
+
         $languages = $this->languageRepository->findAll();
+
         foreach ($languages as $language) {
             $fingerprint['languages'][$language->getId()] = $language->getIsoCode();
         }

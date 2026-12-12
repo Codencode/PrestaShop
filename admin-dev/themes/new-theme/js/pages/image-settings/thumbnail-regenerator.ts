@@ -64,21 +64,26 @@ export default class ThumbnailRegenerator extends EventEmitter {
     if (this.running) {
       return;
     }
+
     this.running = true;
     this.stopRequested = false;
 
     try {
       this.emit('started');
+
       if (!window.crypto?.getRandomValues) {
         throw new Error(this.options.technicalError);
       }
+
       const bytes = window.crypto.getRandomValues(new Uint8Array(16));
       const requestId = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
       let state = await this.request(this.options.startUrl, [
         ...formData,
         {name: 'requestId', value: requestId},
       ]);
+
       this.emit('progress', state);
+
       let phase = '';
       let limit = 1;
       let calculator = new ImportBatchSizeCalculator();
@@ -94,6 +99,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
 
         const nextPhase = `${state.nextDomain}:${state.nextPhase}`;
         const phaseChanged = phase !== nextPhase;
+
         if (phaseChanged) {
           calculator = new ImportBatchSizeCalculator();
           calculator.minBatchSize = 1;
@@ -108,12 +114,15 @@ export default class ThumbnailRegenerator extends EventEmitter {
           {name: 'sequence', value: String(state.sequence + 1)},
           {name: 'limit', value: String(limit)},
         ]);
+
         if (phaseChanged) {
           this.emit('phaseStarted', state.nextDomain, state.nextPhase);
         }
+
         state = await response;
         calculator.markImportEnd();
         this.emit('progress', state);
+
         if (state.batchCount > 0 && calculator.actualExecutionTime > 0) {
           limit = calculator.calculateBatchSize(state.batchCount);
         }
@@ -122,6 +131,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
       this.emit(state.status === 'finished' ? 'finished' : 'cancelled');
     } catch (error) {
       const runId = (error as ThumbnailRequestError | null)?.cancellableRunId;
+
       if (runId) {
         this.emit('conflict', runId);
       } else {
@@ -142,16 +152,20 @@ export default class ThumbnailRegenerator extends EventEmitter {
     if (this.running) {
       return;
     }
+
     this.running = true;
     this.stopRequested = true;
 
     try {
       this.emit('started', true);
       this.emit('stopping');
+
       const state = await this.request(this.options.cancelUrl, [{name: 'runId', value: runId}]);
+
       if (state.runId !== runId || state.status !== 'cancelled') {
         throw new Error(this.options.technicalError);
       }
+
       this.emit('progress', state);
       this.emit('cancelled');
     } catch (error) {
@@ -170,16 +184,23 @@ export default class ThumbnailRegenerator extends EventEmitter {
         dataType: 'json',
         data: [...data, {name: '_token', value: this.options.token}],
       });
+
       if (!state || !['running', 'finished', 'cancelled', 'failed'].includes(state.status)) {
         throw new Error(this.options.technicalError);
       }
       if (state.status === 'failed') {
         throw new Error(this.responseErrorMessage(state.errors));
       }
-      if (!/^[a-f0-9]{32}$/.test(state.runId) || !Number.isInteger(state.sequence)
-        || state.sequence < 0 || !Number.isFinite(state.processed) || !Number.isFinite(state.total)
-        || !Number.isInteger(state.batchCount) || typeof state.nextPhase !== 'string'
-        || typeof state.nextDomain !== 'string') {
+      if (
+        !/^[a-f0-9]{32}$/.test(state.runId)
+        || !Number.isInteger(state.sequence)
+        || state.sequence < 0
+        || !Number.isFinite(state.processed)
+        || !Number.isFinite(state.total)
+        || !Number.isInteger(state.batchCount)
+        || typeof state.nextPhase !== 'string'
+        || typeof state.nextDomain !== 'string'
+      ) {
         throw new Error(this.options.technicalError);
       }
 
@@ -188,15 +209,21 @@ export default class ThumbnailRegenerator extends EventEmitter {
       if (error instanceof Error) {
         throw error;
       }
+
       const response = (error as JQuery.jqXHR | null)?.responseJSON;
       const requestError: ThumbnailRequestError = new Error(this.responseErrorMessage(response?.errors ?? [response?.message]));
+
       if (
-        url === this.options.startUrl && (error as JQuery.jqXHR | null)?.status === 409
-        && response?.status === 'failed' && response.errorCode === 1
-        && typeof response.cancellableRunId === 'string' && /^[a-f0-9]{32}$/.test(response.cancellableRunId)
+        url === this.options.startUrl
+        && (error as JQuery.jqXHR | null)?.status === 409
+        && response?.status === 'failed'
+        && response.errorCode === 1
+        && typeof response.cancellableRunId === 'string'
+        && /^[a-f0-9]{32}$/.test(response.cancellableRunId)
       ) {
         requestError.cancellableRunId = response.cancellableRunId;
       }
+
       throw requestError;
     }
   }

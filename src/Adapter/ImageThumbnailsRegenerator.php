@@ -225,12 +225,21 @@ class ImageThumbnailsRegenerator
             }
 
             foreach ($configuredImageFormats as $imageFormat) {
-                $thumbnailName = substr($originalImageName, 0, -4) . '-' . stripslashes($imageType->getName()) . '.' . $imageFormat;
+                $thumbnailName = substr($originalImageName, 0, -4)
+                    . '-' . stripslashes($imageType->getName()) . '.' . $imageFormat;
                 if (!file_exists($dir . $thumbnailName)) {
                     if (!file_exists($dir . $originalImageName) || !filesize($dir . $originalImageName)) {
-                        $errors[] = $this->translator->trans('Source file does not exist or is empty (%filepath%)', ['%filepath%' => $dir . $originalImageName], 'Admin.Design.Notification');
+                        $errors[] = $this->translator->trans(
+                            'Source file does not exist or is empty (%filepath%)',
+                            ['%filepath%' => $dir . $originalImageName],
+                            'Admin.Design.Notification'
+                        );
                     } elseif (!$this->resizeImage($dir . $originalImageName, $dir . $thumbnailName, $imageType, $imageFormat)) {
-                        $errors[] = $this->translator->trans('Failed to resize image file (%filepath%)', ['%filepath%' => $dir . $originalImageName], 'Admin.Design.Notification');
+                        $errors[] = $this->translator->trans(
+                            'Failed to resize image file (%filepath%)',
+                            ['%filepath%' => $dir . $originalImageName],
+                            'Admin.Design.Notification'
+                        );
                     }
                 }
             }
@@ -274,8 +283,15 @@ class ImageThumbnailsRegenerator
 
         foreach ($types as $imageType) {
             foreach ($configuredImageFormats as $imageFormat) {
-                $thumbnailPath = $this->productImagePathFactory->getPathByType($image->getImageId(), $imageType->getName(), $imageFormat);
-                if (!file_exists($thumbnailPath) && !$this->resizeImage($originalImagePath, $thumbnailPath, $imageType, $imageFormat)) {
+                $thumbnailPath = $this->productImagePathFactory->getPathByType(
+                    $image->getImageId(),
+                    $imageType->getName(),
+                    $imageFormat
+                );
+                if (
+                    !file_exists($thumbnailPath)
+                    && !$this->resizeImage($originalImagePath, $thumbnailPath, $imageType, $imageFormat)
+                ) {
                     $errors[] = $this->translator->trans(
                         'Original image is corrupt (%filename%) for product ID %id% or bad permission on folder.',
                         [
