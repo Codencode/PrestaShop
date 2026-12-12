@@ -16,8 +16,8 @@ Leggere nell'ordine:
 4. [03_IMPLEMENTATION_PLAN.md](03_IMPLEMENTATION_PLAN.md): organizzazione dell'implementazione e contratti.
 5. [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md): unica fonte per checklist, comandi, esiti e criteri di chiusura dello step 7.
 6. [05_REFACTORING_2026-12-11.md](05_REFACTORING_2026-12-11.md): storico della revisione e degli interventi implementati l'11 dicembre.
-7. [06_CODE_REVIEW_2026-12-12.md](06_CODE_REVIEW_2026-12-12.md): review indipendente completa e quattro interventi approvati, ancora da implementare.
-8. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale dell'implementazione attuale, precedente agli interventi della nuova review.
+7. [06_CODE_REVIEW_2026-12-12.md](06_CODE_REVIEW_2026-12-12.md): review indipendente completa e quattro interventi approvati, con stato di implementazione aggiornato.
+8. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale aggiornato all'implementazione effettiva.
 
 Leggere le istruzioni applicabili del repository e controllare branch, HEAD e working tree prima di riprendere. Root: `D:/cms/Prestashop/_Github/PrestaShop-dev`; branch di sviluppo `improvement/batch-thumbnail-regeneration`. Base sorgente e riferimenti storici negli altri documenti.
 
@@ -46,7 +46,7 @@ Restano le decisioni di semplicità: nessun reset del lock, heartbeat, retry, ri
 
 ## Prossimo passo e manutenzione
 
-Il 12 dicembre è stata completata la review indipendente dell'intera PR fino a `fab052f6d4d2625b55c9ce486865af199b1e6a28`. I quattro interventi approvati sono registrati nel documento 06; in questa attività è autorizzata soltanto la riorganizzazione documentale. Le conclusioni precedenti restano storiche: la nuova review segnala una regressione nella generazione e lacune di copertura. Per la validazione vale esclusivamente il documento 04, comprese le integrazioni della nuova review. Step 7 aperto; step 8 non avviato.
+Il 12 dicembre è stata completata la review indipendente dell'intera PR fino a `fab052f6d4d2625b55c9ce486865af199b1e6a28`. I quattro interventi approvati sono registrati nel documento 06. Dopo la riorganizzazione documentale, l'utente ha autorizzato la loro implementazione sequenziale con quattro commit dedicati, senza test/build/prove funzionali; eccezione limitata descritta nel documento 01. Le conclusioni precedenti restano storiche: la nuova review segnala una regressione nella generazione e lacune di copertura. Per la validazione vale esclusivamente il documento 04, comprese le integrazioni della nuova review. Step 7 aperto; step 8 non avviato.
 
 L'utente aggiorna la checklist centrale con gli esiti e decide la chiusura dello step 7 secondo i criteri lì indicati; non riaprire automaticamente verifiche già sufficienti. Non duplicare stato, comandi o risultati in questa roadmap o negli altri documenti. Aggiornare decisioni e descrizioni tecniche soltanto quando cambiano.
 

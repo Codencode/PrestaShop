@@ -4,6 +4,8 @@
 
 Checklist, coperture, comandi ed esiti sono mantenuti esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md). Qui restano evidenze del sorgente, motivazioni, decisioni e limiti tecnici; i riferimenti alla base storica non descrivono lo stato attuale delle verifiche.
 
+**Correzione I1 implementata il 12 dicembre:** gli errori restituiti dalle primitive di generazione vengono differiti alla fine della fase. Il progresso conserva un solo messaggio `generationError`, limitato a 1.024 caratteri UTF-8, senza elenchi crescenti. Avanzano cursore e contatori anche sulle immagini problematiche; l'errore terminale precede l'avanzamento a watermark, placeholder o altro dominio. Eccezioni e controlli non recuperabili restano immediati. Le descrizioni precedenti dell'arresto per immagine sotto restano storiche; il comportamento corrente è nel documento 99 e la validazione nel documento 04.
+
 ## Reset della modale e avviso prima dell'abbandono
 
 Il refactoring frontend successivo condivide il ciclo delle due conferme in `showConfirmation()`, sempre tramite opzioni native di `ConfirmModal`. `afterProgressHidden()` conserva l'attesa `hidden` e il recupero su `shown`, rimuovendo soltanto il proprio listener. `updateProgressBar()` centralizza larghezza, animazione, ARIA e testo, distinguendo reset, attesa e checkpoint; i riferimenti alle etichette sono acquisiti una volta. `responseErrorMessage()` normalizza soltanto i messaggi: precedenze, fallback, validazione e protocollo restano invariati.

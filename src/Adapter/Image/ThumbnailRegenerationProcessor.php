@@ -30,6 +30,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final class ThumbnailRegenerationProcessor
 {
     private const BATCH_SECONDS = 5.0;
+    private const MAX_ERROR_LENGTH = 1024;
     private const CONFIGURATION_KEYS = [
         'PS_IMAGE_FORMAT',
         'PS_IMAGE_QUALITY',
@@ -136,6 +137,10 @@ final class ThumbnailRegenerationProcessor
                 // progress for the next domain, reported separately as nextDomain/nextPhase.
                 $reportedProgress = $progress;
                 if ($phaseFinished) {
+                    if ($progress['phase'] === 'generate' && isset($progress['generationError'])) {
+                        throw new RegenerateThumbnailsWriteException($progress['generationError']);
+                    }
+
                     $status = $this->advance($progress, $state['selection'], $configuration['languages']) ? 'finished' : 'running';
                 }
             } catch (RegenerateThumbnailsException|ImageTypeException $e) {
@@ -177,7 +182,8 @@ final class ThumbnailRegenerationProcessor
      *
      * @return array{
      *     domainIndex: int, phase: string, cursor: int, processed: int, total: int,
-     *     maximumId?: int, imageCount?: int, thumbnailCount?: int, modules?: array<array{name: string}>
+     *     maximumId?: int, imageCount?: int, thumbnailCount?: int, modules?: array<array{name: string}>,
+     *     generationError?: string
      * }
      */
     private function initialProgress(): array
@@ -273,7 +279,8 @@ final class ThumbnailRegenerationProcessor
                 $cursor = $progress['cursor'] + 1;
             }
             if ($errors !== []) {
-                throw new RegenerateThumbnailsWriteException(implode("\n", $errors));
+                // Retain one bounded diagnostic across batches, then fail before advancing the phase.
+                $progress['generationError'] ??= mb_substr($errors[0], 0, self::MAX_ERROR_LENGTH, 'UTF-8');
             }
             $progress['cursor'] = $cursor;
             ++$progress['processed'];

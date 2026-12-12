@@ -4,6 +4,10 @@ Lo stato delle verifiche, i comandi e gli esiti sono mantenuti esclusivamente in
 
 **Aggiornamento del 12 dicembre 2026:** la [review indipendente](06_CODE_REVIEW_2026-12-12.md) esamina l'intera PR dalla base all'HEAD `fab052f6d4d2625b55c9ce486865af199b1e6a28` e registra quattro interventi approvati, non implementati. Lo [storico dell'11 dicembre](05_REFACTORING_2026-12-11.md) resta integralmente conservato, senza valore di approvazione al merge. L'attività corrente modifica soltanto `_contesto/`; nessuna implementazione, esecuzione o operazione Git di scrittura è autorizzata. Step 7 aperto; step 8 non avviato. La precedente eccezione sui commit riportata sotto è esclusivamente storica e non si estende ai nuovi interventi.
 
+## Eccezione autorizzata per I1–I4 — 12 dicembre 2026
+
+L'utente ha autorizzato l'implementazione completa e sequenziale dei quattro interventi del documento 06, con staging e un commit dedicato per intervento, dopo revisione statica e aggiornamento documentale. Questa autorizzazione supera il limite della precedente attività soltanto documentale, conservata sopra come storico. Non autorizza test, build, prove funzionali, push, amend, rebase o squash; non modifica la regola permanente. Step 7 aperto; step 8 non avviato.
+
 ## Modalità operativa permanente
 
 Staging e creazione dei commit sono esclusivamente dell'utente. Codex lascia le modifiche nel working tree, senza staging o commit, e non effettua push, squash, rebase o amend. Suggerisce un titolo di commit in italiano e si ferma per revisione. Non esegue test, build o verifiche funzionali salvo esplicita autorizzazione dell'utente. Questa regola sostituisce le precedenti istruzioni di commit automatici.

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Adapter\Image;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use PrestaShop\PrestaShop\Adapter\Image\ThumbnailRegenerationProcessor;
@@ -16,6 +17,7 @@ use PrestaShop\PrestaShop\Adapter\ImageThumbnailsRegenerator;
 use PrestaShop\PrestaShop\Adapter\Product\Image\Repository\ProductImageRepository;
 use PrestaShop\PrestaShop\Core\Domain\Configuration\ShopConfigurationInterface;
 use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsException;
+use PrestaShop\PrestaShop\Core\Domain\ImageSettings\Exception\RegenerateThumbnailsWriteException;
 use PrestaShop\PrestaShop\Core\Domain\Product\Image\QueryResult\ProductImageForThumbnailGeneration;
 use PrestaShop\PrestaShop\Core\Domain\Product\Image\ValueObject\ImageId;
 use PrestaShop\PrestaShop\Core\Domain\Product\ValueObject\ProductId;
@@ -192,8 +194,112 @@ class ThumbnailRegenerationProcessorTest extends TestCase
         $result = $this->batch($run['runId'], 2);
 
         self::assertSame('failed', $result['status']);
-        self::assertSame(0, $result['processed']);
+        self::assertSame(1, $result['processed']);
         self::assertSame(['write error'], $result['errors']);
+    }
+
+    #[DataProvider('provideGenerationDomains')]
+    public function testRecoverableErrorsDoNotSkipLaterImagesAcrossBatches(bool $products): void
+    {
+        $type = $this->createMock(ImageType::class);
+        $type->method('getId')->willReturn(1);
+        $language = $this->createMock(LanguageInterface::class);
+        $language->method('getId')->willReturn(1);
+        $this->types->method('findBy')->willReturn([$type]);
+        $this->languages->method('findAll')->willReturn([$language]);
+        $this->regenerator->expects(self::once())->method('getThumbnailNames')->willReturn(['1-small.jpg']);
+        $this->regenerator->expects(self::never())->method('getWatermarkModules');
+        $this->regenerator->expects(self::never())->method('regenerateImageWatermark');
+        $this->regenerator->expects(self::never())->method('regenerateNoPictureImage');
+        $events = [];
+        $this->regenerator->method('deleteThumbnail')->willReturnCallback(static function () use (&$events): void {
+            $events[] = 'delete_root';
+        });
+        $firstError = str_repeat('é', 1025);
+        $generate = static function (int $id) use (&$events, $firstError): array {
+            $events[] = 'generate:' . $id;
+
+            return match ($id) {
+                2 => [$firstError, 'Another error on the same image'],
+                3 => ['A later image also failed'],
+                default => [],
+            };
+        };
+        if ($products) {
+            $this->regenerator->expects(self::never())->method('getOriginalImageNames');
+            $this->images->method('getThumbnailGenerationBounds')->willReturn(['maximumId' => 4, 'count' => 4]);
+            $this->images->method('getImagesForThumbnailGeneration')->willReturnCallback(static function (int $last, int $maximum, int $limit): array {
+                $ids = array_slice(array_values(array_filter([1, 2, 3, 4], static fn (int $id): bool => $id > $last && $id <= $maximum)), 0, $limit);
+
+                return array_map(static fn (int $id): ProductImageForThumbnailGeneration => new ProductImageForThumbnailGeneration(new ImageId($id), new ProductId(1)), $ids);
+            });
+            $this->regenerator->method('deleteProductImageThumbnails')->willReturnCallback(static function (ImageId $id) use (&$events): void {
+                $events[] = 'delete:' . $id->getValue();
+            });
+            $this->regenerator->expects(self::exactly(4))->method('regenerateProductImage')
+                ->willReturnCallback(static fn (ProductImageForThumbnailGeneration $image): array => $generate($image->getImageId()->getValue()));
+        } else {
+            $this->regenerator->expects(self::once())->method('getOriginalImageNames')->willReturn(['1.jpg', '2.jpg', '3.jpg', '4.jpg']);
+            $this->regenerator->expects(self::exactly(4))->method('regenerateImage')
+                ->willReturnCallback(static fn (string $directory, string $name): array => $generate((int) $name));
+        }
+
+        $run = $this->processor->start('recoverable', 1, $products ? 'products' : 'all', 0, true, ShopConstraint::allShops(), 1);
+        $processed = [];
+        for ($sequence = 1; $sequence <= 12; ++$sequence) {
+            $result = $this->batch($run['runId'], $sequence);
+            self::assertSame($result, $this->batch($run['runId'], $sequence));
+            if ($result['phase'] === 'generate' && $result['batchCount'] === 1) {
+                $processed[] = $result['processed'];
+                if ($result['processed'] < 4) {
+                    self::assertSame('running', $result['status']);
+                    self::assertSame([], $result['errors']);
+                }
+            }
+            if ($result['status'] !== 'running') {
+                break;
+            }
+        }
+
+        self::assertSame('failed', $result['status']);
+        self::assertTrue($result['phaseFinished']);
+        self::assertSame('generate', $result['phase']);
+        self::assertSame('generate', $result['nextPhase']);
+        self::assertSame($products ? 'products' : 'categories', $result['nextDomain']);
+        self::assertSame([1, 2, 3, 4], $processed);
+        self::assertSame([str_repeat('é', 1024)], $result['errors']);
+        self::assertSame(array_merge(
+            ['delete_root'],
+            $products ? ['delete:1', 'delete:2', 'delete:3', 'delete:4'] : [],
+            ['generate:1', 'generate:2', 'generate:3', 'generate:4'],
+        ), $events);
+    }
+
+    public static function provideGenerationDomains(): iterable
+    {
+        yield 'non-product followed by other domains' => [false];
+        yield 'product keyset with a final empty batch' => [true];
+    }
+
+    public function testGenerationExceptionStopsImmediately(): void
+    {
+        $this->types->method('findBy')->willReturn([]);
+        $this->languages->method('findAll')->willReturn([]);
+        $this->regenerator->method('getOriginalImageNames')->willReturn(['1.jpg', '2.jpg']);
+        $this->regenerator->expects(self::once())->method('regenerateImage')
+            ->willThrowException(new RegenerateThumbnailsWriteException('Image directory is no longer available'));
+        $this->regenerator->expects(self::never())->method('regenerateNoPictureImage');
+        $run = $this->processor->start('fatal', 1, 'categories', 0, false, ShopConstraint::allShops(), 1);
+        $this->batch($run['runId'], 1);
+
+        $result = $this->batch($run['runId'], 2);
+
+        self::assertSame('failed', $result['status']);
+        self::assertSame(0, $result['processed']);
+        self::assertSame(0, $result['batchCount']);
+        self::assertFalse($result['phaseFinished']);
+        self::assertSame(['Image directory is no longer available'], $result['errors']);
+        self::assertSame($result, $this->batch($run['runId'], 2));
     }
 
     public function testCancellationAndItsDuplicatesReturnTheSameCheckpoint(): void

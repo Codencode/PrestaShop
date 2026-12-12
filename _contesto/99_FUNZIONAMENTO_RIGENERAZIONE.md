@@ -1,6 +1,6 @@
 # Funzionamento della rigenerazione delle miniature in batch
 
-Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale l'11 dicembre 2026. Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
+Riferimento funzionale per la futura descrizione della PR e per i reviewer, ricavato dal sorgente locale e aggiornato il 12 dicembre 2026 per I1. Descrive il comportamento implementato, non l'esito di una validazione funzionale. Analisi e piano conservano le decisioni tecniche; checklist, comandi ed esiti sono esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md).
 
 ## Funzionamento generale
 
@@ -97,7 +97,7 @@ Cancel verifica nuovamente run esatto e proprietario sotto lock: una conferma ve
 
 - Form e parametri devono essere validi; ogni azione AJAX verifica CSRF, permesso di aggiornamento e restrizione demo. L'impiegato viene ricavato dal server.
 - I batch verificano proprietà, contesto shop, configurazioni core rilevanti, tipi e lingue; durante la filigrana viene verificata anche la lista dei moduli. Cambiamenti rilevati impediscono la prosecuzione. Il proprietario può annullare anche dopo un cambio di contesto.
-- Errori di cancellazione, generazione o salvataggio dello stato fermano il flusso; non vengono presentati come completamento riuscito. I messaggi BO sono traducibili; i dettagli tecnici vengono registrati nei log.
+- Gli errori restituiti dalle primitive per una singola immagine durante la generazione consentono di elaborare le immagini successive, anche in altri batch. Il cursore e il contatore avanzano sulle immagini esaminate; nel progresso viene conservato soltanto il primo messaggio, limitato a 1.024 caratteri UTF-8. Alla fine della generazione il run risulta `failed`, senza filigrana, placeholder o domini successivi. Le eccezioni e gli errori di cancellazione, contesto, lock o persistenza interrompono immediatamente; nessun errore viene presentato come successo. I messaggi BO sono traducibili; i dettagli tecnici vengono registrati nei log.
 - Richieste duplicate riconosciute restituiscono il risultato memorizzato senza ripetere il lavoro; progressivi non ammessi vengono rifiutati. Un batch segnato iniziato ma non concluso non viene rigiocato automaticamente.
 - Su errore HTTP, JSON o rete il client si ferma senza retry. Una risposta persa non conferma né successo né annullamento: la prenotazione può restare attiva. Stato perso/scaduto o liste mancanti non vengono ricostruiti per continuare il vecchio run.
 - Non viene effettuato rollback delle immagini già modificate. I risultati terminali e i contatori di un arresto incerto non certificano effetti successivi all'ultimo checkpoint confermato.
