@@ -10,6 +10,18 @@ Unica fonte per checklist, comandi, coperture ed esiti. Principi di testing in [
 
 - [ ] **N — Chiusura step 7:** le verifiche N operative della precedente sessione finale restano confermate sulla versione allora eseguita. Le correzioni di conformità, i relativi controlli automatici autorizzati, le riesecuzioni dei due test modificati e la build successiva risultano completati, secondo gli esiti distinti sotto. Rimangono da chiarire le condizioni C prive di conferma e da concordare il trattamento dei limiti ambientali documentati; la chiusura resta riservata all'utente e non viene effettuata con questo aggiornamento. La rimozione di `_contesto/` appartiene allo step 8, non avviato.
 
+## Verifica conclusiva della separazione visiva dei blocchi logici
+
+Successivamente alla revisione tecnica finale indipendente, l'utente ha autorizzato un intervento circoscritto alle righe vuote nei file PHP e TypeScript di produzione, senza riaprire lo sviluppo funzionale. Dettagli dell'intervento in [07_READABILITY_REVIEW_2026-12-12.md](07_READABILITY_REVIEW_2026-12-12.md), sezione «R10 — Separazione visiva conclusiva dei blocchi logici».
+
+- [x] **Equivalenza statica:** Codex ha riferito l'identità byte per byte e nello stesso ordine di tutte le righe non vuote, con aggiunte esterne a stringhe e commenti e senza alterazioni dell'ASI TypeScript o delle direttive ESLint.
+- [x] **Revisione della patch:** `thumbnail-regeneration-spacing.patch` verificata direttamente in ChatGPT e approvata. Il confronto delle righe dei blocchi diff conferma 114 aggiunte completamente vuote in 8 file, nessuna rimozione e nessuna modifica a righe non vuote. Nessuna modifica a test, Twig o YAML.
+- [x] **`git diff --check`:** esito positivo riportato da Codex; comando non rieseguito in ChatGPT.
+
+Per questo solo intervento non sono richieste nuove esecuzioni dei test funzionali, degli strumenti di conformità o della build. Le verifiche precedenti rimangono valide per il codice eseguibile; le coordinate delle righe sorgente sono cambiate. Nessuna nuova validazione runtime o CI è stata eseguita.
+
+Restano aperte le sole verifiche condizionali applicabili e l'accettazione dei limiti ambientali già documentati. Step 7 aperto; step 8 non avviato.
+
 ## Revisione tecnica finale indipendente — 12 dicembre 2026
 
 **Riferimenti e perimetro:** intero diff dalla base `61a8cbef88aaecd49b7317a0add100785577ebf5` all'HEAD analizzato `e716c0d82f0a5383e376fa0eafcce7a9a9afbffb`: **27 file di produzione e 3.092 righe di diff**, oltre alla documentazione temporanea. Nuovi file considerati integralmente; nei file preesistenti esaminate le modifiche della PR e il contesto necessario. Test considerati soltanto rispetto a eventuali problemi concreti, senza una nuova revisione qualitativa.

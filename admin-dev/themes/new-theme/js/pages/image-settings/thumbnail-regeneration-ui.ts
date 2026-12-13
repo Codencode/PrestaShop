@@ -30,9 +30,11 @@ export default function initThumbnailRegenerationUI(): void {
     }
 
     $parentImageFormat.show();
+
     formatsByTypes[selectedImage].forEach((formatId: number) => {
       $selectImageType.children(`option[value="${formatId}"]`).show();
     });
+
     $selectImageType.children('option[value="0"]').show();
   });
 
@@ -103,6 +105,7 @@ export default function initThumbnailRegenerationUI(): void {
       confirmCallback: () => { confirmed = true; },
       closeCallback: () => {
         confirming = false;
+
         // Wait for hidden.bs.modal before opening progress or sending cancellation.
         if (confirmed) {
           onConfirm();
@@ -127,6 +130,7 @@ export default function initThumbnailRegenerationUI(): void {
   regenerator.on('started', (cancelling = false) => {
     window.addEventListener('beforeunload', beforeUnload);
     cancellingPrevious = cancelling;
+
     $enabledControls = $regenerateThumbnailsForm.find(':input:enabled');
     $enabledControls.prop('disabled', true);
 
@@ -157,6 +161,7 @@ export default function initThumbnailRegenerationUI(): void {
     }
 
     showPhase(state.domain, state.phase);
+
     const percent = state.total > 0 ? Math.min(100, Math.max(0, (state.processed / state.total) * 100)) : 100;
 
     updateProgressBar(
@@ -242,6 +247,7 @@ export default function initThumbnailRegenerationUI(): void {
 
   $regenerateThumbnailsForm.on('submit', (event) => {
     event.preventDefault();
+
     if (confirming || regenerator.isRunning()) {
       return;
     }

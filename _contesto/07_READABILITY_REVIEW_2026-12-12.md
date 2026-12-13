@@ -206,3 +206,28 @@ Il primo precisa l'esempio originario «Always attempt one unit» limitandolo al
 - I tre YAML interessati: routing `image_settings.yml`, servizi `adapter/image.yml` e `core/domain/image_settings.yml`; separazioni già sufficienti e commento BO/CLI utile.
 
 Sono conservati i commenti su Bootstrap, `beforeunload`, perdita delle liste, checkpoint incerto e ordine watermark: descrivono vincoli reali. Nessun ulteriore intervento approvato implicitamente e nessuna nuova attività funzionale avviata.
+
+## R10 — Separazione visiva conclusiva dei blocchi logici
+
+Intervento aggiuntivo autorizzato dall'utente dopo la revisione tecnica finale indipendente, a seguito della consultazione di `ThumbnailRegenerationController.php`. La revisione precedente aveva privilegiato, per questo controller, la formattazione delle chiamate dense; alcuni blocchi logici risultavano ancora troppo compatti.
+
+**Perimetro:** 21 file PHP e TypeScript di produzione dell'intera PR rispetto alla base già indicata. Intero contenuto dei nuovi file e sole modifiche della PR nei file preesistenti. Esclusi test, Twig, YAML, asset e documentazione.
+
+- [x] Separare guardie, acquisizione dei dati, validazioni, elaborazione, aggiornamento dello stato e persistenza mediante sole righe completamente vuote.
+- [x] Conservare compatti i gruppi di dichiarazioni correlate, gli argomenti e le catene di chiamate; lasciare invariati istruzioni, ordine, indentazione, commenti e contratti.
+
+| File | Righe vuote aggiunte | Righe rimosse |
+|---|---:|---:|
+| `ThumbnailRegenerationController.php` | 13 | 0 |
+| `ThumbnailRegenerationProcessor.php` | 32 | 0 |
+| `ThumbnailRegenerationStorage.php` | 33 | 0 |
+| `ImageThumbnailsRegenerator.php` | 23 | 0 |
+| `RegenerateThumbnailsHandler.php` | 2 | 0 |
+| `ImageSettingsController.php` | 1 | 0 |
+| `thumbnail-regeneration-ui.ts` | 6 | 0 |
+| `thumbnail-regenerator.ts` | 4 | 0 |
+| **Totale: 8 file** | **114** | **0** |
+
+I restanti 13 file sono stati lasciati invariati: `index.ts`, `ProductImageRepository.php`, i tre comandi batch, i tre handler e le relative interfacce, `RegenerateThumbnailsException.php` e `ThumbnailRegenerationState.php`.
+
+**Stato:** intervento implementato; patch revisionata e approvata. Nessun refactoring strutturale o modifica funzionale. Le verifiche di equivalenza e i relativi limiti sono registrati esclusivamente in [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md), sezione «Verifica conclusiva della separazione visiva dei blocchi logici». Nessun nuovo test o build richiesto per questo intervento. Staging e commit riservati all'utente.

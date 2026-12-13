@@ -63,15 +63,18 @@ final class ThumbnailRegenerationProcessor
         int $shopId,
     ): array {
         $domain = ImageDomain::from($image);
+
         if ($imageTypeId > 0) {
             $imageTypeId = (new ImageTypeId($imageTypeId))->getValue();
         }
+
         $domains = array_values(array_filter(
             ImageDomain::getDomainsWithThumbnails(),
             static fn (ImageDomain $candidate): bool => $domain === ImageDomain::ALL || $domain === $candidate,
         ));
 
         $lock = $this->storage->acquire();
+
         try {
             $selection = [
                 'domains' => array_column($domains, 'value'),
@@ -79,6 +82,7 @@ final class ThumbnailRegenerationProcessor
                 'erasePreviousImages' => $erasePreviousImages,
             ];
             $selection['fingerprint'] = $this->loadConfiguration($selection, $shopConstraint)['fingerprint'];
+
             $state = $this->storage->start($requestId, $employeeId, $this->shopContext($shopConstraint, $shopId), $selection);
 
             return $this->response($state);
@@ -97,8 +101,10 @@ final class ThumbnailRegenerationProcessor
     ): array {
         $startedAt = hrtime(true);
         $lock = $this->storage->acquire();
+
         try {
             $state = $this->storage->beginBatch($runId, $employeeId, $this->shopContext($shopConstraint, $shopId), $sequence);
+
             if (!$state['inProgress']) {
                 return $this->response($state);
             }
@@ -113,12 +119,14 @@ final class ThumbnailRegenerationProcessor
 
             try {
                 $configuration = $this->loadConfiguration($state['selection'], $shopConstraint);
+
                 if ($configuration['fingerprint'] !== $state['selection']['fingerprint']) {
                     throw new RegenerateThumbnailsException('The thumbnail configuration has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
                 }
 
                 $domain = ImageDomain::from($state['selection']['domains'][$progress['domainIndex']]);
                 $types = $configuration['types'][$domain->value];
+
                 if ($progress['phase'] === 'prepare') {
                     $this->prepare($progress, $domain, $types, $state['selection']['erasePreviousImages']);
                     $phaseFinished = true;
@@ -138,6 +146,7 @@ final class ThumbnailRegenerationProcessor
                 // Keep the processed checkpoint for domain/phase; advance() may reset
                 // progress for the next domain, reported separately as nextDomain/nextPhase.
                 $reportedProgress = $progress;
+
                 if ($phaseFinished) {
                     if ($progress['phase'] === 'generate' && isset($progress['generationError'])) {
                         throw new RegenerateThumbnailsWriteException($progress['generationError']);
@@ -171,6 +180,7 @@ final class ThumbnailRegenerationProcessor
     public function cancel(string $runId, int $employeeId): array
     {
         $lock = $this->storage->acquire();
+
         try {
             $state = $this->storage->cancel($runId, $employeeId);
 
@@ -200,12 +210,14 @@ final class ThumbnailRegenerationProcessor
     private function prepare(array &$progress, ImageDomain $domain, array $types, bool $erase): void
     {
         $directory = $domain->getDirectory();
+
         if (!is_dir($directory)) {
             throw new RegenerateThumbnailsWriteException(sprintf('Missing image directory "%s".', $directory));
         }
 
         $originals = $domain->isProduct() ? [] : $this->regenerator->getOriginalImageNames($directory);
         $thumbnails = $erase ? $this->regenerator->getThumbnailNames($directory, $types) : [];
+
         $this->storage->storeLists($originals, $thumbnails);
 
         $bounds = $domain->isProduct()
@@ -235,12 +247,14 @@ final class ThumbnailRegenerationProcessor
         $phase = $progress['phase'];
         $directory = $domain->getDirectory();
         clearstatcache(true, $directory);
+
         if (!is_dir($directory)) {
             throw new RegenerateThumbnailsWriteException(sprintf('Missing image directory "%s".', $directory));
         }
 
         // Require both lists even for SQL phases: loss of state is never a rescan.
         $lists = $this->storage->loadLists();
+
         if ($phase === 'watermark' && $this->regenerator->getWatermarkModules() !== $progress['modules']) {
             throw new RegenerateThumbnailsException('The watermark modules have changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
         }
@@ -269,6 +283,7 @@ final class ThumbnailRegenerationProcessor
 
             if ($productPhase) {
                 $image = $images[$batchCount];
+
                 if ($phase === 'delete_products') {
                     $this->regenerator->deleteProductImageThumbnails($image->getImageId(), $types);
                 } elseif ($phase === 'generate') {
@@ -276,6 +291,7 @@ final class ThumbnailRegenerationProcessor
                 } else {
                     $this->regenerator->regenerateImageWatermark($image, $progress['modules'], $types);
                 }
+
                 $cursor = $image->getImageId()->getValue();
             } elseif ($phase === 'delete_root') {
                 $this->regenerator->deleteThumbnail($directory . $names[$progress['cursor']]);
@@ -287,9 +303,11 @@ final class ThumbnailRegenerationProcessor
                 // Flatten type/language pairs with languages varying fastest.
                 $type = $types[intdiv($progress['cursor'], count($languages))];
                 $language = $languages[$progress['cursor'] % count($languages)];
+
                 if ($this->regenerator->regenerateNoPictureImage($directory, $type, $language, $defaultLanguage)) {
                     $this->throwWriteError($domain);
                 }
+
                 $cursor = $progress['cursor'] + 1;
             }
 
@@ -323,24 +341,30 @@ final class ThumbnailRegenerationProcessor
     {
         $domain = ImageDomain::from($selection['domains'][$progress['domainIndex']]);
         $phases = ['prepare'];
+
         if ($selection['erasePreviousImages']) {
             $phases[] = 'delete_root';
             if ($domain->isProduct()) {
                 $phases[] = 'delete_products';
             }
         }
+
         $phases[] = 'generate';
+
         if ($domain->isProduct()) {
             $phases[] = 'watermark';
         }
+
         $phases[] = 'placeholders';
 
         $next = array_search($progress['phase'], $phases, true) + 1;
 
         while ($next < count($phases)) {
             $phase = $phases[$next++];
+
             if ($phase === 'watermark') {
                 $progress['modules'] = $this->regenerator->getWatermarkModules();
+
                 if ($progress['modules'] === []) {
                     continue;
                 }
@@ -351,6 +375,7 @@ final class ThumbnailRegenerationProcessor
                 'placeholders' => count($selection['fingerprint']['types'][$domain->value]) * count($languages),
                 default => $progress['imageCount'],
             };
+
             if ($total === 0 && !$this->isProductPhase($domain, $phase)) {
                 continue;
             }
@@ -395,6 +420,7 @@ final class ThumbnailRegenerationProcessor
     private function loadConfiguration(array $selection, ShopConstraint $constraint): array
     {
         $fingerprint = ['configuration' => [], 'types' => [], 'typeOrder' => [], 'languages' => []];
+
         foreach (self::CONFIGURATION_KEYS as $key) {
             $fingerprint['configuration'][$key] = $this->configuration->get($key, null, $constraint);
         }
@@ -403,17 +429,21 @@ final class ThumbnailRegenerationProcessor
 
         foreach ($selection['domains'] as $domain) {
             $criteria = [$domain => 1];
+
             if ($selection['imageTypeId'] > 0) {
                 $criteria['id'] = $selection['imageTypeId'];
             }
+
             $types[$domain] = $this->imageTypeRepository->findBy($criteria);
             $metadata = [];
+
             foreach ($types[$domain] as $type) {
                 $metadata[$type->getId()] = [
                     $type->getId(), $type->getName(), $type->getWidth(), $type->getHeight(), $type->getImageFitment(),
                     $type->isProducts(), $type->isCategories(), $type->isManufacturers(), $type->isSuppliers(), $type->isStores(),
                 ];
             }
+
             ksort($metadata);
             $fingerprint['types'][$domain] = $metadata;
             $fingerprint['typeOrder'][$domain] = array_map(static fn (ImageType $type): int => $type->getId(), $types[$domain]);
@@ -424,7 +454,9 @@ final class ThumbnailRegenerationProcessor
         foreach ($languages as $language) {
             $fingerprint['languages'][$language->getId()] = $language->getIsoCode();
         }
+
         ksort($fingerprint['languages']);
+
         // Stabilize cursor order across requests without changing the type/module order.
         usort($languages, static fn (LanguageInterface $a, LanguageInterface $b): int => $a->getId() <=> $b->getId());
 

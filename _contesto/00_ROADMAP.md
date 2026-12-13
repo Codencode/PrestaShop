@@ -17,9 +17,10 @@ Leggere nell'ordine:
 5. [04_TEST_E_VERIFICHE.md](04_TEST_E_VERIFICHE.md): unica fonte per checklist, comandi, esiti e criteri di chiusura dello step 7.
 6. [05_REFACTORING_2026-12-11.md](05_REFACTORING_2026-12-11.md): storico della revisione e degli interventi implementati l'11 dicembre.
 7. [06_CODE_REVIEW_2026-12-12.md](06_CODE_REVIEW_2026-12-12.md): review indipendente completa e quattro interventi approvati, con stato di implementazione aggiornato.
-8. [07_READABILITY_REVIEW_2026-12-12.md](07_READABILITY_REVIEW_2026-12-12.md): nove interventi approvati e implementati di sola leggibilità e documentazione interna.
-9. [98_FLUSSO_ESECUZIONE.md](98_FLUSSO_ESECUZIONE.md): mappa tecnica delle chiamate frontend, HTTP/CQRS, batch, storage e primitive condivise.
-10. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale aggiornato all'implementazione effettiva.
+8. [07_READABILITY_REVIEW_2026-12-12.md](07_READABILITY_REVIEW_2026-12-12.md): storico dei nove interventi approvati e della successiva separazione visiva dei blocchi logici.
+9. [97_PR_DESCRIPTION.md](97_PR_DESCRIPTION.md): raccolta delle informazioni per la descrizione della PR, bozza inglese e questioni da discutere con i maintainer.
+10. [98_FLUSSO_ESECUZIONE.md](98_FLUSSO_ESECUZIONE.md): mappa tecnica delle chiamate frontend, HTTP/CQRS, batch, storage e primitive condivise.
+11. [99_FUNZIONAMENTO_RIGENERAZIONE.md](99_FUNZIONAMENTO_RIGENERAZIONE.md): riferimento funzionale aggiornato all'implementazione effettiva.
 
 Leggere le istruzioni applicabili del repository e controllare branch, HEAD e working tree prima di riprendere. Root: `D:/cms/Prestashop/_Github/PrestaShop-dev`; branch di sviluppo `improvement/batch-thumbnail-regeneration`. Base sorgente e riferimenti storici negli altri documenti.
 
@@ -38,7 +39,7 @@ Staging e commit sono riservati esclusivamente all'utente. Codex lascia le modif
 | 5 | Esporre il protocollo HTTP tramite CQRS | Implementazione presente. |
 | 6 | Collegare modale e client sequenziale | Implementazione presente, comprese le correzioni successive. |
 | 7 | Verificare e chiudere | Stato e condizioni esclusivamente in `04_TEST_E_VERIFICHE.md`. |
-| 8 | Rimuovere `_contesto/` | Ultima attività, dopo la chiusura e prima della PR definitiva; trasferire prima le informazioni utili nella descrizione della PR. |
+| 8 | Rimuovere `_contesto/` | Ultima attività, dopo la chiusura e prima della PR definitiva; trasferire prima le informazioni utili nella descrizione della PR, usando il documento 97 e conservandone una copia esterna. |
 
 ## Evoluzione implementativa
 

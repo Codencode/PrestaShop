@@ -46,6 +46,7 @@ final class ThumbnailRegenerationStorage
 
         try {
             $lock = $this->lockFactory->createLock('thumbnail-regeneration');
+
             if (!$lock->acquire()) {
                 throw new RegenerateThumbnailsException('Thumbnail regeneration is already running.', RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING);
             }
@@ -65,6 +66,7 @@ final class ThumbnailRegenerationStorage
     public function assertAvailable(?int $employeeId = null): void
     {
         $state = $this->readState();
+
         if ($state !== null && !$this->isExpired($state) && $state['status'] === 'running') {
             throw new RegenerateThumbnailsException(
                 'A thumbnail regeneration run is reserved.',
@@ -86,14 +88,18 @@ final class ThumbnailRegenerationStorage
         array $selection,
     ): array {
         $state = $this->readState();
+
         if ($employeeId <= 0 || $requestId === '') {
             throw new RegenerateThumbnailsException('Invalid thumbnail run owner or request.', RegenerateThumbnailsException::PROCESS_FORBIDDEN);
         }
+
         if ($state !== null && $state['requestId'] === $requestId) {
             $this->assertOwner($state, $employeeId);
+
             if ($this->isExpired($state)) {
                 throw new RegenerateThumbnailsException('The thumbnail run has expired.', RegenerateThumbnailsException::PROCESS_NOT_FOUND);
             }
+
             if ($state['context'] !== $context || $state['selection'] !== $selection) {
                 throw new RegenerateThumbnailsException('The thumbnail start request has changed.', RegenerateThumbnailsException::INVALID_SEQUENCE);
             }
@@ -102,11 +108,13 @@ final class ThumbnailRegenerationStorage
         }
 
         $this->assertAvailable($employeeId);
+
         try {
             $cleared = $this->cache->clear();
         } catch (CacheException $e) {
             throw new RegenerateThumbnailsException('Unable to clear thumbnail state.', RegenerateThumbnailsException::STATE_STORAGE_ERROR, $e);
         }
+
         if (!$cleared) {
             throw new RegenerateThumbnailsException('Unable to clear thumbnail state.', RegenerateThumbnailsException::STATE_STORAGE_ERROR);
         }
@@ -125,6 +133,7 @@ final class ThumbnailRegenerationStorage
             'progress' => [],
             'result' => [],
         ];
+
         $this->write(self::STATE_KEY, $state);
 
         return $state;
@@ -141,9 +150,11 @@ final class ThumbnailRegenerationStorage
         int $sequence,
     ): array {
         $state = $this->requireState($runId, $employeeId);
+
         if ($state['inProgress']) {
             $this->failAndThrow($state, 'The previous thumbnail batch did not complete.', RegenerateThumbnailsException::PROCESS_INTERRUPTED);
         }
+
         if (
             $sequence > 0
             && (
@@ -153,15 +164,18 @@ final class ThumbnailRegenerationStorage
         ) {
             return $state;
         }
+
         if ($state['status'] !== 'running' || $sequence !== $state['sequence'] + 1) {
             throw new RegenerateThumbnailsException('Invalid thumbnail batch sequence.', RegenerateThumbnailsException::INVALID_SEQUENCE);
         }
+
         if ($state['context'] !== $context) {
             $this->failAndThrow($state, 'The thumbnail run context has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
         }
 
         $state['sequence'] = $sequence;
         $state['inProgress'] = true;
+
         $this->write(self::STATE_KEY, $state);
 
         return $state;
@@ -181,6 +195,7 @@ final class ThumbnailRegenerationStorage
     ): array {
         // A running batch may legitimately outlive the inactivity timeout.
         $state = $this->requireState($runId, $employeeId, false);
+
         if (
             !$state['inProgress']
             || $state['sequence'] !== $sequence
@@ -194,9 +209,11 @@ final class ThumbnailRegenerationStorage
         $state['status'] = $status;
         $state['inProgress'] = false;
         $state['lastActivity'] = time();
+
         if ($status !== 'running') {
             $this->clearLists();
         }
+
         $this->write(self::STATE_KEY, $state);
 
         return $state;
@@ -208,9 +225,11 @@ final class ThumbnailRegenerationStorage
     public function cancel(string $runId, int $employeeId): array
     {
         $state = $this->requireState($runId, $employeeId);
+
         if ($state['status'] === 'cancelled') {
             return $state;
         }
+
         if ($state['status'] !== 'running') {
             throw new RegenerateThumbnailsException('The thumbnail run has already stopped.', RegenerateThumbnailsException::INVALID_SEQUENCE);
         }
@@ -219,6 +238,7 @@ final class ThumbnailRegenerationStorage
         $state['inProgress'] = false;
         $state['result'] = ['status' => 'cancelled', 'errorCode' => 0, 'errors' => []];
         $state['lastActivity'] = time();
+
         $this->clearLists();
         $this->write(self::STATE_KEY, $state);
 
@@ -234,6 +254,7 @@ final class ThumbnailRegenerationStorage
     public function storeLists(array $originals, array $thumbnails): void
     {
         $this->assertLocked();
+
         $this->write(self::ORIGINALS_KEY, $originals);
         $this->write(self::THUMBNAILS_KEY, $thumbnails);
     }
@@ -259,11 +280,13 @@ final class ThumbnailRegenerationStorage
     public function clearLists(): void
     {
         $this->assertLocked();
+
         try {
             $deleted = $this->cache->deleteItems([self::ORIGINALS_KEY, self::THUMBNAILS_KEY]);
         } catch (CacheException $e) {
             throw new RegenerateThumbnailsException('Unable to remove thumbnail work lists.', RegenerateThumbnailsException::STATE_STORAGE_ERROR, $e);
         }
+
         if (!$deleted) {
             throw new RegenerateThumbnailsException('Unable to remove thumbnail work lists.', RegenerateThumbnailsException::STATE_STORAGE_ERROR);
         }
@@ -278,6 +301,7 @@ final class ThumbnailRegenerationStorage
         $state['inProgress'] = false;
         $state['result'] = ['status' => 'failed', 'errorCode' => $errorCode, 'errors' => [$message]];
         $state['lastActivity'] = time();
+
         $this->clearLists();
         $this->write(self::STATE_KEY, $state);
 
@@ -300,10 +324,13 @@ final class ThumbnailRegenerationStorage
     private function readState(): ?array
     {
         $this->assertLocked();
+
         $state = $this->read(self::STATE_KEY);
+
         if ($state === null) {
             return null;
         }
+
         if (
             ($state['version'] ?? null) !== 1
             || !isset(
@@ -343,9 +370,11 @@ final class ThumbnailRegenerationStorage
     private function requireState(string $runId, int $employeeId, bool $checkExpiry = true): array
     {
         $state = $this->readState();
+
         if ($state === null || $state['runId'] !== $runId || ($checkExpiry && $this->isExpired($state))) {
             throw new RegenerateThumbnailsException('The thumbnail run is missing or expired.', RegenerateThumbnailsException::PROCESS_NOT_FOUND);
         }
+
         $this->assertOwner($state, $employeeId);
 
         return $state;
@@ -386,13 +415,16 @@ final class ThumbnailRegenerationStorage
     {
         try {
             $item = $this->cache->getItem($key);
+
             if (!$item->isHit()) {
                 return null;
             }
+
             $value = $item->get();
         } catch (CacheException $e) {
             throw new RegenerateThumbnailsException('Unable to read thumbnail state.', RegenerateThumbnailsException::STATE_STORAGE_ERROR, $e);
         }
+
         if (!is_array($value)) {
             throw new RegenerateThumbnailsException('Invalid thumbnail cache entry.', RegenerateThumbnailsException::STATE_STORAGE_ERROR);
         }
@@ -412,6 +444,7 @@ final class ThumbnailRegenerationStorage
         } catch (CacheException $e) {
             throw new RegenerateThumbnailsException('Unable to save thumbnail state.', RegenerateThumbnailsException::STATE_STORAGE_ERROR, $e);
         }
+
         if (!$saved) {
             throw new RegenerateThumbnailsException('Unable to save thumbnail state.', RegenerateThumbnailsException::STATE_STORAGE_ERROR);
         }

@@ -49,8 +49,10 @@ final class RegenerateThumbnailsHandler extends AbstractObjectModelHandler imple
     public function handle(RegenerateThumbnailsCommand $command): void
     {
         $lock = $this->thumbnailRegenerationStorage?->acquire();
+
         try {
             $this->thumbnailRegenerationStorage?->assertAvailable();
+
             $this->regenerate($command);
         } finally {
             $lock?->release();

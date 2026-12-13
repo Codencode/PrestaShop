@@ -282,6 +282,7 @@ class ImageSettingsController extends PrestaShopAdminController
         try {
             $regenThumbnailsForm = $this->createForm(RegenerateThumbnailsType::class);
             $regenThumbnailsForm->handleRequest($request);
+
             if (!$regenThumbnailsForm->isSubmitted() || !$regenThumbnailsForm->isValid()) {
                 $this->addFlashFormErrors($regenThumbnailsForm, true);
 

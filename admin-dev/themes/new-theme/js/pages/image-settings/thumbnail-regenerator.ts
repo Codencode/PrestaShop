@@ -77,6 +77,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
 
       const bytes = window.crypto.getRandomValues(new Uint8Array(16));
       const requestId = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
       let state = await this.request(this.options.startUrl, [
         ...formData,
         {name: 'requestId', value: requestId},
@@ -125,6 +126,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
         // eslint-disable-next-line no-await-in-loop
         state = await response;
         calculator.markImportEnd();
+
         this.emit('progress', state);
 
         if (state.batchCount > 0 && calculator.actualExecutionTime > 0) {
@@ -192,9 +194,11 @@ export default class ThumbnailRegenerator extends EventEmitter {
       if (!state || !['running', 'finished', 'cancelled', 'failed'].includes(state.status)) {
         throw new Error(this.options.technicalError);
       }
+
       if (state.status === 'failed') {
         throw new Error(this.responseErrorMessage(state.errors));
       }
+
       if (
         !/^[a-f0-9]{32}$/.test(state.runId)
         || !Number.isInteger(state.sequence)

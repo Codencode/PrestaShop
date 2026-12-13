@@ -37,14 +37,19 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
         if ($error = $this->thumbnailRequestError($request)) {
             return $error;
         }
+
         $data = $request->request->all();
+
         if (!$this->isThumbnailIdentifier($data['requestId'] ?? null)) {
             return $this->thumbnailInvalidRequest();
         }
+
         $form = $this->createForm(RegenerateThumbnailsType::class);
         $form->handleRequest($request);
+
         if (!$form->isSubmitted() || !$form->isValid()) {
             $errors = [];
+
             foreach ($form->getErrors(true) as $error) {
                 $errors[] = $error->getMessage();
             }
@@ -78,9 +83,11 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
         if ($error = $this->thumbnailRequestError($request)) {
             return $error;
         }
+
         $data = $request->request->all();
         $sequence = filter_var($data['sequence'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $limit = filter_var($data['limit'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+
         if (!$this->isThumbnailIdentifier($data['runId'] ?? null) || $sequence === false || $limit === false) {
             return $this->thumbnailInvalidRequest();
         }
@@ -105,7 +112,9 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
         if ($error = $this->thumbnailRequestError($request)) {
             return $error;
         }
+
         $data = $request->request->all();
+
         if (!$this->isThumbnailIdentifier($data['runId'] ?? null)) {
             return $this->thumbnailInvalidRequest();
         }
@@ -126,7 +135,9 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
                 Response::HTTP_FORBIDDEN
             );
         }
+
         $token = $request->request->all()['_token'] ?? null;
+
         if (!is_string($token) || !$this->isCsrfTokenValid('thumbnail_regeneration', $token)) {
             return $this->thumbnailErrorResponse(
                 [$this->trans('Invalid security token', [], 'Admin.Notifications.Error')],
@@ -158,6 +169,7 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
     private function thumbnailErrorResponse(array $errors, int $code, int $status, ?string $cancellableRunId = null): JsonResponse
     {
         $data = ['status' => 'failed', 'errorCode' => $code, 'errors' => $errors];
+
         if ($cancellableRunId !== null) {
             $data['cancellableRunId'] = $cancellableRunId;
         }
@@ -169,6 +181,7 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
     {
         try {
             $state = $this->dispatchCommand($command)->toArray();
+
             if ($state['status'] === 'failed') {
                 $logger->error('Thumbnail regeneration failed.', ['runId' => $state['runId'], 'errors' => $state['errors']]);
                 $state['errors'] = [$this->thumbnailErrorMessage($state['errorCode'], $state['phase'] ?? null)];
