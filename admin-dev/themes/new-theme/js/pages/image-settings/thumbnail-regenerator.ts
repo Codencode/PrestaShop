@@ -47,6 +47,9 @@ export default class ThumbnailRegenerator extends EventEmitter {
     return this.running;
   }
 
+  /**
+   * Request cancellation before the next batch, without interrupting an in-flight request.
+   */
   stop(): void {
     if (this.running && !this.stopRequested) {
       this.stopRequested = true;
@@ -103,6 +106,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
         const nextPhase = `${state.nextDomain}:${state.nextPhase}`;
         const phaseChanged = phase !== nextPhase;
 
+        // Processing costs may differ between domains and phases; reset adaptation.
         if (phaseChanged) {
           calculator = new ImportBatchSizeCalculator();
           calculator.minBatchSize = 1;
@@ -129,6 +133,7 @@ export default class ThumbnailRegenerator extends EventEmitter {
 
         this.emit('progress', state);
 
+        // Adapt using the number of units actually processed, not the requested limit.
         if (state.batchCount > 0 && calculator.actualExecutionTime > 0) {
           limit = calculator.calculateBatchSize(state.batchCount);
         }
@@ -182,6 +187,9 @@ export default class ThumbnailRegenerator extends EventEmitter {
     }
   }
 
+  /**
+   * Send and validate a regeneration request, normalizing errors without automatic retries.
+   */
   private async request(url: string, data: JQuery.NameValuePair[]): Promise<ThumbnailRegenerationState> {
     try {
       const state: ThumbnailRegenerationState = await window.$.ajax({

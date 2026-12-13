@@ -24,8 +24,15 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
+/**
+ * Handles the AJAX lifecycle of thumbnail regeneration: start, batch processing
+ * and cancellation. Delegates regeneration operations to CQRS commands.
+ */
 class ThumbnailRegenerationController extends PrestaShopAdminController
 {
+    /**
+     * Validate the regeneration form and initialize a run without performing image operations.
+     */
     #[AdminSecurity("is_granted('update', request.get('_legacy_controller'))", jsonResponse: true)]
     public function startThumbnailRegenerationAction(
         Request $request,
@@ -72,6 +79,10 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
         ), $logger);
     }
 
+    /**
+     * Request the next batch of an existing run.
+     * The persisted state determines the current domain and phase.
+     */
     #[AdminSecurity("is_granted('update', request.get('_legacy_controller'))", jsonResponse: true)]
     public function regenerateThumbnailsBatchAction(
         Request $request,
@@ -102,6 +113,9 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
         ), $logger);
     }
 
+    /**
+     * Cancel an existing run without reverting completed image operations.
+     */
     #[AdminSecurity("is_granted('update', request.get('_legacy_controller'))", jsonResponse: true)]
     public function cancelThumbnailRegenerationAction(
         Request $request,
@@ -177,6 +191,10 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
         return new JsonResponse($data, $status);
     }
 
+    /**
+     * Dispatch a regeneration command and map its result or exception to an HTTP response.
+     * Technical error details are logged rather than exposed to the client.
+     */
     private function thumbnailCommandResponse(object $command, LoggerInterface $logger): JsonResponse
     {
         try {
@@ -194,6 +212,7 @@ class ThumbnailRegenerationController extends PrestaShopAdminController
             $code = $e->getCode();
             $logger->error('Thumbnail regeneration request failed.', ['exception' => $e]);
 
+            // Only a start conflict may offer cancellation of the employee's previous run.
             $cancellableRunId = $command instanceof StartThumbnailRegenerationCommand
                 && $code === RegenerateThumbnailsException::PROCESS_ALREADY_RUNNING
                 ? $e->getCancellableRunId()

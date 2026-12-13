@@ -24,8 +24,10 @@ use PrestaShopBundle\Entity\Repository\ImageTypeRepository;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Runs one phase per request; only scalar checkpoints and immutable file lists
- * survive between requests. The complete synchronous pipeline stays separate.
+ * Orchestrates thumbnail regeneration across image domains and phases.
+ * Each request processes at most one phase and persists scalar checkpoints
+ * and immutable work lists for subsequent requests.
+ * The complete synchronous pipeline stays separate.
  */
 final class ThumbnailRegenerationProcessor
 {
@@ -53,6 +55,10 @@ final class ThumbnailRegenerationProcessor
     ) {
     }
 
+    /**
+     * Reserve a run and capture the selected domains and effective configuration
+     * fingerprint without modifying images.
+     */
     public function start(
         string $requestId,
         int $employeeId,
@@ -91,6 +97,10 @@ final class ThumbnailRegenerationProcessor
         }
     }
 
+    /**
+     * Process the next batch using the persisted domain, phase and cursor.
+     * Completed duplicate requests return their stored result without repeating image operations.
+     */
     public function runBatch(
         string $runId,
         int $employeeId,
@@ -124,6 +134,7 @@ final class ThumbnailRegenerationProcessor
                     throw new RegenerateThumbnailsException('The thumbnail configuration has changed.', RegenerateThumbnailsException::CONTEXT_CHANGED);
                 }
 
+                // The persisted progress determines the domain and phase, not the client request.
                 $domain = ImageDomain::from($state['selection']['domains'][$progress['domainIndex']]);
                 $types = $configuration['types'][$domain->value];
 
@@ -205,6 +216,9 @@ final class ThumbnailRegenerationProcessor
     }
 
     /**
+     * Prepare the work lists and counters for the current domain.
+     * Product images use bounded database queries instead of a complete image list.
+     *
      * @param ImageType[] $types
      */
     private function prepare(array &$progress, ImageDomain $domain, array $types, bool $erase): void
@@ -231,6 +245,9 @@ final class ThumbnailRegenerationProcessor
     }
 
     /**
+     * Process available units of the current phase within the batch limits.
+     * Returns whether the current phase has been exhausted.
+     *
      * @param ImageType[] $types
      * @param LanguageInterface[] $languages
      */
@@ -334,6 +351,8 @@ final class ThumbnailRegenerationProcessor
 
     /**
      * Advance only after the current phase has completely finished.
+     * Select the next applicable phase or domain and reset its cursor and counters.
+     * Returns true when all selected domains have been processed.
      *
      * @param LanguageInterface[] $languages
      */
@@ -392,6 +411,7 @@ final class ThumbnailRegenerationProcessor
             return true;
         }
 
+        // Discard the completed domain's lists before preparing the next domain.
         $this->storage->clearLists();
         $domainIndex = $progress['domainIndex'] + 1;
         $progress = $this->initialProgress();

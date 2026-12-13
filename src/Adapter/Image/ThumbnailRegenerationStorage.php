@@ -107,6 +107,7 @@ final class ThumbnailRegenerationStorage
             return $state;
         }
 
+        // A new request may replace an expired or terminal run, but not an active one.
         $this->assertAvailable($employeeId);
 
         try {
@@ -151,6 +152,8 @@ final class ThumbnailRegenerationStorage
     ): array {
         $state = $this->requireState($runId, $employeeId);
 
+        // Image operations may have occurred without a saved checkpoint.
+        // Reject the interrupted run rather than risk repeating those operations.
         if ($state['inProgress']) {
             $this->failAndThrow($state, 'The previous thumbnail batch did not complete.', RegenerateThumbnailsException::PROCESS_INTERRUPTED);
         }

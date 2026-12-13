@@ -27,7 +27,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Class responsible for regenerating images by image type.
+ * Provides thumbnail regeneration operations shared by the synchronous
+ * and batch regeneration pipelines.
  */
 class ImageThumbnailsRegenerator
 {
@@ -75,6 +76,9 @@ class ImageThumbnailsRegenerator
     }
 
     /**
+     * List thumbnail names matching the selected image types.
+     * Root directories may also contain placeholders and category thumbnails.
+     *
      * @param ImageType[] $types
      *
      * @return string[]
@@ -204,7 +208,7 @@ class ImageThumbnailsRegenerator
     }
 
     /**
-     * Regenerate all selected types and formats for one non-product source.
+     * Regenerate missing thumbnails for all selected types and formats of one non-product source.
      * When enabled, this primitive checks the synchronous timeout after each type.
      *
      * @param ImageType[] $types
@@ -266,7 +270,7 @@ class ImageThumbnailsRegenerator
     }
 
     /**
-     * Regenerate all selected types and formats for one product image.
+     * Regenerate missing thumbnails for all selected types and formats of one product image.
      *
      * @param ImageType[] $types
      * @param string[]|null $configuredImageFormats
@@ -375,6 +379,7 @@ class ImageThumbnailsRegenerator
             return true;
         }
 
+        // Preserve the legacy direct module invocation rather than dispatching the hook.
         foreach ($modules as $module) {
             $moduleInstance = LegacyModule::getInstanceByName($module['name']);
 

@@ -8,6 +8,10 @@ import ThumbnailRegenerator, {ThumbnailRegenerationState} from './thumbnail-rege
 
 const {$} = window;
 
+/**
+ * Bind the regeneration form and progress modal to the regenerator events.
+ * Keep presentation and user interactions separate from batch execution.
+ */
 export default function initThumbnailRegenerationUI(): void {
   const $regenerateThumbnailsForm = $('form[name=regenerate_thumbnails]');
   const $regenerateThumbnailsButton = $('#regenerate-thumbnails-button');
@@ -134,6 +138,7 @@ export default function initThumbnailRegenerationUI(): void {
     $enabledControls = $regenerateThumbnailsForm.find(':input:enabled');
     $enabledControls.prop('disabled', true);
 
+    // Cancelling a previous run does not require opening the progress modal.
     if (cancellingPrevious) {
       return;
     }
@@ -151,6 +156,7 @@ export default function initThumbnailRegenerationUI(): void {
       return;
     }
 
+    // Show indeterminate progress until the first checkpoint of the new phase.
     showPhase(domain, phase);
     updateProgressBar(100, '', null, true);
   });
@@ -204,6 +210,7 @@ export default function initThumbnailRegenerationUI(): void {
   });
 
   regenerator.on('conflict', (runId: string) => {
+    // Defer the cancellation confirmation until the current operation has settled.
     confirming = true;
     cancellableRunId = runId;
   });
