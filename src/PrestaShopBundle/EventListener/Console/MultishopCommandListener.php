@@ -6,10 +6,9 @@
 
 namespace PrestaShopBundle\EventListener\Console;
 
-use Closure;
-use Doctrine\DBAL\Exception as DoctrineException;
+use PrestaShop\PrestaShop\Adapter\Feature\MultistoreFeature;
+use PrestaShop\PrestaShop\Adapter\LegacyContext;
 use PrestaShop\PrestaShop\Adapter\Shop\Context;
-use PrestaShop\PrestaShop\Core\Multistore\MultistoreConfig;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Input\InputOption;
@@ -28,14 +27,11 @@ class MultishopCommandListener
      */
     public $rootDir;
 
-    /**
-     * @param Closure(): \Doctrine\DBAL\Connection $connectionFactory
-     */
     public function __construct(
         Context $context,
         $rootDir,
-        private readonly Closure $connectionFactory,
-        private readonly string $databasePrefix
+        private readonly MultistoreFeature $multistoreFeature,
+        private readonly LegacyContext $legacyContext
     ) {
         $this->context = $context;
         $this->rootDir = $rootDir;
@@ -43,7 +39,8 @@ class MultishopCommandListener
 
     public function onConsoleCommand(ConsoleCommandEvent $event)
     {
-        if (!$this->isMultistoreUsed()) {
+        // Without an initialized shop (uninstalled or failed bootstrap), the feature check would query an unavailable database.
+        if (empty($this->legacyContext->getContext()->shop->id) || !$this->multistoreFeature->isUsed()) {
             return;
         }
 
@@ -69,42 +66,6 @@ class MultishopCommandListener
         if ($id_shop_group) {
             $this->context->setShopGroupContext($id_shop_group);
         }
-    }
-
-    /**
-     * Replicates the behavior of Shop::isFeatureActive() using Doctrine
-     * to avoid direct dependencies on legacy classes.
-     *
-     * Returns false when the database is unavailable to allow commands
-     * that do not require a database connection to run.
-     */
-    private function isMultistoreUsed(): bool
-    {
-        try {
-            $connection = ($this->connectionFactory)();
-            $enabled = $connection->createQueryBuilder()
-                ->select('value')
-                ->from($this->databasePrefix . 'configuration')
-                ->where('name = :name')
-                ->setParameter('name', MultistoreConfig::FEATURE_STATUS)
-                ->setMaxResults(1)
-                ->executeQuery()
-                ->fetchOne();
-
-            if (!$enabled) {
-                return false;
-            }
-
-            $shopCount = $connection->createQueryBuilder()
-                ->select('COUNT(*)')
-                ->from($this->databasePrefix . 'shop')
-                ->executeQuery()
-                ->fetchOne();
-        } catch (DoctrineException $e) {
-            return false;
-        }
-
-        return (int) $shopCount > 1;
     }
 
     /**

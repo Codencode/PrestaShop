@@ -8,18 +8,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\PrestaShopBundle\EventListener;
 
-use Closure;
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Exception as DoctrineException;
-use Doctrine\DBAL\Platforms\MySQLPlatform;
-use Doctrine\DBAL\Query\QueryBuilder;
-use Doctrine\DBAL\Result;
 use PHPUnit\Framework\TestCase;
+use PrestaShop\PrestaShop\Adapter\Feature\MultistoreFeature;
+use PrestaShop\PrestaShop\Adapter\LegacyContext;
 use PrestaShop\PrestaShop\Adapter\Shop\Context;
 use PrestaShopBundle\EventListener\Console\MultishopCommandListener;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -29,14 +26,15 @@ class MultishopCommandListenerTest extends TestCase
     /**
      * @dataProvider multishopStates
      */
-    public function testOptionsFollowMultishopState($enabled, $shopCount, bool $used): void
+    public function testOptionsFollowMultishopState(bool $used): void
     {
         $context = $this->createMock(Context::class);
         $context->expects($used ? $this->once() : $this->never())
             ->method('setShopGroupContext');
 
-        $connection = $this->createConnection($enabled, $shopCount);
-        $application = $this->createApplication($context, static fn () => $connection);
+        $feature = $this->createMock(MultistoreFeature::class);
+        $feature->expects($this->once())->method('isUsed')->willReturn($used);
+        $application = $this->createApplication($context, $feature);
         $output = new BufferedOutput();
         $status = $application->run(new StringInput('probe --id_shop_group=1'), $output);
 
@@ -48,59 +46,47 @@ class MultishopCommandListenerTest extends TestCase
 
     public static function multishopStates(): iterable
     {
-        yield 'enabled with two shops' => ['1', '2', true];
-        yield 'enabled with one shop' => ['1', '1', false];
-        yield 'disabled with two shops' => ['0', '2', false];
-        yield 'missing configuration' => [false, '2', false];
+        yield 'multistore used' => [true];
+        yield 'multistore unused' => [false];
     }
 
     /**
-     * @dataProvider databaseFailurePositions
+     * @dataProvider uninitializedContexts
      */
-    public function testCommandRunsWhenDatabaseCheckFails(bool $failOnShopCount): void
+    public function testCommandRunsWithoutDatabaseAccessWhenShopIsNotInitialized(?int $shopId, string $commandName): void
     {
         $context = $this->createMock(Context::class);
+        $context->expects($this->never())->method('setShopContext');
         $context->expects($this->never())->method('setShopGroupContext');
-        $connection = $this->createConnection('1', '2', $failOnShopCount ? 2 : 1);
-        $application = $this->createApplication($context, static fn () => $connection);
-        $command = $application->find('probe');
+        $feature = $this->createMock(MultistoreFeature::class);
+        // isUsed() queries the legacy DB: it must never be reached after an unsuccessful bootstrap.
+        $feature->expects($this->never())->method('isUsed');
+        $application = $this->createApplication($context, $feature, $shopId);
+        if ($commandName === 'cache:clear') {
+            $command = new Command($commandName);
+            $command->setCode(static fn (): int => Command::SUCCESS);
+            $application->add($command);
+        }
+        $command = $application->find($commandName);
 
-        $status = $application->run(new StringInput('probe --no-interaction'), new BufferedOutput());
+        $status = $application->run(new ArgvInput(['console', $commandName, '--no-interaction']), new BufferedOutput());
 
         $this->assertSame(Command::SUCCESS, $status);
         $this->assertFalse($command->getDefinition()->hasOption('id_shop'));
         $this->assertFalse($command->getDefinition()->hasOption('id_shop_group'));
     }
 
-    public static function databaseFailurePositions(): iterable
+    public static function uninitializedContexts(): iterable
     {
-        yield 'configuration query' => [false];
-        yield 'shop count query' => [true];
-    }
-
-    public function testCommandRunsWhenConnectionResolutionFails(): void
-    {
-        $context = $this->createMock(Context::class);
-        $context->expects($this->never())->method('setShopGroupContext');
-        $factoryCalled = false;
-        $application = $this->createApplication($context, static function () use (&$factoryCalled): Connection {
-            $factoryCalled = true;
-            throw new DoctrineException('Connection resolution failed');
-        });
-        $command = $application->find('probe');
-
-        $status = $application->run(new StringInput('probe --no-interaction'), new BufferedOutput());
-
-        $this->assertSame(Command::SUCCESS, $status);
-        $this->assertTrue($factoryCalled);
-        $this->assertFalse($command->getDefinition()->hasOption('id_shop'));
-        $this->assertFalse($command->getDefinition()->hasOption('id_shop_group'));
+        foreach (['probe', 'list', 'cache:clear'] as $commandName) {
+            yield $commandName . ' without shop' => [null, $commandName];
+            yield $commandName . ' without shop ID' => [0, $commandName];
+        }
     }
 
     public function testBothContextsAreRejected(): void
     {
-        $connection = $this->createConnection('1', '2');
-        $application = $this->createApplication($this->createMock(Context::class), static fn () => $connection);
+        $application = $this->createApplication($this->createMock(Context::class), $this->createUsedFeature());
         $output = new BufferedOutput();
 
         $status = $application->run(new StringInput('probe --id_shop=1 --id_shop_group=1'), $output);
@@ -113,8 +99,7 @@ class MultishopCommandListenerTest extends TestCase
     {
         $context = $this->createMock(Context::class);
         $context->expects($this->exactly(2))->method('setShopGroupContext')->with('1');
-        $connection = $this->createConnection('1', '2');
-        $application = $this->createApplication($context, static fn () => $connection);
+        $application = $this->createApplication($context, $this->createUsedFeature());
 
         foreach ([['console', 'probe', '--id_shop_group=1'], ['console', '--id_shop_group=1', 'probe']] as $arguments) {
             $status = $application->run(new ArgvInput($arguments), new BufferedOutput());
@@ -122,37 +107,48 @@ class MultishopCommandListenerTest extends TestCase
         }
     }
 
-    private function createConnection($enabled, $shopCount, int $failureAt = 0): Connection
+    public function testConflictingCommandOptionsFail(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->method('createQueryBuilder')->willReturnCallback(static fn () => new QueryBuilder($connection));
-        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
-        $calls = 0;
-        $connection->method('executeQuery')->willReturnCallback(function ($sql, $params) use ($enabled, $shopCount, $failureAt, &$calls) {
-            ++$calls;
-            if ($calls === $failureAt) {
-                throw new DoctrineException('Database unavailable');
-            }
+        foreach (['id_shop', 'id_shop_group'] as $option) {
+            $application = $this->createApplication($this->createMock(Context::class), $this->createUsedFeature());
+            $application->find('probe')->addOption($option, null, InputOption::VALUE_REQUIRED);
+            $output = new BufferedOutput();
 
-            $result = $this->createMock(Result::class);
-            if (str_contains($sql, 'test_configuration')) {
-                $this->assertStringContainsString('test_configuration', $sql);
-                $this->assertSame('PS_MULTISHOP_FEATURE_ACTIVE', $params['name']);
-                $result->method('fetchOne')->willReturn($enabled);
-            } else {
-                $this->assertStringContainsString('test_shop', $sql);
-                $result->method('fetchOne')->willReturn($shopCount);
-            }
+            $status = $application->run(new ArgvInput(['console', 'probe', '--' . $option . '=1']), $output);
 
-            return $result;
-        });
-
-        return $connection;
+            $this->assertSame(Command::FAILURE, $status);
+            $this->assertStringContainsString(sprintf('An option named "%s" already exists.', $option), $output->fetch());
+        }
     }
 
-    private function createApplication(Context $context, Closure $connectionFactory): Application
+    public function testCommandRunsWhenMultistoreIsUnused(): void
     {
-        $listener = new MultishopCommandListener($context, '', $connectionFactory, 'test_');
+        $feature = $this->createMock(MultistoreFeature::class);
+        $feature->method('isUsed')->willReturn(false);
+        $application = $this->createApplication($this->createMock(Context::class), $feature);
+
+        $status = $application->run(new StringInput('probe'), new BufferedOutput());
+
+        $this->assertSame(Command::SUCCESS, $status);
+        $this->assertFalse($application->find('probe')->getDefinition()->hasOption('id_shop'));
+        $this->assertFalse($application->find('probe')->getDefinition()->hasOption('id_shop_group'));
+    }
+
+    private function createUsedFeature(): MultistoreFeature
+    {
+        $feature = $this->createMock(MultistoreFeature::class);
+        $feature->method('isUsed')->willReturn(true);
+
+        return $feature;
+    }
+
+    private function createApplication(Context $context, MultistoreFeature $feature, ?int $shopId = 1): Application
+    {
+        $legacyContext = $this->createMock(LegacyContext::class);
+        $legacyContext->method('getContext')->willReturn((object) [
+            'shop' => $shopId === null ? null : (object) ['id' => $shopId],
+        ]);
+        $listener = new MultishopCommandListener($context, '', $feature, $legacyContext);
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener('console.command', [$listener, 'onConsoleCommand']);
 
