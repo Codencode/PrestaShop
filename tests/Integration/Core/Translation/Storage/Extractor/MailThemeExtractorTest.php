@@ -170,6 +170,109 @@ TWIG
         }
     }
 
+    public function testDedicatedDefinitionsTakePrecedenceOverRendererDefinitions(): void
+    {
+        $container = self::getContainer();
+        /** @var Environment $renderer */
+        $renderer = $container->get('twig');
+        /** @var Environment $twig */
+        $twig = $container->get('prestashop.translation.extractor.mail_theme.twig');
+        $calls = 0;
+        $callable = static function () use (&$calls): bool {
+            ++$calls;
+
+            return true;
+        };
+        $function = new TwigFunction('mail_precedence', $callable);
+        $filter = new TwigFilter('mail_precedence', $callable);
+        $test = new TwigTest('mail_precedence', $callable);
+        $renderer->addFunction(clone $function);
+        $renderer->addFilter(clone $filter);
+        $renderer->addTest(clone $test);
+        $twig->addFunction($function);
+        $twig->addFilter($filter);
+        $twig->addTest($test);
+
+        self::assertSame($function, $twig->getFunction('mail_precedence'));
+        self::assertSame($filter, $twig->getFilter('mail_precedence'));
+        self::assertSame($test, $twig->getTest('mail_precedence'));
+        $twig->parse($twig->tokenize(new Source('{{ mail_precedence()|mail_precedence is mail_precedence }}', 'precedence.twig')));
+        self::assertSame(0, $calls);
+    }
+
+    /**
+     * @dataProvider getRendererCallableSources
+     */
+    public function testResolvesWildcardAndUndefinedRendererCallablesWithoutExecutingThem(bool $wildcard): void
+    {
+        $container = self::getContainer();
+        /** @var Environment $renderer */
+        $renderer = $container->get('twig');
+        $calls = [];
+        $function = new TwigFunction($wildcard ? 'mail_extraction_*' : 'mail_extraction_function', static function (string ...$arguments) use (&$calls): string {
+            $calls[] = $arguments;
+
+            return 'renderer';
+        });
+        $filter = new TwigFilter($wildcard ? 'mail_extraction_*' : 'mail_extraction_filter', static function (string ...$arguments) use (&$calls): string {
+            $calls[] = $arguments;
+
+            return 'filtered';
+        });
+        $test = new TwigTest($wildcard ? 'mail_extraction_*' : 'mail_extraction_test', static function (string ...$arguments) use (&$calls): bool {
+            $calls[] = $arguments;
+
+            return true;
+        });
+        if ($wildcard) {
+            $renderer->addFunction($function);
+            $renderer->addFilter($filter);
+            $renderer->addTest($test);
+        } else {
+            $renderer->registerUndefinedFunctionCallback(static fn (string $name): TwigFunction|false => 'mail_extraction_function' === $name ? $function : false);
+            $renderer->registerUndefinedFilterCallback(static fn (string $name): TwigFilter|false => 'mail_extraction_filter' === $name ? $filter : false);
+            $renderer->registerUndefinedTestCallback(static fn (string $name): TwigTest|false => 'mail_extraction_test' === $name ? $test : false);
+        }
+
+        $directory = sys_get_temp_dir() . '/ps-mail-renderer-callables-' . bin2hex(random_bytes(6));
+        $filesystem = new Filesystem();
+        $filesystem->mkdir($directory);
+        $this->fixtureLoader->addPath($directory, 'RendererCallables');
+        try {
+            $filesystem->dumpFile($directory . '/callables.twig', <<<'TWIG'
+{{ mail_extraction_function()|mail_extraction_filter is mail_extraction_test }}
+{{ 'Renderer resolved wording'|trans({}, 'Emails.Body') }}
+TWIG
+            );
+            /** @var TwigTemplateResourcesResolver $resolver */
+            $resolver = $container->get('prestashop.translation.extractor.twig_template_resources_resolver');
+            self::assertSame([realpath($directory . '/callables.twig')], $resolver->resolve(['@RendererCallables/callables.twig']));
+            /** @var TwigExtractor $extractor */
+            $extractor = $container->get('prestashop.translation.extractor.mail_theme.twig_extractor');
+            $catalogue = new MessageCatalogue('fr-FR');
+            $extractor->extract($directory . '/callables.twig', $catalogue);
+            self::assertTrue($catalogue->defines('Renderer resolved wording', 'Emails.Body'));
+            self::assertSame([], $calls);
+            $template = $renderer->createTemplate(
+                '{% if mail_extraction_function()|mail_extraction_filter is mail_extraction_test %}yes{% endif %}',
+                $wildcard ? 'mail-wildcard-callables' : 'mail-undefined-callables'
+            );
+            self::assertSame('yes', $template->render());
+            self::assertSame($wildcard ? [['function'], ['filter', 'renderer'], ['test', 'filtered']] : [[], ['renderer'], ['filtered']], $calls);
+        } finally {
+            $filesystem->remove($directory);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function getRendererCallableSources(): iterable
+    {
+        yield 'wildcard definitions' => [true];
+        yield 'undefined callbacks' => [false];
+    }
+
     public function testExtractionServicesKeepIndependentParsingState(): void
     {
         $container = self::getContainer();
