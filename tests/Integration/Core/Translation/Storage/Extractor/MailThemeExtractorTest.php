@@ -79,6 +79,9 @@ final class MailThemeExtractorTest extends KernelTestCase
             self::assertTrue($catalogue->defines($wording, 'Emails.Body'), $wording);
         }
         self::assertTrue($catalogue->defines('Mail theme custom wording', 'Emails.Body.Custom'));
+        self::assertTrue($catalogue->defines('Mail theme shop wording', 'Shop.Theme.Customeraccount'));
+        self::assertTrue($catalogue->defines('Mail theme module wording', 'Modules.Translationmodule.Shop'));
+        self::assertTrue($catalogue->defines('Mail theme subject wording', 'Emails.Subject'));
         self::assertSame('Custom theme comment', $catalogue->getMetadata('Custom theme commented wording', 'Emails.Body')['comment']);
         self::assertSame('Module theme comment', $catalogue->getMetadata('Module theme commented wording', 'Emails.Body')['comment']);
 
@@ -361,7 +364,7 @@ TWIG
     /**
      * @dataProvider getDomains
      */
-    public function testProviderFiltersDomainsBeforeExtraction(string $domain, bool $body, bool $custom, bool $expectScan): void
+    public function testProviderFiltersDomainsBeforeExtraction(string $domain, bool $body, bool $custom, bool $subject, bool $expectScan): void
     {
         $definition = new CoreDomainProviderDefinition($domain);
         $databaseLoader = $this->createMock(DatabaseTranslationLoader::class);
@@ -380,24 +383,29 @@ TWIG
         $catalogue = $provider->getDefaultCatalogue('fr-FR');
         self::assertSame($body, $catalogue->defines('Mail theme new wording', 'EmailsBody'));
         self::assertSame($custom, $catalogue->defines('Mail theme custom wording', 'EmailsBodyCustom'));
+        self::assertSame($subject, $catalogue->defines('Mail theme subject wording', 'EmailsSubject'));
+        self::assertFalse($catalogue->defines('Mail theme shop wording', 'ShopThemeCustomeraccount'));
+        self::assertFalse($catalogue->defines('Mail theme module wording', 'ModulesTranslationmoduleShop'));
     }
 
     /**
-     * @return iterable<string, array{string, bool, bool, bool}>
+     * @return iterable<string, array{string, bool, bool, bool, bool}>
      */
     public static function getDomains(): iterable
     {
-        yield 'body and descendants' => ['EmailsBody', true, true, true];
-        yield 'subdomain' => ['EmailsBodyCustom', false, true, true];
-        yield 'ancestor' => ['Emails', true, true, true];
-        yield 'back office' => ['AdminGlobal', false, false, false];
-        yield 'subjects' => ['EmailsSubject', false, false, false];
-        yield 'unrelated prefix' => ['AdminEmailsBody', false, false, false];
-        yield 'numeric suffix' => ['EmailsBody1', false, false, false];
-        yield 'underscore suffix' => ['EmailsBody_Foo', false, false, false];
-        yield 'numeric suffix after a letter' => ['EmailsBodyCustom1', false, false, true];
-        yield 'underscore suffix after a letter' => ['EmailsBodyCustom_Foo', false, false, true];
-        yield 'dot after the prefix' => ['EmailsBody.Custom', false, false, true];
+        yield 'body and descendants' => ['EmailsBody', true, true, false, true];
+        yield 'subdomain' => ['EmailsBodyCustom', false, true, false, true];
+        yield 'ancestor' => ['Emails', true, true, true, true];
+        yield 'back office' => ['AdminGlobal', false, false, false, false];
+        yield 'shop' => ['ShopThemeCustomeraccount', false, false, false, false];
+        yield 'module' => ['ModulesTranslationmoduleShop', false, false, false, false];
+        yield 'subjects' => ['EmailsSubject', false, false, false, false];
+        yield 'unrelated prefix' => ['AdminEmailsBody', false, false, false, false];
+        yield 'numeric suffix' => ['EmailsBody1', false, false, false, false];
+        yield 'underscore suffix' => ['EmailsBody_Foo', false, false, false, false];
+        yield 'numeric suffix after a letter' => ['EmailsBodyCustom1', false, false, false, true];
+        yield 'underscore suffix after a letter' => ['EmailsBodyCustom_Foo', false, false, false, true];
+        yield 'dot after the prefix' => ['EmailsBody.Custom', false, false, false, true];
     }
 
     public function testPreservesDictionaryAndTranslatedLayersAndOldConstructor(): void
