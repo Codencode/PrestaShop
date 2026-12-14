@@ -8,10 +8,15 @@ declare(strict_types=1);
 
 namespace Tests\Integration\PrestaShopBundle\Translation\Extractor;
 
+use Error;
 use PrestaShop\PrestaShop\Core\Hook\HookDispatcherInterface;
 use PrestaShop\PrestaShop\Core\MailTemplate\FolderThemeCatalog;
 use PrestaShop\PrestaShop\Core\MailTemplate\FolderThemeScanner;
+use PrestaShop\PrestaShop\Core\MailTemplate\Layout\LayoutCollection;
+use PrestaShop\PrestaShop\Core\MailTemplate\Layout\LayoutInterface;
 use PrestaShop\PrestaShop\Core\MailTemplate\ThemeCatalogInterface;
+use PrestaShop\PrestaShop\Core\MailTemplate\ThemeCollection;
+use PrestaShop\PrestaShop\Core\MailTemplate\ThemeInterface;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\ExtraPropertyTranslationExtractor;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\MailThemeExtractor;
 use PrestaShop\PrestaShop\Core\Translation\Storage\Extractor\TwigTemplateResourcesResolver;
@@ -23,9 +28,11 @@ use PrestaShop\TranslationToolsBundle\Translation\Extractor\TwigExtractor;
 use PrestaShop\TranslationToolsBundle\Twig\Extension\TranslationExtension;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use RuntimeException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Translation\MessageCatalogue;
+use Throwable;
 use Twig\Environment;
 use Twig\Error\SyntaxError;
 use Twig\Lexer;
@@ -307,6 +314,140 @@ TWIG
         self::assertTrue($default->defines('Mail theme new wording', 'EmailsBody'));
         self::assertSame('Traduction du fichier', $provider->getFileTranslatedCatalogue('fr-FR')->get('Mail theme existing wording', 'EmailsBody'));
         self::assertSame('Personnalisation', $provider->getUserTranslatedCatalogue('fr-FR')->get('Mail theme existing wording', 'EmailsBody'));
+    }
+
+    /**
+     * @dataProvider getDiscoveryFailures
+     */
+    public function testThemeDiscoveryFailuresPreserveExistingTranslationsAndAllowRetry(Throwable $failure): void
+    {
+        $attempts = 0;
+        $dispatcher = $this->createMock(HookDispatcherInterface::class);
+        $dispatcher->expects(self::exactly(2))->method('dispatchWithParameters')
+            ->with(ThemeCatalogInterface::LIST_MAIL_THEMES_HOOK, self::isType('array'))
+            ->willReturnCallback(static function () use (&$attempts, $failure): void {
+                if (1 === ++$attempts) {
+                    throw $failure;
+                }
+            });
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with(
+            'Cannot discover mail themes and layouts for translation extraction.',
+            ['exception' => $failure]
+        );
+        $container = self::getContainer();
+        $extractor = new MailThemeExtractor(
+            new FolderThemeCatalog($this->fixtures . '/themes', new FolderThemeScanner($this->fixtures . '/modules/'), $dispatcher),
+            new TwigTemplateResourcesResolver($container->get('prestashop.translation.extractor.mail_theme.twig'), new NullLogger()),
+            static fn (): TwigExtractor => $container->get('prestashop.translation.extractor.mail_theme.twig_extractor'),
+            $logger,
+        );
+        $definition = new MailsBodyProviderDefinition();
+        $databaseLoader = $this->createMock(DatabaseTranslationLoader::class);
+        $databaseLoader->expects(self::once())->method('load')->with('fr-FR', 'EmailsBody*', null)
+            ->willReturn(new MessageCatalogue('fr-FR', ['EmailsBody' => ['Mail theme existing wording' => 'Personnalisation']]));
+        $extraProperties = $this->createMock(ExtraPropertyTranslationExtractor::class);
+        $extraProperties->method('extract')->willReturn(new MessageCatalogue('fr-FR'));
+        $provider = new CoreCatalogueLayersProvider(
+            $databaseLoader,
+            $this->fixtures . '/translations',
+            $definition->getFilenameFilters(),
+            $definition->getTranslationDomains(),
+            $extraProperties,
+            $extractor,
+        );
+
+        $default = $provider->getDefaultCatalogue('fr-FR');
+        self::assertSame('', $default->get('Mail theme existing wording', 'EmailsBody'));
+        self::assertTrue($default->defines('Mail theme dictionary-only wording', 'EmailsBody'));
+        self::assertFalse($default->defines('Mail theme new wording', 'EmailsBody'));
+        self::assertSame('Traduction du fichier', $provider->getFileTranslatedCatalogue('fr-FR')->get('Mail theme existing wording', 'EmailsBody'));
+        self::assertSame('Personnalisation', $provider->getUserTranslatedCatalogue('fr-FR')->get('Mail theme existing wording', 'EmailsBody'));
+
+        $recovered = $provider->getDefaultCatalogue('fr-FR');
+        self::assertTrue($recovered->defines('Mail theme new wording', 'EmailsBody'));
+        self::assertSame('', $recovered->get('Mail theme existing wording', 'EmailsBody'));
+        self::assertTrue($extractor->extract('it-IT')->defines('Mail theme new wording', 'Emails.Body'));
+    }
+
+    /**
+     * @return iterable<string, array{Throwable}>
+     */
+    public static function getDiscoveryFailures(): iterable
+    {
+        yield 'module exception' => [new RuntimeException('Module theme discovery failed.')];
+        yield 'module error' => [new Error('Module theme discovery failed.')];
+    }
+
+    /**
+     * @dataProvider getFailingLayoutMethods
+     */
+    public function testLayoutDiscoveryFailuresDiscardPartialResultsAndAllowRetry(string $method): void
+    {
+        $failure = new RuntimeException('Module layout discovery failed.');
+        $failingTheme = $this->createMock(ThemeInterface::class);
+        if ('getLayouts' === $method) {
+            $failingTheme->method($method)->willThrowException($failure);
+        } else {
+            $layout = $this->createMock(LayoutInterface::class);
+            $layout->method($method)->willThrowException($failure);
+            $failingTheme->method('getLayouts')->willReturn(new LayoutCollection([$layout]));
+        }
+        $scanner = new FolderThemeScanner($this->fixtures . '/modules/');
+        $validTheme = $scanner->scan($this->fixtures . '/themes/custom');
+        $catalog = $this->createMock(ThemeCatalogInterface::class);
+        $catalog->expects(self::exactly(2))->method('listThemes')->willReturnOnConsecutiveCalls(
+            new ThemeCollection([$validTheme, $failingTheme]),
+            new ThemeCollection([$validTheme])
+        );
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with(
+            'Cannot discover mail themes and layouts for translation extraction.',
+            ['exception' => $failure]
+        );
+        $container = self::getContainer();
+        $extractor = new MailThemeExtractor(
+            $catalog,
+            new TwigTemplateResourcesResolver($container->get('prestashop.translation.extractor.mail_theme.twig'), new NullLogger()),
+            static fn (): TwigExtractor => $container->get('prestashop.translation.extractor.mail_theme.twig_extractor'),
+            $logger,
+        );
+
+        $failed = $extractor->extract('fr-FR');
+        self::assertSame('fr-FR', $failed->getLocale());
+        self::assertSame([], $failed->all());
+        $recovered = $extractor->extract('it-IT');
+        self::assertSame('it-IT', $recovered->getLocale());
+        self::assertTrue($recovered->defines('Mail theme new wording', 'Emails.Body'));
+        self::assertTrue($extractor->extract('fr-FR')->defines('Mail theme new wording', 'Emails.Body'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function getFailingLayoutMethods(): iterable
+    {
+        yield 'layout collection' => ['getLayouts'];
+        yield 'HTML path' => ['getHtmlPath'];
+        yield 'text path' => ['getTxtPath'];
+    }
+
+    public function testSuccessfulEmptyDiscoveryIsMemoized(): void
+    {
+        $catalog = $this->createMock(ThemeCatalogInterface::class);
+        $catalog->expects(self::once())->method('listThemes')->willReturn(new ThemeCollection());
+        $container = self::getContainer();
+        $extractor = new MailThemeExtractor(
+            $catalog,
+            new TwigTemplateResourcesResolver($container->get('prestashop.translation.extractor.mail_theme.twig'), new NullLogger()),
+            static function (): TwigExtractor {
+                self::fail('An empty theme catalog must not create a Twig extractor.');
+            },
+            new NullLogger(),
+        );
+
+        self::assertSame([], $extractor->extract('fr-FR')->all());
+        self::assertSame([], $extractor->extract('it-IT')->all());
     }
 
     /**
