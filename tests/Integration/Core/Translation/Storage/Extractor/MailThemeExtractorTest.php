@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Integration\PrestaShopBundle\Translation\Extractor;
+namespace Tests\Integration\Core\Translation\Storage\Extractor;
 
 use Error;
 use PrestaShop\PrestaShop\Core\Hook\HookDispatcherInterface;
@@ -53,7 +53,7 @@ final class MailThemeExtractorTest extends KernelTestCase
     {
         parent::setUp();
         self::bootKernel();
-        $this->fixtures = dirname(__DIR__, 4) . '/Resources/mail_themes/translation_extraction';
+        $this->fixtures = dirname(__DIR__, 5) . '/Resources/mail_themes/translation_extraction';
         $this->fixtureLoader = new FilesystemLoader();
         $this->fixtureLoader->addPath($this->fixtures . '/themes', 'MailThemes');
         $this->fixtureLoader->addPath($this->fixtures . '/modules', 'Modules');
@@ -258,7 +258,7 @@ TWIG
     /**
      * @dataProvider getDomains
      */
-    public function testProviderFiltersDomainsBeforeExtraction(string $domain, bool $body, bool $custom): void
+    public function testProviderFiltersDomainsBeforeExtraction(string $domain, bool $body, bool $custom, bool $expectScan): void
     {
         $definition = new CoreDomainProviderDefinition($domain);
         $databaseLoader = $this->createMock(DatabaseTranslationLoader::class);
@@ -270,7 +270,7 @@ TWIG
             $definition->getFilenameFilters(),
             $definition->getTranslationDomains(),
             $extraProperties,
-            $this->createExtractor($body || $custom),
+            $this->createExtractor($expectScan),
             $domain,
         );
 
@@ -280,16 +280,21 @@ TWIG
     }
 
     /**
-     * @return iterable<string, array{string, bool, bool}>
+     * @return iterable<string, array{string, bool, bool, bool}>
      */
     public static function getDomains(): iterable
     {
-        yield 'body and descendants' => ['EmailsBody', true, true];
-        yield 'subdomain' => ['EmailsBodyCustom', false, true];
-        yield 'ancestor' => ['Emails', true, true];
-        yield 'back office' => ['AdminGlobal', false, false];
-        yield 'subjects' => ['EmailsSubject', false, false];
-        yield 'unrelated prefix' => ['AdminEmailsBody', false, false];
+        yield 'body and descendants' => ['EmailsBody', true, true, true];
+        yield 'subdomain' => ['EmailsBodyCustom', false, true, true];
+        yield 'ancestor' => ['Emails', true, true, true];
+        yield 'back office' => ['AdminGlobal', false, false, false];
+        yield 'subjects' => ['EmailsSubject', false, false, false];
+        yield 'unrelated prefix' => ['AdminEmailsBody', false, false, false];
+        yield 'numeric suffix' => ['EmailsBody1', false, false, false];
+        yield 'underscore suffix' => ['EmailsBody_Foo', false, false, false];
+        yield 'numeric suffix after a letter' => ['EmailsBodyCustom1', false, false, true];
+        yield 'underscore suffix after a letter' => ['EmailsBodyCustom_Foo', false, false, true];
+        yield 'dot after the prefix' => ['EmailsBody.Custom', false, false, true];
     }
 
     public function testPreservesDictionaryAndTranslatedLayersAndOldConstructor(): void
