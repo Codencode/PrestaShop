@@ -7,8 +7,8 @@
 namespace PrestaShopBundle\EventListener\Console;
 
 use PrestaShop\PrestaShop\Adapter\Feature\MultistoreFeature;
-use PrestaShop\PrestaShop\Adapter\LegacyContext;
 use PrestaShop\PrestaShop\Adapter\Shop\Context;
+use PrestaShopException;
 use Symfony\Component\Console\Event\ConsoleCommandEvent;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Input\InputOption;
@@ -29,9 +29,8 @@ class MultishopCommandListener
 
     public function __construct(
         Context $context,
-        $rootDir,
+        string $rootDir,
         private readonly MultistoreFeature $multistoreFeature,
-        private readonly LegacyContext $legacyContext
     ) {
         $this->context = $context;
         $this->rootDir = $rootDir;
@@ -39,8 +38,13 @@ class MultishopCommandListener
 
     public function onConsoleCommand(ConsoleCommandEvent $event)
     {
-        // Without an initialized shop (uninstalled or failed bootstrap), the feature check would query an unavailable database.
-        if (empty($this->legacyContext->getContext()->shop->id) || !$this->multistoreFeature->isUsed()) {
+        // The multistore check uses the legacy database, which may be unavailable during CLI bootstrap.
+        try {
+            if (!$this->multistoreFeature->isUsed()) {
+                return;
+            }
+        } catch (PrestaShopException $e) {
+            // Allow CLI commands to continue when the multistore check fails.
             return;
         }
 

@@ -10,15 +10,17 @@ namespace Tests\Unit\PrestaShopBundle\EventListener;
 
 use PHPUnit\Framework\TestCase;
 use PrestaShop\PrestaShop\Adapter\Feature\MultistoreFeature;
-use PrestaShop\PrestaShop\Adapter\LegacyContext;
 use PrestaShop\PrestaShop\Adapter\Shop\Context;
 use PrestaShopBundle\EventListener\Console\MultishopCommandListener;
+use PrestaShopException;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 class MultishopCommandListenerTest extends TestCase
@@ -51,37 +53,63 @@ class MultishopCommandListenerTest extends TestCase
     }
 
     /**
-     * @dataProvider uninitializedContexts
+     * @dataProvider commandsWithoutDatabase
      */
-    public function testCommandRunsWithoutDatabaseAccessWhenShopIsNotInitialized(?int $shopId, string $commandName): void
+    public function testCommandRunsWhenMultistoreCheckFails(string $commandName): void
     {
         $context = $this->createMock(Context::class);
         $context->expects($this->never())->method('setShopContext');
         $context->expects($this->never())->method('setShopGroupContext');
         $feature = $this->createMock(MultistoreFeature::class);
-        // isUsed() queries the legacy DB: it must never be reached after an unsuccessful bootstrap.
-        $feature->expects($this->never())->method('isUsed');
-        $application = $this->createApplication($context, $feature, $shopId);
+        $feature->expects($this->once())->method('isUsed')
+            ->willThrowException(new PrestaShopException('Database unavailable'));
+        $application = $this->createApplication($context, $feature);
+        $application->setCatchExceptions(false);
         if ($commandName === 'cache:clear') {
             $command = new Command($commandName);
             $command->setCode(static fn (): int => Command::SUCCESS);
             $application->add($command);
         }
         $command = $application->find($commandName);
+        $command->addOption('probe-option', null, InputOption::VALUE_REQUIRED);
+        if ($commandName === 'probe') {
+            $command->setCode(static function (InputInterface $input, OutputInterface $output): int {
+                $output->write($input->getOption('probe-option'));
 
-        $status = $application->run(new ArgvInput(['console', $commandName, '--no-interaction']), new BufferedOutput());
+                return Command::SUCCESS;
+            });
+        }
+        $output = new BufferedOutput();
+
+        $status = $application->run(new ArgvInput(['console', $commandName, '--no-interaction', '--probe-option=preserved']), $output);
 
         $this->assertSame(Command::SUCCESS, $status);
         $this->assertFalse($command->getDefinition()->hasOption('id_shop'));
         $this->assertFalse($command->getDefinition()->hasOption('id_shop_group'));
+        if ($commandName === 'probe') {
+            $this->assertSame('preserved', $output->fetch());
+        }
     }
 
-    public static function uninitializedContexts(): iterable
+    public static function commandsWithoutDatabase(): iterable
     {
         foreach (['probe', 'list', 'cache:clear'] as $commandName) {
-            yield $commandName . ' without shop' => [null, $commandName];
-            yield $commandName . ' without shop ID' => [0, $commandName];
+            yield $commandName => [$commandName];
         }
+    }
+
+    public function testShopGroupContextExceptionsAreNotSwallowed(): void
+    {
+        $exception = new PrestaShopException('Shop group context failed');
+        $context = $this->createMock(Context::class);
+        $context->expects($this->once())->method('setShopGroupContext')->with('1')
+            ->willThrowException($exception);
+        $application = $this->createApplication($context, $this->createUsedFeature());
+        $application->setCatchExceptions(false);
+
+        $this->expectExceptionObject($exception);
+
+        $application->run(new ArgvInput(['console', 'probe', '--id_shop_group=1']), new BufferedOutput());
     }
 
     public function testBothContextsAreRejected(): void
@@ -142,13 +170,9 @@ class MultishopCommandListenerTest extends TestCase
         return $feature;
     }
 
-    private function createApplication(Context $context, MultistoreFeature $feature, ?int $shopId = 1): Application
+    private function createApplication(Context $context, MultistoreFeature $feature): Application
     {
-        $legacyContext = $this->createMock(LegacyContext::class);
-        $legacyContext->method('getContext')->willReturn((object) [
-            'shop' => $shopId === null ? null : (object) ['id' => $shopId],
-        ]);
-        $listener = new MultishopCommandListener($context, '', $feature, $legacyContext);
+        $listener = new MultishopCommandListener($context, '', $feature);
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener('console.command', [$listener, 'onConsoleCommand']);
 
