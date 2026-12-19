@@ -45,7 +45,7 @@ Le regole D01–D07 sono approvate. D04 segue la regola semplice dei duplicati i
 
   | Categoria | Applicazione della regola approvata |
   |---|---|
-  | Gruppi | Trasferire le associazioni e tenere una sola riga per lo stesso gruppo. Il predefinito in `customer` destinazione resta invariato. Bloccare associazioni tecniche incompatibili, senza scartarle silenziosamente. Mostrare in anteprima le nuove appartenenze e i relativi effetti. |
+  | Gruppi | Trasferire le associazioni e tenere una sola riga per lo stesso gruppo. Il predefinito in `customer` destinazione resta invariato. Non inventare incompatibilità basate sui gruppi guest/cliente, che il core consente di assegnare; applicare soltanto vincoli nativi effettivi. Mostrare in anteprima le nuove appartenenze e i relativi effetti. |
   | Coupon personali | Trasferire le regole senza modificare codici, quantità o limiti. Mostrare che lo storico accorpato può modificare l'utilizzabilità per cliente; non azzerare gli utilizzi. |
   | Prezzi specifici | Deduplicare solo condizioni e valori identici. Bloccare collisioni dell'indice univoco con valori differenti, senza scegliere arbitrariamente un prezzo. |
   | B2B | Trasferire profilo e relazioni quando non esiste collisione. Se entrambi hanno un profilo, deduplicare solo quando l'identità di valori e dipendenze è dimostrabile senza perdita; altrimenti bloccare. Nessuna scelta automatica tra ruoli, stati, riferimenti esterni o associazioni predefinite diversi. |
@@ -92,4 +92,4 @@ Le regole D01–D07 sono approvate. D04 segue la regola semplice dei duplicati i
 
 ## Chiusura dello step 1
 
-Tutte le decisioni funzionali D01–D07 sono concordate e consolidate nel contesto. I criteri CA01–CA08 traducono tali regole in verifiche future, non attestano test già eseguiti. Lo step 1 è completato sul piano della definizione; il prossimo è il contratto di `actionMergeCustomers`. Nessuna implementazione è stata avviata.
+Tutte le decisioni funzionali D01–D07 sono concordate e consolidate nel contesto. I criteri CA01–CA08 traducono tali regole in verifiche di implementazione; non sono spuntati perché la funzionalità completa non è ancora disponibile. Gli step 1 e 2 sono definiti; il primo blocco 3.1–3.3 è stato implementato con test progressivi, come descritto nel documento 09. Nessun trasferimento o cancellazione è stato implementato.

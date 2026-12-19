@@ -41,15 +41,17 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   **Completamento:** un modulo può implementare il contratto senza interpretazioni ambigue; garanzie e limiti sono espliciti.
 
 - [ ] **3. Implementare anteprima, validazioni e rilevamento delle tabelle**
-  - [ ] 3.1 Introdurre query, DTO, handler, validatore e repository coerenti con CQRS e con le convenzioni del branch.
-  - [ ] 3.2 Applicare controlli su identità, stato account e vincolo multistore concordato; rilevare relazioni fuori shop di entrambi i clienti e condividere le regole con la futura esecuzione.
-  - [ ] 3.3 Calcolare conteggi e conflitti delle categorie native e delle relazioni indirette, senza mostrare contenuti o elenco completo dei record.
+  - [x] 3.1 Introdurre query, DTO, handler, validatore e repository coerenti con CQRS e con le convenzioni del branch.
+  - [x] 3.2 Applicare controlli su identità, stato account e vincolo multistore concordato; rilevare relazioni fuori shop di entrambi i clienti e condividere le regole con la futura esecuzione.
+  - [x] 3.3 Calcolare conteggi e conflitti delle categorie native e delle relazioni indirette, senza mostrare contenuti o elenco completo dei record.
   - [ ] 3.4 Rilevare le tabelle con `id_customer`, escludendo dal rapporto residuo quelle già gestite nativamente; nessuna scrittura automatica sulle tabelle sconosciute.
   - [ ] 3.5 Fornire due elenchi separati: tabelle esterne residue con `id_customer` e moduli agganciati a `actionMergeCustomers` nel negozio corrente. Nessun contenuto modulare, attribuzione automatica tabella/modulo o certificazione della copertura.
   - [ ] 3.6 Definire e implementare il controllo di validità dell'anteprima e delle modifiche intervenute prima dell'esecuzione.
   - [ ] 3.7 Verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda ai moduli di fornire un'anteprima.
 
   **Completamento:** anteprima affidabile e senza effetti collaterali, utilizzabile dal futuro flusso Back Office.
+
+  Primo blocco 3.1–3.3 implementato e verificato con 47 test e 188 asserzioni su PHP 8.1/SQLite. Riferimento: [09 - Stato del primo blocco](09-stato-primo-blocco-anteprima.md). Lo step 3 resta aperto: diagnostica tabelle/moduli e rivalidazione del piano appartengono al secondo blocco. Nessun trasferimento, cancellazione o interfaccia Back Office implementati.
 
 - [ ] **4. Implementare trasferimento nativo e transazione**
   - [ ] 4.1 Introdurre comando, handler e servizi di accorpamento con connessione condivisa e rivalidazione del piano, compresi uguaglianza di `id_shop`, condivisione clienti disattivata e assenza di relazioni fuori shop.
@@ -99,3 +101,4 @@ Ordine previsto: 1 → 2 → 3 → 4 → 5 → 6. I primi due step sono di defin
 - [06 - Regole funzionali da approvare](06-regole-funzionali-da-approvare.md)
 - [07 - Semplicità e conformità](07-principi-di-semplicita-e-conformita.md)
 - [08 - Verifica delle chiavi di carrelli e ordini](08-verifica-chiavi-carrelli-e-ordini.md)
+- [09 - Stato del primo blocco dell'anteprima](09-stato-primo-blocco-anteprima.md)

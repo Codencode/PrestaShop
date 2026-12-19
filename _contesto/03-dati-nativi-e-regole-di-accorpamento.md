@@ -26,7 +26,7 @@ Prima di pianificare i trasferimenti, verificare lo stesso `id_shop` dei due cli
 | `customer_thread`, `message` | Riassegnare il cliente preservando contenuti e relazioni. Conservare l'e-mail storica delle conversazioni e verificare come viene usata dalle risposte successive. |
 | `cart_rule` | Trasferire le regole personali mantenendo ID, codici, quantità e restrizioni. Controllare i limiti per cliente calcolati sullo storico accorpato. |
 | `specific_price` | Confrontare le chiavi e i valori prima del trasferimento. Deduplicare solo condizioni e valori identici; bloccare collisioni con condizioni economiche diverse. |
-| `customer_group` | Unire senza duplicati, mantenendo il gruppo predefinito destinazione. Bloccare gruppi tecnici incompatibili con il tipo account, senza scartarli silenziosamente; evidenziare gli altri cambiamenti di privilegi o prezzo. |
+| `customer_group` | Unire senza duplicati, mantenendo il gruppo predefinito destinazione. Il core consente l'assegnazione dei gruppi senza un divieto generale legato al tipo guest/registrato: non introdurre un blocco basato soltanto sui gruppi predefiniti. Evidenziare le nuove appartenenze e rispettare eventuali vincoli nativi effettivi. |
 | `guest` | Riassegnare il collegamento al cliente, conservando ID guest e statistiche/connessioni collegate. |
 | `customer_session` | Eliminare le sessioni della sorgente; non trasformarle in sessioni della destinazione. |
 
