@@ -1,0 +1,101 @@
+// TODO <cnc> ===== ACCORPAMENTO UTENTI ===== DA ELIMINARE ALLA FINE =====
+
+# Roadmap di implementazione dell'accorpamento clienti
+
+## Perimetro e avanzamento
+
+Direttiva trasversale concordata: [implementazione semplice e conforme ai pattern PrestaShop](07-principi-di-semplicita-e-conformita.md). I sottostep non impongono un componente distinto per ogni attività; le astrazioni aggiuntive vanno motivate.
+
+Unico punto di accesso: pulsante nella scheda cliente. La procedura comprende selezione della destinazione, anteprima, conferme obbligatorie e accorpamento, inclusa l'integrazione con `actionMergeCustomers`.
+
+Vincolo multistore già concordato: stesso `id_shop` per entrambi i clienti, contesto negozio singolo corrispondente, condivisione clienti disattivata nel gruppo e nessuna relazione fuori shop. I clienti condivisi sono esclusi anche quando gli ordini sono separati. Le verifiche vanno ripetute nell'anteprima e all'esecuzione.
+
+Questa roadmap pianifica il lavoro; non avvia l'implementazione. Le decisioni funzionali dello step 1 sono approvate. Per lo step 2 è concordato il hook convenzionale con i soli ID sorgente e destinazione; nomi consigliati `sourceCustomerId` e `targetCustomerId`. Le precedenti proposte di rapporti degli esiti e protocolli aggiuntivi sono escluse.
+
+Spuntare un sottostep quando risultato e verifica sono completati. Spuntare lo step principale soltanto quando tutti i suoi sottostep sono conclusi e il relativo criterio di completamento è soddisfatto. Le verifiche vanno eseguite durante ciascuno step; lo step 6 completa la copertura trasversale.
+
+## Checklist
+
+Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approvare.md) approvate e consolidate. Step 2 definito nel [documento 04](04-hook-moduli-rischi-e-test.md): soltanto due ID, responsabilità dei dati esterni ai moduli e normale semantica del dispatcher. I nomi consigliati sono `sourceCustomerId` e `targetCustomerId`. Implementazione e test restano negli step successivi.
+
+- [x] **1. Definire le regole funzionali e risolvere le decisioni aperte**
+  - [x] 1.1 Confermare il comportamento delle quattro combinazioni guest/registrato, con e-mail uguali o differenti, mantenendo il tipo della destinazione.
+  - [x] 1.2 Completare le regole per gruppi, coupon, prezzi specifici ed extra properties; è concordata l'eliminazione di tutti i campi `customer` sorgenti, comprese note e consensi, senza copiarli sulla destinazione.
+  - [x] 1.3 Definire i conflitti B2B e commerciali: deduplicare soltanto collisioni identiche senza perdita di relazioni, bloccare valori diversi o confronti ambigui.
+  - [x] 1.4 Dettagliare i controlli del vincolo multistore concordato: stesso `id_shop`, negozio corrente corrispondente, gruppo senza condivisione clienti e assenza di relazioni fuori shop, anche indirette.
+  - [x] 1.5 Approvare le regole di accesso e riallineamento delle `secure_key` di carrelli/ordini dopo la verifica statica del documento 08; l'eliminazione fisica del cliente sorgente e delle sue sessioni dopo il trasferimento è già concordata.
+  - [x] 1.6 Definire tracciabilità tramite logger nativo e relativa gestione già esistente, senza nuove tabelle; concorrenza secondo D06, senza modifiche al checkout.
+  - [x] 1.7 Consolidare le decisioni nei documenti di analisi e definire i criteri di accettazione.
+
+  **Completamento:** regole e casi esclusi documentati; nessuna decisione essenziale alla correttezza del trasferimento lasciata implicita.
+
+- [x] **2. Definire il contratto di `actionMergeCustomers`**
+  - [x] 2.1 Definire due soli parametri interi nell'array degli hook; nomi consigliati `sourceCustomerId` e `targetCustomerId`, nessun dato aggiuntivo.
+  - [x] 2.2 Collocare il hook dopo i trasferimenti nativi e prima dell'eliminazione sorgente e del commit, con sorgente ancora leggibile.
+  - [x] 2.3 Escludere partecipanti attesi, rapporti degli esiti e valori di ritorno obbligatori; il modulo decide cosa fare con i propri dati.
+  - [x] 2.4 Documentare normale gestione delle eccezioni e limiti del rollback; dati esterni, effetti non transazionali e nuovi tentativi restano responsabilità del modulo.
+  - [x] 2.5 Escludere hook aggiuntivi di prevalidazione e notifiche, senza esecuzione del hook durante l'anteprima.
+  - [x] 2.6 Mantenere diagnostica delle tabelle e checkbox moduli senza dichiarazioni di copertura o certificazione della compatibilità.
+  - [x] 2.7 Documentare array dei parametri, direzione B → A, nessun modulo, normale esecuzione e limiti degli errori propagati/intercettati.
+
+  **Completamento:** un modulo può implementare il contratto senza interpretazioni ambigue; garanzie e limiti sono espliciti.
+
+- [ ] **3. Implementare anteprima, validazioni e rilevamento delle tabelle**
+  - [ ] 3.1 Introdurre query, DTO, handler, validatore e repository coerenti con CQRS e con le convenzioni del branch.
+  - [ ] 3.2 Applicare controlli su identità, stato account e vincolo multistore concordato; rilevare relazioni fuori shop di entrambi i clienti e condividere le regole con la futura esecuzione.
+  - [ ] 3.3 Calcolare conteggi e conflitti delle categorie native e delle relazioni indirette, senza mostrare contenuti o elenco completo dei record.
+  - [ ] 3.4 Rilevare le tabelle con `id_customer`, escludendo dal rapporto residuo quelle già gestite nativamente; nessuna scrittura automatica sulle tabelle sconosciute.
+  - [ ] 3.5 Fornire due elenchi separati: tabelle esterne residue con `id_customer` e moduli agganciati a `actionMergeCustomers` nel negozio corrente. Nessun contenuto modulare, attribuzione automatica tabella/modulo o certificazione della copertura.
+  - [ ] 3.6 Definire e implementare il controllo di validità dell'anteprima e delle modifiche intervenute prima dell'esecuzione.
+  - [ ] 3.7 Verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda ai moduli di fornire un'anteprima.
+
+  **Completamento:** anteprima affidabile e senza effetti collaterali, utilizzabile dal futuro flusso Back Office.
+
+- [ ] **4. Implementare trasferimento nativo e transazione**
+  - [ ] 4.1 Introdurre comando, handler e servizi di accorpamento con connessione condivisa e rivalidazione del piano, compresi uguaglianza di `id_shop`, condivisione clienti disattivata e assenza di relazioni fuori shop.
+  - [ ] 4.2 Implementare rivalidazione finale ed eventuali lock interni all'accorpamento; non estendere il coordinamento a checkout, pagamenti o callback.
+  - [ ] 4.3 Trasferire integralmente indirizzi, ordini, resi, note di credito, carrelli, conversazioni, messaggi e collegamenti statistici, preservando ID e contenuti e aggiornando soltanto `id_customer` e i riferimenti tecnici necessari, comprese le chiavi secondo D05.
+  - [ ] 4.4 Gestire gruppi, regole personali, prezzi specifici, B2B ed extra properties secondo le politiche approvate.
+  - [ ] 4.5 Eliminare fisicamente cliente sorgente e sessioni solo dopo il trasferimento e i controlli finali; non riutilizzare indiscriminatamente la cancellazione cliente ordinaria.
+  - [ ] 4.6 Integrare logger nativo dopo commit, protezione dal doppio invio con controlli e lock interni e invalidazione delle cache; nessun registro dedicato o recupero garantito dell'esito dopo risposta persa.
+  - [ ] 4.7 Predisporre il dispatch del hook con i due ID prima della cancellazione sorgente e del commit, senza rendere disponibile l'operazione all'interfaccia.
+  - [ ] 4.8 Verificare integrità, conservazione dei dati destinazione, conflitti, rollback e idempotenza del trasferimento nativo.
+
+  **Completamento:** trasferimento nativo verificato, con gestione atomica delle scritture sulla connessione prevista e senza esposizione prematura dal Back Office.
+
+- [ ] **5. Integrare hook e flusso nella scheda cliente**
+  - [ ] 5.1 Registrare `actionMergeCustomers` per nuove installazioni e aggiornamenti, quindi collegarlo al punto transazionale definito.
+  - [ ] 5.2 Integrare il hook convenzionale e la gestione delle eccezioni propagate, senza rapporto degli esiti né verifiche automatiche dei dati modulari.
+  - [ ] 5.3 Aggiungere esclusivamente il pulsante nella toolbar della scheda cliente e le route della procedura guidata.
+  - [ ] 5.4 Implementare ricerca, selezione, visualizzazione della direzione e inversione sorgente/destinazione.
+  - [ ] 5.5 Implementare l'anteprima del documento 01: direzione B → A, conteggi nativi, conflitti, elenchi tabelle/moduli e conferme obbligatorie su eliminazione, chiavi/link, moduli e rischio concorrente. Abilitare l'azione finale soltanto con tutte le conferme e senza conflitti; validare lato server.
+  - [ ] 5.6 Applicare permessi, CSRF, restrizione demo e protezione da richieste manipolate o anteprime obsolete.
+  - [ ] 5.7 Implementare esito, messaggi tradotti e apertura della destinazione; gestire errori senza dichiarare successi parziali come completi.
+  - [ ] 5.8 Verificare il percorso completo dalla scheda e il dispatch ai moduli, senza esigere ritorni o rapporti di completamento.
+
+  **Completamento:** flusso completo accessibile solo dalla scheda cliente, con hook operativo e conferme effettivamente obbligatorie.
+
+- [ ] **6. Completare i test e la verifica finale**
+  - [ ] 6.1 Completare test unitari delle regole e test d'integrazione/Behat di dati, conflitti e transazioni.
+  - [ ] 6.2 Coprire tutte le combinazioni guest/registrato, e-mail uguali/diverse, account invalidi e inversione della direzione.
+  - [ ] 6.3 Coprire successo nello stesso shop e rifiuto di shop diversi, clienti condivisi con ordini separati, contesti errati e relazioni fuori shop; verificare anche B2B, prezzi, gruppi, consensi, extra properties e relazioni storiche.
+  - [ ] 6.4 Verificare due soli parametri, hook senza moduli, nessun ritorno obbligatorio, eccezioni propagate/intercettate, moduli disabilitati e limiti delle connessioni esterne.
+  - [ ] 6.5 Verificare doppio invio, mancata rielaborazione della sorgente eliminata dopo risposta persa, anteprima obsoleta, rivalidazione finale e conferma del rischio concorrente; nessuna garanzia di blocco di checkout o callback è prevista.
+  - [ ] 6.6 Completare test UI di pulsante, selezione, anteprima, conferme, permessi, CSRF ed errori.
+  - [ ] 6.7 Verificare Front Office: accessi sorgente/destinazione, ordini, documenti, resi, carrelli, guest tracking e link storici.
+  - [ ] 6.8 Verificare volumi elevati, tempi di esecuzione e registrazione del hook per installazioni/aggiornamenti; nessuna nuova tabella per il tracciamento.
+  - [ ] 6.9 Rivedere diff, convenzioni, traduzioni e documentazione; registrare limitazioni residue e riscontro ai criteri di accettazione.
+
+  **Completamento:** verifiche pertinenti superate e limiti documentati; nessuna pubblicazione o gestione automatica di PR implicita nella roadmap.
+
+## Dipendenze e riferimenti
+
+Ordine previsto: 1 → 2 → 3 → 4 → 5 → 6. I primi due step sono di definizione e precedono l'implementazione. La verifica di ciascuno step precede il successivo.
+
+- [01 - Obiettivo e flusso interfaccia](01-obiettivo-e-flusso-interfaccia.md)
+- [02 - Architettura e componenti](02-architettura-e-componenti.md)
+- [03 - Dati nativi e regole di accorpamento](03-dati-nativi-e-regole-di-accorpamento.md)
+- [04 - Hook, moduli, rischi e test](04-hook-moduli-rischi-e-test.md)
+- [06 - Regole funzionali da approvare](06-regole-funzionali-da-approvare.md)
+- [07 - Semplicità e conformità](07-principi-di-semplicita-e-conformita.md)
+- [08 - Verifica delle chiavi di carrelli e ordini](08-verifica-chiavi-carrelli-e-ordini.md)
