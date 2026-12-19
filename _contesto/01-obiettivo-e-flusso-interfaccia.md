@@ -4,7 +4,7 @@
 
 ## Stato e perimetro
 
-Analisi del checkout locale PrestaShop `develop`, commit `3650393c061`, versione dichiarata `9.3.0`. I percorsi citati sono relativi alla radice del repository. Questi documenti costituiscono una proposta da discutere: nessuna implementazione è autorizzata in questa fase.
+Analisi iniziale del checkout locale PrestaShop `develop`, commit `3650393c061`, versione dichiarata `9.3.0`. I percorsi citati sono relativi alla radice del repository. Le successive decisioni concordate sono raccolte nel documento 06. È stata poi autorizzata l'implementazione progressiva: il primo blocco 3.1–3.3 dell'anteprima è completato sul branch `feature/customer-account-merge`, come descritto nel documento 09. Non sono ancora implementati interfaccia o trasferimento dei dati.
 
 L'operazione trasferisce i dati di un cliente sorgente a un cliente destinazione, preservando i dati già presenti nella destinazione. Entrambi possono essere guest o registrati, con e-mail uguali o differenti.
 

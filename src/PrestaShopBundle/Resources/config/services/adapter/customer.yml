@@ -92,6 +92,22 @@ services:
 
   PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerRepository: ~
 
+  PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerMergeRepository:
+    arguments:
+      - '@doctrine.dbal.default_connection'
+      - '%database_prefix%'
+
+  PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator: ~
+
+  PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler:
+    autoconfigure: true
+    arguments:
+      - '@PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerMergeRepository'
+      - '@PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator'
+
+  PrestaShop\PrestaShop\Core\Domain\Customer\QueryHandler\GetCustomerMergePreviewHandlerInterface:
+    alias: PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler
+
   PrestaShop\PrestaShop\Adapter\Customer\CustomerWelcomeMailer:
     public: false
     autowire: true
