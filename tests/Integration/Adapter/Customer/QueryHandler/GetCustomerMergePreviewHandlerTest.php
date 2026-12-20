@@ -8,11 +8,12 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Adapter\Customer\QueryHandler;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\LockWaitTimeoutException;
-use Doctrine\DBAL\Logging\DebugStack;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Schema\DefaultSchemaManagerFactory;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PrestaShop\PrestaShop\Adapter\Customer\CommandHandler\MergeCustomersHandler;
@@ -30,6 +31,8 @@ use PrestaShop\PrestaShop\Core\Domain\Customer\QueryResult\CustomerMergePreview;
 use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 use PrestaShopBundle\DependencyInjection\Compiler\CommandAndQueryRegisterPass;
+use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
+use Symfony\Bridge\Doctrine\Middleware\Debug\Middleware;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -42,6 +45,7 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
     private MergeCustomersHandler $mergeHandler;
     private CustomerMergePreviewProvider $previewProvider;
     private CustomerMergeRepository $repository;
+    private DebugDataHolder $debugDataHolder;
 
     /** @var list<string> */
     private array $createdTables = [];
@@ -52,7 +56,11 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         self::bootKernel();
         /** @var Connection $projectConnection */
         $projectConnection = self::getContainer()->get('doctrine.dbal.default_connection');
-        $this->connection = DriverManager::getConnection($projectConnection->getParams());
+        $configuration = new Configuration();
+        $configuration->setSchemaManagerFactory(new DefaultSchemaManagerFactory());
+        $this->debugDataHolder = new DebugDataHolder();
+        $configuration->setMiddlewares([new Middleware($this->debugDataHolder, null)]);
+        $this->connection = DriverManager::getConnection($projectConnection->getParams(), $configuration);
         self::assertInstanceOf(AbstractMySQLPlatform::class, $this->connection->getDatabasePlatform(), 'Customer merge integration tests require the project MySQL/MariaDB test database.');
         $this->createSchema();
         $this->insert('shop_group', ['id_shop_group' => 1]);
@@ -249,14 +257,13 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         $this->insert('customer_session', ['id_customer_session' => 1, 'id_customer' => 10]);
         $this->insert('address', ['id_address' => 2, 'id_customer' => 20]);
 
-        $queries = new DebugStack();
         $this->connection->executeStatement('SET TRANSACTION READ ONLY');
         $this->connection->beginTransaction();
-        $this->connection->getConfiguration()->setSQLLogger($queries);
+        $this->debugDataHolder->reset();
         try {
             $preview = $this->preview();
+            $queries = $this->debugDataHolder->getData()['default'] ?? [];
         } finally {
-            $this->connection->getConfiguration()->setSQLLogger(null);
             $this->connection->rollBack();
         }
 
@@ -266,7 +273,8 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         }
         self::assertSame(1, $preview->getSessionsToDelete());
         self::assertArrayNotHasKey('customer_session', $preview->getTransferCounts());
-        foreach ($queries->queries as $query) {
+        self::assertNotEmpty($queries);
+        foreach ($queries as $query) {
             self::assertMatchesRegularExpression('/\A\s*(?:SELECT\b|SHOW\b|DESCRIBE\b)/i', $query['sql']);
         }
         self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_cart WHERE id_cart = 1'));
@@ -772,20 +780,16 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
     public function testMergeLocksCustomersInIdOrderBeforeRevalidation(): void
     {
         $token = $this->previewProvider->getPreview(new GetCustomerMergePreview(20, 10, ShopConstraint::shop(1)))->getValidationToken();
-        $queries = new DebugStack();
-        $this->connection->getConfiguration()->setSQLLogger($queries);
+        $this->debugDataHolder->reset();
         try {
-            try {
-                $this->mergeHandler->handle(new MergeCustomersCommand(20, 10, ShopConstraint::shop(1), $token));
-                self::fail('An incomplete merge command must not report success.');
-            } catch (CannotMergeCustomerException $exception) {
-                self::assertSame(CannotMergeCustomerException::NOT_IMPLEMENTED, $exception->getCode());
-            }
-        } finally {
-            $this->connection->getConfiguration()->setSQLLogger(null);
+            $this->mergeHandler->handle(new MergeCustomersCommand(20, 10, ShopConstraint::shop(1), $token));
+            self::fail('An incomplete merge command must not report success.');
+        } catch (CannotMergeCustomerException $exception) {
+            self::assertSame(CannotMergeCustomerException::NOT_IMPLEMENTED, $exception->getCode());
         }
 
-        $selects = array_values(array_filter($queries->queries, static fn (array $query): bool => str_starts_with($query['sql'], 'SELECT')));
+        $queries = $this->debugDataHolder->getData()['default'] ?? [];
+        $selects = array_values(array_filter($queries, static fn (array $query): bool => str_starts_with($query['sql'], 'SELECT')));
         self::assertGreaterThan(2, count($selects));
         self::assertStringContainsString('FOR UPDATE', $selects[0]['sql']);
         self::assertStringContainsString('FOR UPDATE', $selects[1]['sql']);
@@ -805,7 +809,7 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
     public function testCustomerLocksExcludeAnotherConnectionAndAreReleasedOnRollback(): void
     {
         $this->insert('customer', ['id_customer' => 30, 'id_shop' => 1, 'id_shop_group' => 1]);
-        $otherConnection = DriverManager::getConnection($this->connection->getParams());
+        $otherConnection = DriverManager::getConnection($this->connection->getParams(), clone $this->connection->getConfiguration());
         try {
             $otherConnection->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
             $this->connection->beginTransaction();
@@ -832,6 +836,245 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         } finally {
             $otherConnection->close();
         }
+    }
+
+    #[DataProvider('accountTypes')]
+    public function testNativeTransferDeletesOnlyTheSourceAccountAndSessions(bool $sourceGuest, bool $targetGuest): void
+    {
+        $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $sourceGuest, 'passwd' => 'source-password', 'newsletter' => 1, 'note' => 'source-note'], ['id_customer' => 10]);
+        $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $targetGuest, 'passwd' => 'target-password', 'note' => 'target-note'], ['id_customer' => 20]);
+        $target = $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_customer WHERE id_customer = 20');
+        $this->insert('customer_session', ['id_customer_session' => 1, 'id_customer' => 10]);
+        $this->insert('customer_session', ['id_customer_session' => 2, 'id_customer' => 20]);
+        $this->mergeNativeData();
+
+        self::assertFalse($this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_customer WHERE id_customer = 10'));
+        self::assertSame($target, $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_customer WHERE id_customer = 20'));
+        self::assertSame([20], array_map('intval', $this->connection->fetchFirstColumn('SELECT id_customer FROM merge_preview_test_customer_session')));
+    }
+
+    public function testNativeTransferPreservesRecordsAndIndirectRelations(): void
+    {
+        $tables = [
+            'address' => ['id_address', ['alias' => 'Historical address', 'deleted' => 1]],
+            'cart' => ['id_cart', ['id_shop' => 1, 'id_address_delivery' => 1, 'secure_key' => 'old-cart-key']],
+            'orders' => ['id_order', ['id_shop' => 1, 'id_cart' => 1, 'id_address_delivery' => 1, 'secure_key' => 'old-order-key', 'total_paid' => '123.45', 'current_state' => 5]],
+            'cart_rule' => ['id_cart_rule', ['code' => 'PERSONAL', 'quantity' => 7, 'quantity_per_user' => 2]],
+            'customer_thread' => ['id_customer_thread', ['id_shop' => 1, 'id_order' => 1, 'email' => 'historical@example.test']],
+            'guest' => ['id_guest', []],
+            'message' => ['id_message', ['id_order' => 1, 'id_cart' => 1, 'message' => 'Original message']],
+            'order_return' => ['id_order_return', ['id_order' => 1]],
+            'order_slip' => ['id_order_slip', ['id_order' => 1]],
+        ];
+        $original = [];
+        $targetRows = [];
+        foreach ($tables as $table => [$idColumn, $values]) {
+            $this->insert($table, array_merge($values, [$idColumn => 1, 'id_customer' => 10]));
+            $targetValues = array_merge($values, [$idColumn => 2, 'id_customer' => 20]);
+            foreach (['id_cart', 'id_order', 'id_address_delivery'] as $reference) {
+                if (isset($targetValues[$reference])) {
+                    $targetValues[$reference] = 2;
+                }
+            }
+            $this->insert($table, $targetValues);
+            $original[$table] = $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_' . $table . ' WHERE ' . $idColumn . ' = 1');
+            $targetRows[$table] = $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_' . $table . ' WHERE ' . $idColumn . ' = 2');
+        }
+        $this->insert('customer_message', ['id_customer_message' => 1, 'id_customer_thread' => 1, 'message' => 'Original reply']);
+        $this->insert('connections', ['id_connections' => 1, 'id_guest' => 1, 'id_shop' => 1]);
+        $messages = $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_customer_message');
+        $connections = $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_connections');
+        $this->mergeNativeData();
+
+        foreach ($tables as $table => [$idColumn]) {
+            $expected = $original[$table];
+            $expected['id_customer'] = $targetRows[$table]['id_customer'];
+            if (in_array($table, ['cart', 'orders'], true)) {
+                $expected['secure_key'] = str_repeat('2', 32);
+            }
+            self::assertSame($expected, $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_' . $table . ' WHERE ' . $idColumn . ' = 1'), $table);
+            self::assertSame($targetRows[$table], $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_' . $table . ' WHERE ' . $idColumn . ' = 2'), $table . ' target');
+        }
+        self::assertSame($messages, $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_customer_message'));
+        self::assertSame($connections, $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_connections'));
+    }
+
+    public function testNativeTransferUnionsGroupsAndDeduplicatesOnlyIdenticalPrices(): void
+    {
+        foreach ([[10, 3], [10, 4], [20, 3], [20, 5]] as [$customerId, $groupId]) {
+            $this->insert('customer_group', ['id_customer' => $customerId, 'id_group' => $groupId]);
+        }
+        $this->insert('specific_price', ['id_specific_price' => 1, 'id_customer' => 10, 'id_shop' => 1, 'price' => '12.50']);
+        $this->insert('specific_price', ['id_specific_price' => 2, 'id_customer' => 20, 'id_shop' => 1, 'price' => '12.50']);
+        $this->insert('specific_price', ['id_specific_price' => 3, 'id_customer' => 10, 'id_shop' => 1, 'id_product' => 42, 'price' => '8.25']);
+        $this->mergeNativeData();
+
+        self::assertSame([3, 4, 5], array_map('intval', $this->connection->fetchFirstColumn('SELECT id_group FROM merge_preview_test_customer_group WHERE id_customer = 20 ORDER BY id_group')));
+        self::assertSame([2, 3], array_map('intval', $this->connection->fetchFirstColumn('SELECT id_specific_price FROM merge_preview_test_specific_price WHERE id_customer = 20 ORDER BY id_specific_price')));
+    }
+
+    public function testNativeTransferPreservesASourceOnlyB2bProfile(): void
+    {
+        $this->insert('business_entity', ['id_business_entity' => 1, 'id_shop' => 1]);
+        $this->insert('customer_b2b', ['id_customer_b2b' => 8, 'id_customer' => 10, 'status' => 'active', 'external_ref' => 'external']);
+        $this->insert('business_entity_customer_b2b', ['id_business_entity_customer_b2b' => 9, 'id_customer_b2b' => 8, 'id_business_entity' => 1, 'id_role' => 2]);
+        $association = $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_business_entity_customer_b2b');
+        $this->mergeNativeData();
+
+        self::assertSame(20, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_customer_b2b WHERE id_customer_b2b = 8'));
+        self::assertSame($association, $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_business_entity_customer_b2b'));
+    }
+
+    public function testNativeTransferDeduplicatesIdenticalB2bProfilesAndRoles(): void
+    {
+        $this->insert('business_entity', ['id_business_entity' => 1, 'id_shop' => 1]);
+        foreach ([1 => 10, 2 => 20] as $profileId => $customerId) {
+            $this->insert('customer_b2b', ['id_customer_b2b' => $profileId, 'id_customer' => $customerId, 'status' => 'active']);
+            $this->insert('business_entity_customer_b2b', ['id_business_entity_customer_b2b' => $profileId, 'id_customer_b2b' => $profileId, 'id_business_entity' => 1, 'id_role' => 1]);
+        }
+        $target = $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_customer_b2b WHERE id_customer = 20');
+        $targetAssociation = $this->connection->fetchAssociative('SELECT * FROM merge_preview_test_business_entity_customer_b2b WHERE id_customer_b2b = 2');
+        $this->mergeNativeData();
+
+        self::assertSame([$target], $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_customer_b2b'));
+        self::assertSame([$targetAssociation], $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_business_entity_customer_b2b'));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_business_entity'));
+    }
+
+    public function testNativeExtraPropertiesTransferAndDeduplicateByDimensions(): void
+    {
+        $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'lang']);
+        $this->createFixtureTable('merge_preview_test_customer_extra_lang', ['id_customer' => 'integer', 'id_lang' => 'integer', 'core_field' => 'string'], ['id_customer', 'id_lang']);
+        $this->insert('customer_extra_lang', ['id_customer' => 10, 'id_lang' => 1, 'core_field' => 'identical']);
+        $this->insert('customer_extra_lang', ['id_customer' => 20, 'id_lang' => 1, 'core_field' => 'identical']);
+        $this->insert('customer_extra_lang', ['id_customer' => 10, 'id_lang' => 2, 'core_field' => null]);
+        $this->mergeNativeData();
+
+        $rows = $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_customer_extra_lang ORDER BY id_lang');
+        self::assertCount(2, $rows);
+        self::assertSame([20, 20], array_map('intval', array_column($rows, 'id_customer')));
+        self::assertSame(['identical', null], array_column($rows, 'core_field'));
+    }
+
+    public function testMixedExtraPropertiesLeaveModuleColumnsAndSourceRowForTheHook(): void
+    {
+        $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
+        $this->createFixtureTable('merge_preview_test_customer_extra', ['id_customer' => 'integer', 'core_field' => 'string', 'module_private' => 'string'], ['id_customer']);
+        $this->insert('customer_extra', ['id_customer' => 10, 'core_field' => 'native', 'module_private' => 'module-secret']);
+        $this->mergeNativeData(false);
+
+        self::assertSame('module-secret', $this->connection->fetchOne('SELECT module_private FROM merge_preview_test_customer_extra WHERE id_customer = 10'));
+        self::assertSame('native', $this->connection->fetchOne('SELECT core_field FROM merge_preview_test_customer_extra WHERE id_customer = 20'));
+        self::assertNull($this->connection->fetchOne('SELECT module_private FROM merge_preview_test_customer_extra WHERE id_customer = 20'));
+        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer'));
+    }
+
+    public function testModuleOwnedTablesAreNotTransferredByNativeCode(): void
+    {
+        $this->createFixtureTable('merge_preview_test_addon', ['id_customer' => 'integer', 'private_note' => 'string']);
+        $this->insert('addon', ['id_customer' => 10, 'private_note' => 'module-data']);
+        $this->mergeNativeData(false);
+        self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_addon'));
+    }
+
+    public function testMixedExtraPropertiesPreserveExistingTargetModuleValues(): void
+    {
+        $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
+        $this->createFixtureTable('merge_preview_test_customer_extra', ['id_customer' => 'integer', 'core_field' => 'string', 'module_private' => 'string'], ['id_customer']);
+        $this->insert('customer_extra', ['id_customer' => 10, 'core_field' => 'same', 'module_private' => 'source-private']);
+        $this->insert('customer_extra', ['id_customer' => 20, 'core_field' => 'same', 'module_private' => 'target-private']);
+        $original = $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_customer_extra ORDER BY id_customer');
+        $this->mergeNativeData(false);
+        self::assertSame($original, $this->connection->fetchAllAssociative('SELECT * FROM merge_preview_test_customer_extra ORDER BY id_customer'));
+    }
+
+    public function testNativeTransferRejectsNonTransactionalTablesBeforeWriting(): void
+    {
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
+        $this->connection->executeStatement('ALTER TABLE merge_preview_test_address ENGINE = MyISAM');
+        $this->expectException(CannotMergeCustomerException::class);
+        $this->expectExceptionCode(CannotMergeCustomerException::NON_TRANSACTIONAL_TABLE);
+        try {
+            $this->mergeNativeData();
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+            self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_address'));
+            self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer'));
+        }
+    }
+
+    public function testNativeTransferAndSourceDeletionRollBackTogether(): void
+    {
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
+        $this->insert('customer_session', ['id_customer_session' => 1, 'id_customer' => 10]);
+        $token = $this->preview()->getValidationToken();
+        try {
+            $this->connection->transactional(function (): void {
+                $this->transferNativeDataInTransaction();
+                $this->repository->deleteSourceCustomer(new CustomerId(10));
+                throw new CannotMergeCustomerException('Simulated failure after deletion.');
+            });
+            self::fail('The simulated failure must be propagated.');
+        } catch (CannotMergeCustomerException $exception) {
+            self::assertSame('Simulated failure after deletion.', $exception->getMessage());
+        }
+        self::assertFalse($this->connection->isTransactionActive());
+        self::assertSame($token, $this->preview()->getValidationToken());
+    }
+
+    public function testSourceDeletionRejectsRemainingNativeRelations(): void
+    {
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
+        $this->expectException(CannotMergeCustomerException::class);
+        $this->expectExceptionCode(CannotMergeCustomerException::SOURCE_HAS_NATIVE_RELATIONS);
+        $this->connection->transactional(fn () => $this->repository->deleteSourceCustomer(new CustomerId(10)));
+    }
+
+    public function testSourceDeletionRejectsRemainingNativeExtraProperties(): void
+    {
+        $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
+        $this->createFixtureTable('merge_preview_test_customer_extra', ['id_customer' => 'integer', 'core_field' => 'string'], ['id_customer']);
+        $this->insert('customer_extra', ['id_customer' => 10, 'core_field' => 'native']);
+        $this->expectException(CannotMergeCustomerException::class);
+        $this->expectExceptionCode(CannotMergeCustomerException::SOURCE_HAS_NATIVE_RELATIONS);
+        $this->connection->transactional(fn () => $this->repository->deleteSourceCustomer(new CustomerId(10)));
+    }
+
+    public function testNativeTransferRequiresATransaction(): void
+    {
+        $this->expectException(CannotMergeCustomerException::class);
+        $this->expectExceptionCode(CannotMergeCustomerException::TRANSACTION_REQUIRED);
+        $this->repository->transferNativeData(new CustomerId(10), new CustomerId(20), str_repeat('2', 32), []);
+    }
+
+    public function testSourceDeletionRequiresATransaction(): void
+    {
+        $this->expectException(CannotMergeCustomerException::class);
+        $this->expectExceptionCode(CannotMergeCustomerException::TRANSACTION_REQUIRED);
+        $this->repository->deleteSourceCustomer(new CustomerId(10));
+    }
+
+    private function mergeNativeData(bool $deleteSource = true): void
+    {
+        $this->connection->transactional(function () use ($deleteSource): void {
+            $this->transferNativeDataInTransaction();
+            if ($deleteSource) {
+                $this->repository->deleteSourceCustomer(new CustomerId(10));
+            }
+        });
+    }
+
+    private function transferNativeDataInTransaction(): void
+    {
+        $sourceId = new CustomerId(10);
+        $targetId = new CustomerId(20);
+        $this->repository->lockCustomers($sourceId, $targetId);
+        $query = new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1));
+        $preview = $this->previewProvider->getPreview($query);
+        $this->previewProvider->assertUnchanged($query, $preview->getValidationToken());
+        $plan = (new CustomerMergeValidator())->getTransferPlan($this->repository->getRelatedData($sourceId), $this->repository->getRelatedData($targetId));
+        $target = $this->repository->getCustomer($targetId);
+        $this->repository->transferNativeData($sourceId, $targetId, (string) $target['secure_key'], $plan);
     }
 
     private function preview(): CustomerMergePreview
@@ -862,18 +1105,18 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
     private function createSchema(): void
     {
         $tables = [
-            'customer' => ['id_customer', 'id_shop', 'id_shop_group', 'firstname', 'lastname', 'email', 'is_guest', 'active', 'deleted', 'secure_key'],
+            'customer' => ['id_customer', 'id_shop', 'id_shop_group', 'firstname', 'lastname', 'email', 'is_guest', 'active', 'deleted', 'secure_key', 'passwd', 'newsletter', 'optin', 'note', 'id_default_group'],
             'shop' => ['id_shop', 'id_shop_group', 'deleted'],
             'shop_group' => ['id_shop_group', 'deleted', 'share_customer', 'share_order'],
-            'address' => ['id_address', 'id_customer', 'deleted'],
-            'cart' => ['id_cart', 'id_customer', 'id_shop', 'id_address_delivery', 'id_address_invoice'],
-            'orders' => ['id_order', 'id_customer', 'id_shop', 'id_cart', 'id_address_delivery', 'id_address_invoice'],
-            'cart_rule' => ['id_cart_rule', 'id_customer'],
+            'address' => ['id_address', 'id_customer', 'deleted', 'alias'],
+            'cart' => ['id_cart', 'id_customer', 'id_shop', 'id_address_delivery', 'id_address_invoice', 'secure_key'],
+            'orders' => ['id_order', 'id_customer', 'id_shop', 'id_cart', 'id_address_delivery', 'id_address_invoice', 'secure_key', 'total_paid', 'current_state'],
+            'cart_rule' => ['id_cart_rule', 'id_customer', 'code', 'quantity', 'quantity_per_user'],
             'cart_rule_shop' => ['id_cart_rule', 'id_shop'],
             'customer_group' => ['id_customer', 'id_group'],
-            'customer_thread' => ['id_customer_thread', 'id_customer', 'id_shop', 'id_order'],
-            'customer_message' => ['id_customer_message', 'id_customer_thread'],
-            'message' => ['id_message', 'id_customer', 'id_order', 'id_cart'],
+            'customer_thread' => ['id_customer_thread', 'id_customer', 'id_shop', 'id_order', 'email'],
+            'customer_message' => ['id_customer_message', 'id_customer_thread', 'message'],
+            'message' => ['id_message', 'id_customer', 'id_order', 'id_cart', 'message'],
             'guest' => ['id_guest', 'id_customer'],
             'connections' => ['id_connections', 'id_guest', 'id_shop'],
             'customer_session' => ['id_customer_session', 'id_customer'],
@@ -896,10 +1139,29 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
             $table->addOption('engine', 'InnoDB');
             foreach ($columns as $column) {
                 $integer = str_starts_with($column, 'id_') || in_array($column, ['active', 'deleted', 'share_customer', 'share_order', 'is_guest', 'is_default', 'from_quantity', 'position', 'reduction_tax'], true);
-                $table->addColumn($column, $integer ? 'integer' : 'string', ['default' => 'module_name' === $column ? null : ($integer ? 0 : ''), 'notnull' => 'module_name' !== $column]);
+                $options = ['default' => 'module_name' === $column ? null : ($integer ? 0 : ''), 'notnull' => 'module_name' !== $column];
+                if (!$integer) {
+                    $options['length'] = 255;
+                }
+                $table->addColumn($column, $integer ? 'integer' : 'string', $options);
             }
             if ('customer' === $tableName) {
                 $table->setPrimaryKey(['id_customer']);
+            }
+            if ('customer_group' === $tableName) {
+                $table->setPrimaryKey(['id_customer', 'id_group']);
+            }
+            if ('customer_b2b' === $tableName) {
+                $table->setPrimaryKey(['id_customer_b2b']);
+                $table->addUniqueIndex(['id_customer']);
+            }
+            if ('business_entity_customer_b2b' === $tableName) {
+                $table->setPrimaryKey(['id_business_entity_customer_b2b']);
+                $table->addUniqueIndex(['id_business_entity', 'id_customer_b2b']);
+            }
+            if ('specific_price' === $tableName) {
+                $table->setPrimaryKey(['id_specific_price']);
+                $table->addUniqueIndex(['id_product', 'id_product_attribute', 'id_customer', 'id_cart', 'from', 'to', 'id_shop', 'id_shop_group', 'id_currency', 'id_country', 'id_group', 'from_quantity', 'id_specific_price_rule']);
             }
         }
         $schemaManager = $this->connection->createSchemaManager();
@@ -919,8 +1181,13 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         $schemaManager = $this->connection->createSchemaManager();
         self::assertFalse($schemaManager->tablesExist([$name]), 'A customer merge fixture table already exists; it must not be overwritten.');
         $table = (new Schema())->createTable($this->connection->quoteIdentifier($name));
+        $table->addOption('engine', 'InnoDB');
         foreach ($columns as $column => $type) {
-            $table->addColumn($column, $type, ['notnull' => in_array($column, $primaryKey, true)]);
+            $options = ['notnull' => in_array($column, $primaryKey, true)];
+            if ('string' === $type) {
+                $options['length'] = 255;
+            }
+            $table->addColumn($column, $type, $options);
         }
         if ([] !== $primaryKey) {
             $table->setPrimaryKey($primaryKey);

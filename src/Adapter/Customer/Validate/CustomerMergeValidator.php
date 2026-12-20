@@ -136,6 +136,42 @@ final class CustomerMergeValidator
         return ['duplicates' => $duplicates, 'conflicts' => $conflicts];
     }
 
+    /**
+     * Build persistence actions only after the current relations have passed validation.
+     */
+    public function getTransferPlan(array $source, array $target): array
+    {
+        $targetPriceKeys = [];
+        foreach ($target['specific_prices'] as $price) {
+            $targetPriceKeys[$this->rowKey($price, self::SPECIFIC_PRICE_KEY)] = true;
+        }
+        $priceIds = [];
+        foreach ($source['specific_prices'] as $price) {
+            if (isset($targetPriceKeys[$this->rowKey($price, self::SPECIFIC_PRICE_KEY)])) {
+                $priceIds[] = (int) $price['id_specific_price'];
+            }
+        }
+        $extraTables = [];
+        foreach ($source['extra_properties'] as $table => $data) {
+            $targetKeys = [];
+            foreach ($target['extra_properties'][$table]['rows'] ?? [] as $row) {
+                $targetKeys[$this->rowKey($row, $data['dimensions'])] = true;
+            }
+            $rows = [];
+            foreach ($data['rows'] as $row) {
+                $rows[] = ['values' => $row, 'target_exists' => isset($targetKeys[$this->rowKey($row, $data['dimensions'])])];
+            }
+            $extraTables[$table] = ['dimensions' => $data['dimensions'], 'columns' => $data['columns'], 'rows' => $rows];
+        }
+
+        return [
+            'group_ids' => array_values(array_intersect($source['groups'], $target['groups'])),
+            'specific_price_ids' => $priceIds,
+            'b2b_ids' => [] !== $target['b2b_profiles'] ? array_map(static fn (array $row): int => (int) $row['id_customer_b2b'], $source['b2b_profiles']) : [],
+            'extra_tables' => $extraTables,
+        ];
+    }
+
     private function addConflict(array &$conflicts, int $code, string $table, int $count = 1): void
     {
         $conflicts[] = ['code' => $code, 'table' => $table, 'count' => $count];

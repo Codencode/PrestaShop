@@ -77,6 +77,131 @@ final class CustomerMergeRepository
         }
     }
 
+    public function transferNativeData(CustomerId $sourceCustomerId, CustomerId $targetCustomerId, string $targetSecureKey, array $plan): void
+    {
+        $this->assertTransactionActive();
+        $this->assertTransactionalTables(array_merge(self::TRANSFER_TABLES, ['customer', 'customer_session', 'business_entity_customer_b2b'], array_keys($plan['extra_tables'])));
+        foreach ([
+            ['customer_group', 'id_group', $plan['group_ids']],
+            ['specific_price', 'id_specific_price', $plan['specific_price_ids']],
+            ['business_entity_customer_b2b', 'id_customer_b2b', $plan['b2b_ids']],
+            ['customer_b2b', 'id_customer_b2b', $plan['b2b_ids']],
+        ] as [$table, $column, $ids]) {
+            if ([] === $ids) {
+                continue;
+            }
+            $delete = $this->connection->createQueryBuilder()
+                ->delete($this->dbPrefix . $table)
+                ->where($column . ' IN (:ids)')->setParameter('ids', $ids, ArrayParameterType::INTEGER);
+            if ('business_entity_customer_b2b' !== $table) {
+                $delete->andWhere('id_customer = :sourceId')->setParameter('sourceId', $sourceCustomerId->getValue());
+            }
+            $delete->executeStatement();
+        }
+
+        foreach ($plan['extra_tables'] as $table => $data) {
+            $physicalTable = $this->connection->quoteIdentifier($this->dbPrefix . $table);
+            $mixed = $this->hasUnmanagedExtraColumns($table, $data);
+            foreach ($data['rows'] as $row) {
+                $criteria = ['id_customer' => $sourceCustomerId->getValue()];
+                foreach ($data['dimensions'] as $dimension) {
+                    $criteria[$dimension] = $row['values'][$dimension];
+                }
+                if ($mixed) {
+                    if (!$row['target_exists']) {
+                        $values = array_merge(['id_customer' => $targetCustomerId->getValue()], $row['values']);
+                        $insert = $this->connection->createQueryBuilder()->insert($physicalTable);
+                        foreach ($values as $column => $value) {
+                            $insert->setValue($this->connection->quoteIdentifier($column), ':' . $column)->setParameter($column, $value);
+                        }
+                        $insert->executeStatement();
+                    }
+                    // The module must reconcile its own columns and the remaining source row in the hook.
+                    continue;
+                }
+                $query = $this->connection->createQueryBuilder();
+                if ($row['target_exists']) {
+                    $query->delete($physicalTable);
+                } else {
+                    $query->update($physicalTable)->set('id_customer', ':targetId')->setParameter('targetId', $targetCustomerId->getValue());
+                }
+                foreach ($criteria as $column => $value) {
+                    $query->andWhere($this->connection->quoteIdentifier($column) . ' = :' . $column)->setParameter($column, $value);
+                }
+                $query->executeStatement();
+            }
+        }
+
+        foreach (self::TRANSFER_TABLES as $table) {
+            $update = $this->connection->createQueryBuilder()
+                ->update($this->dbPrefix . $table)
+                ->set('id_customer', ':targetId')
+                ->where('id_customer = :sourceId')
+                ->setParameter('targetId', $targetCustomerId->getValue())
+                ->setParameter('sourceId', $sourceCustomerId->getValue());
+            if (in_array($table, ['cart', 'orders'], true)) {
+                $update->set('secure_key', ':secureKey')->setParameter('secureKey', $targetSecureKey);
+            }
+            $update->executeStatement();
+        }
+    }
+
+    /**
+     * Must run after the module hook; never use the legacy customer deletion cascade.
+     */
+    public function deleteSourceCustomer(CustomerId $sourceCustomerId): void
+    {
+        $this->assertTransactionActive();
+        foreach (self::TRANSFER_TABLES as $table) {
+            if (0 !== (int) $this->customerQuery($table, [$sourceCustomerId->getValue()])->select('COUNT(*)')->executeQuery()->fetchOne()) {
+                throw new CannotMergeCustomerException('The source customer still has native relations.', CannotMergeCustomerException::SOURCE_HAS_NATIVE_RELATIONS);
+            }
+        }
+        foreach ($this->getCoreExtraProperties($sourceCustomerId) as $table => $data) {
+            if ([] !== $data['rows'] && !$this->hasUnmanagedExtraColumns($table, $data)) {
+                throw new CannotMergeCustomerException('The source customer still has native extra properties.', CannotMergeCustomerException::SOURCE_HAS_NATIVE_RELATIONS);
+            }
+        }
+        $this->assertTransactionalTables(['customer', 'customer_session']);
+        $this->connection->createQueryBuilder()->delete($this->dbPrefix . 'customer_session')
+            ->where('id_customer = :sourceId')->setParameter('sourceId', $sourceCustomerId->getValue())->executeStatement();
+        $deleted = $this->connection->createQueryBuilder()->delete($this->dbPrefix . 'customer')
+            ->where('id_customer = :sourceId')->setParameter('sourceId', $sourceCustomerId->getValue())->executeStatement();
+        if (1 !== $deleted) {
+            throw new CustomerNotFoundException(sprintf('Customer #%d was not found.', $sourceCustomerId->getValue()));
+        }
+    }
+
+    private function assertTransactionActive(): void
+    {
+        if (!$this->connection->isTransactionActive()) {
+            throw new CannotMergeCustomerException('Customer merging requires an active transaction.', CannotMergeCustomerException::TRANSACTION_REQUIRED);
+        }
+    }
+
+    private function assertTransactionalTables(array $tables): void
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+        foreach (array_unique($tables) as $table) {
+            $schema = $schemaManager->introspectTable($this->dbPrefix . $table);
+            if ('innodb' !== strtolower((string) $schema->getOption('engine'))) {
+                throw new CannotMergeCustomerException('Customer merging requires InnoDB tables.', CannotMergeCustomerException::NON_TRANSACTIONAL_TABLE);
+            }
+        }
+    }
+
+    private function hasUnmanagedExtraColumns(string $table, array $data): bool
+    {
+        $managedColumns = array_merge(['id_customer'], $data['dimensions'], $data['columns']);
+        foreach ($this->connection->createSchemaManager()->listTableColumns($this->dbPrefix . $table) as $column) {
+            if (!in_array($column->getName(), $managedColumns, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getShop(int $shopId): array
     {
         $shop = $this->connection->createQueryBuilder()

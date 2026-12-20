@@ -58,9 +58,9 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 - [ ] **4. Implementare trasferimento nativo e transazione**
   - [x] 4.1 Introdurre comando, handler e servizi di accorpamento con connessione condivisa e rivalidazione del piano, compresi uguaglianza di `id_shop`, condivisione clienti disattivata e assenza di relazioni fuori shop.
   - [x] 4.2 Implementare rivalidazione finale ed eventuali lock interni all'accorpamento; non estendere il coordinamento a checkout, pagamenti o callback.
-  - [ ] 4.3 Trasferire integralmente indirizzi, ordini, resi, note di credito, carrelli, conversazioni, messaggi e collegamenti statistici, preservando ID e contenuti e aggiornando soltanto `id_customer` e i riferimenti tecnici necessari, comprese le chiavi secondo D05.
-  - [ ] 4.4 Gestire gruppi, regole personali, prezzi specifici, B2B ed extra properties secondo le politiche approvate.
-  - [ ] 4.5 Eliminare fisicamente cliente sorgente e sessioni solo dopo il trasferimento e i controlli finali; non riutilizzare indiscriminatamente la cancellazione cliente ordinaria.
+  - [x] 4.3 Trasferire integralmente indirizzi, ordini, resi, note di credito, carrelli, conversazioni, messaggi e collegamenti statistici, preservando ID e contenuti e aggiornando soltanto `id_customer` e i riferimenti tecnici necessari, comprese le chiavi secondo D05.
+  - [x] 4.4 Gestire gruppi, regole personali, prezzi specifici, B2B ed extra properties secondo le politiche approvate.
+  - [ ] 4.5 Eliminare fisicamente cliente sorgente e sessioni solo dopo il trasferimento e i controlli finali; non riutilizzare indiscriminatamente la cancellazione cliente ordinaria. Metodo nativo implementato e testato; collegamento definitivo al handler da completare insieme al hook in 4.7.
   - [ ] 4.6 Integrare logger nativo dopo commit, protezione dal doppio invio con controlli e lock interni e invalidazione delle cache; nessun registro dedicato o recupero garantito dell'esito dopo risposta persa.
   - [ ] 4.7 Predisporre il dispatch del hook con i due ID prima della cancellazione sorgente e del commit, senza rendere disponibile l'operazione all'interfaccia.
   - [ ] 4.8 Verificare integrità, conservazione dei dati destinazione, conflitti, rollback e idempotenza del trasferimento nativo.
@@ -68,6 +68,8 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   **Completamento:** trasferimento nativo verificato, con gestione atomica delle scritture sulla connessione prevista e senza esposizione prematura dal Back Office.
 
   Blocco 4.1–4.2 verificato dall'utente: 5 test unitari con 12 asserzioni e 84 test d'integrazione con 2751 asserzioni, tutti superati. Sono presenti comando e handler CQRS, transazione DBAL autonoma, lock sui due clienti in ordine di ID e rivalidazione condivisa dell'anteprima. Il comando termina esplicitamente con `NOT_IMPLEMENTED` finché manca il trasferimento, senza segnalare un falso successo. Lo step 4 resta aperto per 4.3–4.8; deprecazioni ancora da classificare. Dettagli nel [documento 11](11-stato-primo-blocco-esecuzione.md).
+
+  Blocco 4.3–4.5 predisposto e verificato: 10 test unitari/23 asserzioni e 102 test d'integrazione/3325 asserzioni superati. Dopo l'arresto iniziale, l'utente ha autorizzato l'analisi delle deprecazioni: corrette le cause nelle fixture e nella configurazione delle connessioni di test; deprecazioni dirette ridotte da 3897 a zero. Restano avvisi del kernel/dipendenze e dello schema XML generale, classificati nel [documento 12](12-stato-secondo-blocco-esecuzione.md). 4.3–4.4 conclusi; il metodo di 4.5 è verificato ma va ancora collegato dopo il hook in 4.7. Il handler resta bloccato con rollback fino a tale integrazione.
 
 - [ ] **5. Integrare hook e flusso nella scheda cliente**
   - [ ] 5.1 Registrare `actionMergeCustomers` per nuove installazioni e aggiornamenti, quindi collegarlo al punto transazionale definito.
@@ -91,6 +93,9 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [ ] 6.7 Verificare Front Office: accessi sorgente/destinazione, ordini, documenti, resi, carrelli, guest tracking e link storici.
   - [ ] 6.8 Verificare volumi elevati, tempi di esecuzione e registrazione del hook per installazioni/aggiornamenti; nessuna nuova tabella per il tracciamento.
   - [ ] 6.9 Rivedere complessivamente il codice della funzionalità ed eseguire il refactor necessario per uniformare stile, nomi e responsabilità, eliminare duplicazioni e rispettare i pattern PrestaShop, senza introdurre astrazioni superflue. Correggere comunque i problemi strutturali appena emergono durante gli step. Dopo il refactor rieseguire i test pertinenti; rivedere diff, traduzioni e documentazione e registrare limitazioni residue e riscontro ai criteri di accettazione.
+    - [ ] 6.9.1 Verificare la leggibilità del codice, la chiarezza dei nomi e delle responsabilità e la comprensibilità del flusso; semplificare i passaggi complessi dove possibile senza alterare le regole approvate.
+    - [ ] 6.9.2 Verificare eventuali PHPDoc mancanti di classi e metodi e aggiungerli quando chiariscono contratti, vincoli o comportamenti non evidenti, secondo le convenzioni PrestaShop; evitare commenti che ripetono soltanto il codice o i tipi già dichiarati.
+    - [ ] 6.9.3 Verificare l'accuratezza dei commenti esistenti e correggere quelli obsoleti o fuorvianti relativi alla funzionalità. Rispettare i TODO concordati; il marker temporaneo iniziale dei documenti va rimosso soltanto alla conclusione prevista.
   - [ ] 6.10 Aggiornare il contesto ufficiale `.ai/Domain/Customer/CONTEXT.md` per documentare l'accorpamento e la manutenzione delle relazioni cliente: ogni nuova tabella o relazione va valutata per conteggi, conflitti, trasferimento, controllo fuori shop e test. Precisare che `TRANSFER_TABLES` copre i conteggi diretti attualmente previsti, mentre relazioni indirette e proprietà extra richiedono gestione dedicata. La scansione di `id_customer` segnala tabelle non gestite ma non ne determina automaticamente il trattamento; non rileva tutti i legami indiretti o i riferimenti con nomi differenti.
 
   - [ ] 6.11 Creare alla fine un piccolo modulo di test per `actionMergeCustomers`, conforme agli standard PrestaShop e utilizzabile nell'ambiente MySQL/MariaDB di test.
@@ -115,3 +120,4 @@ Ordine previsto: 1 → 2 → 3 → 4 → 5 → 6. I primi due step sono di defin
 - [09 - Stato del primo blocco dell'anteprima](09-stato-primo-blocco-anteprima.md)
 - [10 - Stato del secondo blocco dell'anteprima](10-stato-secondo-blocco-anteprima.md)
 - [11 - Stato del primo blocco di esecuzione](11-stato-primo-blocco-esecuzione.md)
+- [12 - Stato del secondo blocco di esecuzione](12-stato-secondo-blocco-esecuzione.md)

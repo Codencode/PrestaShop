@@ -47,9 +47,15 @@ final class MergeCustomersHandler implements MergeCustomersHandlerInterface
         $this->connection->transactional(function () use ($command, $query): void {
             $this->repository->lockCustomers($command->getSourceCustomerId(), $command->getTargetCustomerId());
             $this->previewProvider->assertUnchanged($query, $command->getExpectedPreviewToken());
+            $plan = $this->validator->getTransferPlan(
+                $this->repository->getRelatedData($command->getSourceCustomerId()),
+                $this->repository->getRelatedData($command->getTargetCustomerId()),
+            );
+            $target = $this->repository->getCustomer($command->getTargetCustomerId());
+            $this->repository->transferNativeData($command->getSourceCustomerId(), $command->getTargetCustomerId(), (string) $target['secure_key'], $plan);
 
-            // Keep the command unavailable until native transfer and source deletion are implemented.
-            throw new CannotMergeCustomerException('Customer merging is not implemented yet.', CannotMergeCustomerException::NOT_IMPLEMENTED);
+            // The hook must be integrated here before source deletion and a successful commit are enabled.
+            throw new CannotMergeCustomerException('Customer merging is not available until the module hook is integrated.', CannotMergeCustomerException::NOT_IMPLEMENTED);
         });
     }
 }

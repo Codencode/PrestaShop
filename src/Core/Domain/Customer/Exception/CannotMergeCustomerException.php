@@ -13,4 +13,6 @@ final class CannotMergeCustomerException extends CustomerException
     public const NOT_IMPLEMENTED = 1;
     public const TRANSACTION_ALREADY_STARTED = 2;
     public const TRANSACTION_REQUIRED = 3;
+    public const SOURCE_HAS_NATIVE_RELATIONS = 4;
+    public const NON_TRANSACTIONAL_TABLE = 5;
 }
