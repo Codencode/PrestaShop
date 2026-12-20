@@ -11,6 +11,7 @@ namespace PrestaShop\PrestaShop\Adapter\Customer\Repository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
+use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CannotMergeCustomerException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerMergeConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
@@ -51,6 +52,29 @@ final class CustomerMergeRepository
         }
 
         return $customer;
+    }
+
+    public function lockCustomers(CustomerId $sourceCustomerId, CustomerId $targetCustomerId): void
+    {
+        if (!$this->connection->isTransactionActive()) {
+            throw new CannotMergeCustomerException('Customer locks require an active transaction.', CannotMergeCustomerException::TRANSACTION_REQUIRED);
+        }
+
+        $customerIds = [$sourceCustomerId->getValue(), $targetCustomerId->getValue()];
+        sort($customerIds, SORT_NUMERIC);
+        foreach (array_unique($customerIds) as $customerId) {
+            $lockedId = $this->connection->createQueryBuilder()
+                ->select('c.id_customer')
+                ->from($this->dbPrefix . 'customer', 'c')
+                ->where('c.id_customer = :customerId')
+                ->setParameter('customerId', $customerId)
+                ->setMaxResults(1)
+                ->forUpdate()
+                ->executeQuery()->fetchOne();
+            if (false === $lockedId) {
+                throw new CustomerNotFoundException(sprintf('Customer #%d was not found.', $customerId));
+            }
+        }
     }
 
     public function getShop(int $shopId): array

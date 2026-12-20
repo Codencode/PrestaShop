@@ -14,7 +14,7 @@ Attenersi agli standard, alle direttive e ai pattern esistenti di PrestaShop in 
 
 Non utilizzare SQLite, nemmeno in memoria, per i test di questa funzionalità. Usare l'infrastruttura di test PrestaShop esistente e MySQL/MariaDB per le verifiche che richiedono un database. Non sostituire l'ambiente del progetto con dipendenze di altri checkout.
 
-I test inizialmente predisposti con SQLite sono stati adeguati a KernelTestCase e alla connessione MySQL/MariaDB del progetto; l'esecuzione resta da effettuare prima di considerare completato lo step 3. Gli esiti SQLite storici restano documentati come tali e non attestano la conformità alla nuova direttiva. L'esecuzione dei test resta affidata all'utente, come concordato.
+I test inizialmente predisposti con SQLite sono stati adeguati a KernelTestCase e alla connessione MySQL/MariaDB del progetto; l'utente ha verificato lo step 3 con 61 test e 2015 asserzioni. Gli esiti SQLite storici restano documentati come tali e non attestano la conformità alla nuova direttiva. L'esecuzione dei nuovi test resta affidata all'utente, come concordato.
 
 Le astrazioni aggiuntive dei documenti precedenti sono proposte da valutare, non requisiti già approvati. Le decisioni D01–D07 sono concordate: lo step 1 è completato sul piano funzionale. D04 blocca conflitti con valori diversi e deduplica soltanto collisioni identiche; D07 usa il logger nativo senza nuove tabelle.
 

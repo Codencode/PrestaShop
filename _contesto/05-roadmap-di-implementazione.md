@@ -6,7 +6,7 @@
 
 Direttiva trasversale concordata: [implementazione semplice e conforme ai pattern PrestaShop](07-principi-di-semplicita-e-conformita.md). I sottostep non impongono un componente distinto per ogni attività; le astrazioni aggiuntive vanno motivate.
 
-Seguire gli standard PrestaShop anche per infrastruttura e test: nessun utilizzo di SQLite; usare MySQL/MariaDB quando serve un database. Avvisare preventivamente l'utente prima di introdurre strumenti, dipendenze o approcci diversi da quelli esistenti nel progetto. I test già predisposti sono stati adeguati a KernelTestCase e alla connessione MySQL/MariaDB del progetto; l'esecuzione 3.7 resta affidata all'utente.
+Seguire gli standard PrestaShop anche per infrastruttura e test: nessun utilizzo di SQLite; usare MySQL/MariaDB quando serve un database. Avvisare preventivamente l'utente prima di introdurre strumenti, dipendenze o approcci diversi da quelli esistenti nel progetto. I test sono stati adeguati a KernelTestCase e alla connessione MySQL/MariaDB del progetto; l'utente ha verificato lo step 3 con 61 test e 2015 asserzioni. Le esecuzioni dei nuovi test restano affidate all'utente.
 
 Unico punto di accesso: pulsante nella scheda cliente. La procedura comprende selezione della destinazione, anteprima, conferme obbligatorie e accorpamento, inclusa l'integrazione con `actionMergeCustomers`.
 
@@ -42,22 +42,22 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
   **Completamento:** un modulo può implementare il contratto senza interpretazioni ambigue; garanzie e limiti sono espliciti.
 
-- [ ] **3. Implementare anteprima, validazioni e rilevamento delle tabelle**
+- [x] **3. Implementare anteprima, validazioni e rilevamento delle tabelle**
   - [x] 3.1 Introdurre query, DTO, handler, validatore e repository coerenti con CQRS e con le convenzioni del branch.
   - [x] 3.2 Applicare controlli su identità, stato account e vincolo multistore concordato; rilevare relazioni fuori shop di entrambi i clienti e condividere le regole con la futura esecuzione.
   - [x] 3.3 Calcolare conteggi e conflitti delle categorie native e delle relazioni indirette, senza mostrare contenuti o elenco completo dei record.
   - [x] 3.4 Rilevare le tabelle con `id_customer`, escludendo dal rapporto residuo quelle già gestite nativamente; nessuna scrittura automatica sulle tabelle sconosciute.
   - [x] 3.5 Fornire due elenchi separati: tabelle esterne residue con `id_customer` e moduli agganciati a `actionMergeCustomers` nel negozio corrente. Nessun contenuto modulare, attribuzione automatica tabella/modulo o certificazione della copertura.
   - [x] 3.6 Definire e implementare il controllo di validità dell'anteprima e delle modifiche intervenute prima dell'esecuzione.
-  - [ ] 3.7 Far eseguire all'utente i test predisposti per verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda un'anteprima ai moduli. Adeguamento a KernelTestCase e MySQL/MariaDB completato nel codice, senza SQLite; esecuzione ancora da effettuare.
+  - [x] 3.7 Far eseguire all'utente i test predisposti per verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda un'anteprima ai moduli. Esecuzione del 20 dicembre 2026 con KernelTestCase e MySQL/MariaDB: 61 test superati e 2015 asserzioni su PHP 8.5.10/PHPUnit 10.5.63. Deprecazioni da classificare; nessun errore o fallimento dei test segnalato.
 
   **Completamento:** anteprima affidabile e senza effetti collaterali, utilizzabile dal futuro flusso Back Office.
 
-  Primo blocco 3.1–3.3 implementato e verificato storicamente con 47 test e 188 asserzioni su PHP 8.1/SQLite: [documento 09](09-stato-primo-blocco-anteprima.md). Secondo blocco 3.4–3.6 implementato con test aggiuntivi predisposti: [documento 10](10-stato-secondo-blocco-anteprima.md). I nuovi test non sono stati eseguiti: lo step 3 resta aperto in attesa della verifica dell'utente. Nessun trasferimento, cancellazione o interfaccia Back Office implementati.
+  Primo blocco 3.1–3.3 verificato storicamente con 47 test e 188 asserzioni su PHP 8.1/SQLite: [documento 09](09-stato-primo-blocco-anteprima.md). L'intero test d'integrazione dell'anteprima è stato successivamente verificato dall'utente su MySQL/MariaDB con 61 test e 2015 asserzioni: [documento 10](10-stato-secondo-blocco-anteprima.md). Step 3 concluso; le deprecazioni restano da classificare. Nessun trasferimento, cancellazione o interfaccia Back Office implementati.
 
 - [ ] **4. Implementare trasferimento nativo e transazione**
-  - [ ] 4.1 Introdurre comando, handler e servizi di accorpamento con connessione condivisa e rivalidazione del piano, compresi uguaglianza di `id_shop`, condivisione clienti disattivata e assenza di relazioni fuori shop.
-  - [ ] 4.2 Implementare rivalidazione finale ed eventuali lock interni all'accorpamento; non estendere il coordinamento a checkout, pagamenti o callback.
+  - [x] 4.1 Introdurre comando, handler e servizi di accorpamento con connessione condivisa e rivalidazione del piano, compresi uguaglianza di `id_shop`, condivisione clienti disattivata e assenza di relazioni fuori shop.
+  - [x] 4.2 Implementare rivalidazione finale ed eventuali lock interni all'accorpamento; non estendere il coordinamento a checkout, pagamenti o callback.
   - [ ] 4.3 Trasferire integralmente indirizzi, ordini, resi, note di credito, carrelli, conversazioni, messaggi e collegamenti statistici, preservando ID e contenuti e aggiornando soltanto `id_customer` e i riferimenti tecnici necessari, comprese le chiavi secondo D05.
   - [ ] 4.4 Gestire gruppi, regole personali, prezzi specifici, B2B ed extra properties secondo le politiche approvate.
   - [ ] 4.5 Eliminare fisicamente cliente sorgente e sessioni solo dopo il trasferimento e i controlli finali; non riutilizzare indiscriminatamente la cancellazione cliente ordinaria.
@@ -66,6 +66,8 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [ ] 4.8 Verificare integrità, conservazione dei dati destinazione, conflitti, rollback e idempotenza del trasferimento nativo.
 
   **Completamento:** trasferimento nativo verificato, con gestione atomica delle scritture sulla connessione prevista e senza esposizione prematura dal Back Office.
+
+  Blocco 4.1–4.2 verificato dall'utente: 5 test unitari con 12 asserzioni e 84 test d'integrazione con 2751 asserzioni, tutti superati. Sono presenti comando e handler CQRS, transazione DBAL autonoma, lock sui due clienti in ordine di ID e rivalidazione condivisa dell'anteprima. Il comando termina esplicitamente con `NOT_IMPLEMENTED` finché manca il trasferimento, senza segnalare un falso successo. Lo step 4 resta aperto per 4.3–4.8; deprecazioni ancora da classificare. Dettagli nel [documento 11](11-stato-primo-blocco-esecuzione.md).
 
 - [ ] **5. Integrare hook e flusso nella scheda cliente**
   - [ ] 5.1 Registrare `actionMergeCustomers` per nuove installazioni e aggiornamenti, quindi collegarlo al punto transazionale definito.
@@ -106,3 +108,4 @@ Ordine previsto: 1 → 2 → 3 → 4 → 5 → 6. I primi due step sono di defin
 - [08 - Verifica delle chiavi di carrelli e ordini](08-verifica-chiavi-carrelli-e-ordini.md)
 - [09 - Stato del primo blocco dell'anteprima](09-stato-primo-blocco-anteprima.md)
 - [10 - Stato del secondo blocco dell'anteprima](10-stato-secondo-blocco-anteprima.md)
+- [11 - Stato del primo blocco di esecuzione](11-stato-primo-blocco-esecuzione.md)

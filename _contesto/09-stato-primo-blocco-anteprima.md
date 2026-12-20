@@ -39,7 +39,7 @@ Con le dipendenze installate e il consueto ambiente di test PrestaShop, i file r
 
 ## Ancora da fare
 
-- Secondo blocco 3.4–3.6 ora implementato: diagnostica delle tabelle esterne, moduli agganciati e validità/rivalidazione del piano. I test del blocco completo sono predisposti ma devono essere eseguiti dall'utente: vedere documento 10.
+- Secondo blocco 3.4–3.6 implementato: diagnostica delle tabelle esterne, moduli agganciati e validità/rivalidazione del piano. Successiva verifica dell'utente su MySQL/MariaDB: 61 test e 2015 asserzioni; step 3 concluso. Vedere documento 10 per esito e deprecazioni residue.
 - Controlli di accesso del dipendente, selettore e interfaccia Back Office nello step 5.
 - Comando di trasferimento, aggiornamento delle chiavi, eliminazione sorgente/sessioni, logging e invocazione di `actionMergeCustomers` negli step previsti.
 

@@ -2,7 +2,7 @@
 
 # Stato del secondo blocco dell'anteprima: 3.4–3.7
 
-> Direttiva concordata: non usare SQLite. I test sono stati adeguati a KernelTestCase e a MySQL/MariaDB tramite la connessione del progetto; non sono ancora stati eseguiti. Vedere il documento 07 per l'obbligo di conformità e di comunicazione preventiva prima di introdurre strumenti o approcci diversi dal progetto.
+> Direttiva concordata: non usare SQLite. I test sono stati adeguati a KernelTestCase e a MySQL/MariaDB tramite la connessione del progetto; l'esecuzione dell'utente è riportata in fondo. Vedere il documento 07 per l'obbligo di conformità e di comunicazione preventiva prima di introdurre strumenti o approcci diversi dal progetto.
 
 ## Implementato
 
@@ -12,7 +12,7 @@
 - Elenco dei moduli registrati a `actionMergeCustomers` nel negozio corrente, con nome tecnico, posizione, attivazione globale e presenza in `module_shop`. Non vengono istanziati i moduli per ottenerne il nome commerciale e non viene invocato il hook. Registrazione, attivazione e copertura dei dati sono concetti distinti: l'elenco non certifica la compatibilità.
 - DTO `CustomerMergePreview` esteso con `getAdditionalTables()`, `getHookModules()` e `getValidationToken()`.
 
-I sottostep 3.4–3.6 sono implementati; la verifica esecutiva 3.7 resta aperta. Non sono state introdotte interfacce Back Office, route, trasferimenti o cancellazioni.
+I sottostep 3.4–3.6 sono implementati e la verifica esecutiva 3.7 è stata completata dall'utente. Non sono state introdotte interfacce Back Office, route, trasferimenti o cancellazioni.
 
 ## Validità del piano
 
@@ -24,7 +24,7 @@ Il riferimento di validità è una rappresentazione compatta dello stato osserva
 
 **Limiti:** questo riferimento non è una conferma, un'autorizzazione, un token CSRF o una certificazione dei dati dei moduli. Non controlla ogni contenuto delle entità e non garantisce assenza di scritture concorrenti. Non introduce una scadenza temporale arbitraria: verifica lo stato osservabile, non il tempo trascorso. Modifiche al contenuto di righe modulari a conteggio invariato non sono certificate né rilevate da questo controllo.
 
-Nello step 5 il riferimento atteso dovrà essere conservato dal server, associato alla corretta coppia cliente/dipendente/shop; non basta accettare dal browser un nuovo valore come se fosse quello già confermato. Nello step 4 la rivalidazione andrà collegata al percorso transazionale prima delle scritture. Questa integrazione non è ancora implementata e resta valido il rischio concorrente accettato in D06.
+Nello step 5 il riferimento atteso dovrà essere conservato dal server, associato alla corretta coppia cliente/dipendente/shop; non basta accettare dal browser un nuovo valore come se fosse quello già confermato. La struttura transazionale con rivalidazione è stata successivamente predisposta nel blocco 4.1–4.2 (documento 11); i trasferimenti non sono ancora implementati. Resta valido il rischio concorrente accettato in D06.
 
 ## Componenti
 
@@ -37,7 +37,7 @@ Nello step 5 il riferimento atteso dovrà essere conservato dal server, associat
 
 La scansione richiede accesso ai metadati e ai conteggi delle tabelle interessate. Non garantisce di scoprire relazioni indirette, riferimenti chiamati diversamente o dati in altri database/sistemi. Le colonne aggiunte da moduli a una tabella nativa già esclusa non costituiscono una tabella residua: restano responsabilità del modulo. Valutare i tempi della scansione su installazioni con molte tabelle o riferimenti non indicizzati.
 
-## Test predisposti, non eseguiti
+## Test e verifica dell'utente
 
 Esteso `tests/Integration/Adapter/Customer/QueryHandler/GetCustomerMergePreviewHandlerTest.php` con casi per:
 
@@ -55,7 +55,7 @@ L'infrastruttura segue `tests/Integration/Adapter/Customer/Repository/CustomerRe
 
 Le fixture restano schemi ridotti delle relazioni necessarie a questi casi e vengono create con SchemaManager DBAL nello stesso database di test, con prefisso `merge_preview_test_`; una tabella diagnostica usa il nome `merge_preview_foreign_addon` per verificare l'esclusione degli altri prefissi. I test rifiutano di sovrascrivere tabelle già esistenti e rimuovono soltanto quelle effettivamente create dalla singola esecuzione. Sono necessari permessi di creazione, modifica e rimozione delle tabelle di test. Non usare il database di produzione. Questi casi non sostituiscono le verifiche end-to-end con schema e vincoli nativi previste negli step successivi.
 
-**Nessun test, lint, formatter o analisi PHPStan eseguito per questo blocco**, come richiesto dall'utente. Nessun utilizzo delle dipendenze di altri checkout. È stato controllato il diff e il formato dei file modificati; questo non equivale alla verifica esecutiva.
+**Nessun test, lint, formatter o analisi PHPStan eseguito dall'agente per questo blocco**, come richiesto dall'utente. Nessun utilizzo delle dipendenze di altri checkout. La verifica esecutiva è stata effettuata dall'utente, come riportato sotto.
 
 Comandi da eseguire nell'ambiente del progetto con le sue dipendenze e il consueto bootstrap PrestaShop:
 
@@ -64,4 +64,6 @@ php -d date.timezone=UTC ./vendor/bin/phpunit -c tests/Unit/phpunit.xml tests/Un
 php -d date.timezone=UTC ./vendor/bin/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Customer/QueryHandler/GetCustomerMergePreviewHandlerTest.php
 ```
 
-Spuntare 3.7 e chiudere lo step 3 soltanto dopo le verifiche pertinenti dell'utente su MySQL/MariaDB. I precedenti esiti SQLite del documento 09 sono storici e non validano questa versione dei test.
+Il 20 dicembre 2026 l'utente ha eseguito il comando d'integrazione su PHP 8.5.10/PHPUnit 10.5.63 con backend MySQL/MariaDB: **61 test superati, 2015 asserzioni**, durata 1 minuto e 54,752 secondi, memoria 208 MB. Lo step 3 e il sottostep 3.7 sono conclusi. Non è stato fornito un nuovo esito del comando unitario.
+
+L'output segnala 1 deprecazione PHPUnit, 2 deprecazioni dirette, 549 indirette e 6 di altro tipo. L'origine non è ancora stata classificata: non attribuirle al nuovo codice o alle dipendenze senza il dettaglio. Restano da verificare nella revisione finale; non risultano errori o fallimenti dei test. I precedenti esiti SQLite del documento 09 sono storici e non validano questa versione dei test.

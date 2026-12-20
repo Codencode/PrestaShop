@@ -10,18 +10,24 @@ namespace Tests\Integration\Adapter\Customer\QueryHandler;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Logging\DebugStack;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PrestaShop\PrestaShop\Adapter\Customer\CommandHandler\MergeCustomersHandler;
 use PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider;
 use PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler;
 use PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerMergeRepository;
 use PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator;
+use PrestaShop\PrestaShop\Core\Domain\Customer\Command\MergeCustomersCommand;
+use PrestaShop\PrestaShop\Core\Domain\Customer\CommandHandler\MergeCustomersHandlerInterface;
+use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CannotMergeCustomerException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerMergeConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Query\GetCustomerMergePreview;
 use PrestaShop\PrestaShop\Core\Domain\Customer\QueryResult\CustomerMergePreview;
+use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 use PrestaShopBundle\DependencyInjection\Compiler\CommandAndQueryRegisterPass;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -33,7 +39,9 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
 {
     private Connection $connection;
     private GetCustomerMergePreviewHandler $handler;
+    private MergeCustomersHandler $mergeHandler;
     private CustomerMergePreviewProvider $previewProvider;
+    private CustomerMergeRepository $repository;
 
     /** @var list<string> */
     private array $createdTables = [];
@@ -63,11 +71,11 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
             ]);
         }
 
-        $this->previewProvider = new CustomerMergePreviewProvider(
-            new CustomerMergeRepository($this->connection, 'merge_preview_test_'),
-            new CustomerMergeValidator(),
-        );
+        $this->repository = new CustomerMergeRepository($this->connection, 'merge_preview_test_');
+        $validator = new CustomerMergeValidator();
+        $this->previewProvider = new CustomerMergePreviewProvider($this->repository, $validator);
         $this->handler = new GetCustomerMergePreviewHandler($this->previewProvider);
+        $this->mergeHandler = new MergeCustomersHandler($this->connection, $this->repository, $this->previewProvider, $validator);
     }
 
     protected function tearDown(): void
@@ -189,7 +197,7 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         $loader = new YamlFileLoader($container, new FileLocator(dirname(__DIR__, 5) . '/src/PrestaShopBundle/Resources/config/services/adapter'));
         $loader->load('customer.yml');
         foreach (array_keys($container->getDefinitions()) as $id) {
-            if (!in_array($id, ['service_container', CustomerMergeRepository::class, CustomerMergeValidator::class, CustomerMergePreviewProvider::class, GetCustomerMergePreviewHandler::class], true)) {
+            if (!in_array($id, ['service_container', CustomerMergeRepository::class, CustomerMergeValidator::class, CustomerMergePreviewProvider::class, GetCustomerMergePreviewHandler::class, MergeCustomersHandler::class], true)) {
                 $container->removeDefinition($id);
             }
         }
@@ -205,6 +213,12 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         $handler = $container->get(GetCustomerMergePreviewHandler::class);
         self::assertInstanceOf(GetCustomerMergePreviewHandler::class, $handler);
         self::assertTrue($handler->handle(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)))->canMerge());
+        $commandTags = $container->getDefinition(MergeCustomersHandler::class)->getTag('messenger.message_handler');
+        self::assertSame(MergeCustomersCommand::class, $commandTags[0]['handles']);
+        self::assertSame($container->get(MergeCustomersHandler::class), $container->get(MergeCustomersHandlerInterface::class));
+        $this->expectException(CannotMergeCustomerException::class);
+        $this->expectExceptionCode(CannotMergeCustomerException::NOT_IMPLEMENTED);
+        $container->get(MergeCustomersHandlerInterface::class)->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $this->preview()->getValidationToken()));
     }
 
     public function testWrongCurrentShop(): void
@@ -618,6 +632,208 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)), $token);
     }
 
+    #[DataProvider('accountTypes')]
+    public function testMergeCommandRevalidatesWithoutReportingSuccess(bool $sourceGuest, bool $targetGuest): void
+    {
+        $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $sourceGuest], ['id_customer' => 10]);
+        $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $targetGuest], ['id_customer' => 20]);
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
+        $this->insert('customer_session', ['id_customer_session' => 1, 'id_customer' => 10]);
+        $token = $this->preview()->getValidationToken();
+
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $token));
+            self::fail('An incomplete merge command must not report success.');
+        } catch (CannotMergeCustomerException $exception) {
+            self::assertSame(CannotMergeCustomerException::NOT_IMPLEMENTED, $exception->getCode());
+        }
+
+        self::assertFalse($this->connection->isTransactionActive());
+        self::assertSame($token, $this->preview()->getValidationToken());
+        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer'));
+        self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_address WHERE id_address = 1'));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer_session'));
+    }
+
+    #[DataProvider('invalidSelections')]
+    public function testMergeRejectsInvalidSelections(int $sourceId, int $targetId, string $scope, int $expectedCode): void
+    {
+        $constraint = match ($scope) {
+            'group' => ShopConstraint::shopGroup(1),
+            'all' => ShopConstraint::allShops(),
+            default => ShopConstraint::shop(1),
+        };
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode($expectedCode);
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand($sourceId, $targetId, $constraint, 'unused'));
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+        }
+    }
+
+    public function testMergeRejectsAStalePreviewAndEndsItsTransaction(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode(CustomerMergeConstraintException::STALE_PREVIEW);
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $token));
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+            self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_address WHERE id_address = 1'));
+        }
+    }
+
+    public function testMergeRejectsABlockedPreviewAndEndsItsTransaction(): void
+    {
+        $this->insert('cart', ['id_cart' => 1, 'id_customer' => 10, 'id_shop' => 2]);
+        $token = $this->preview()->getValidationToken();
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode(CustomerMergeConstraintException::BLOCKED_PREVIEW);
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $token));
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+        }
+    }
+
+    public function testMergeRequiresAPreviousPreview(): void
+    {
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode(CustomerMergeConstraintException::STALE_PREVIEW);
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), ''));
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+        }
+    }
+
+    #[DataProvider('invalidCustomerStates')]
+    public function testMergeRechecksCustomerState(int $customerId, array $changes, int $expectedCode): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->connection->update('merge_preview_test_customer', $changes, ['id_customer' => $customerId]);
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode($expectedCode);
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $token));
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+        }
+    }
+
+    public function testMergeRechecksCustomerSharing(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->connection->update('merge_preview_test_shop_group', ['share_customer' => 1], ['id_shop_group' => 1]);
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode(CustomerMergeConstraintException::SHARED_CUSTOMERS);
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $token));
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+        }
+    }
+
+    public function testMergeDoesNotTakeOverAnExistingTransaction(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->connection->beginTransaction();
+        try {
+            $this->connection->update('merge_preview_test_customer', ['active' => 0], ['id_customer' => 10]);
+            try {
+                $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $token));
+                self::fail('A merge must not run inside another transaction.');
+            } catch (CannotMergeCustomerException $exception) {
+                self::assertSame(CannotMergeCustomerException::TRANSACTION_ALREADY_STARTED, $exception->getCode());
+            }
+            self::assertSame(1, $this->connection->getTransactionNestingLevel());
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT active FROM merge_preview_test_customer WHERE id_customer = 10'));
+        } finally {
+            $this->connection->rollBack();
+        }
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT active FROM merge_preview_test_customer WHERE id_customer = 10'));
+    }
+
+    public function testMergeRollsBackWhenTheSecondCustomerDisappears(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->connection->delete('merge_preview_test_customer', ['id_customer' => 20]);
+        $this->expectException(CustomerNotFoundException::class);
+        try {
+            $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $token));
+        } finally {
+            self::assertFalse($this->connection->isTransactionActive());
+        }
+    }
+
+    public function testMergeLocksCustomersInIdOrderBeforeRevalidation(): void
+    {
+        $token = $this->previewProvider->getPreview(new GetCustomerMergePreview(20, 10, ShopConstraint::shop(1)))->getValidationToken();
+        $queries = new DebugStack();
+        $this->connection->getConfiguration()->setSQLLogger($queries);
+        try {
+            try {
+                $this->mergeHandler->handle(new MergeCustomersCommand(20, 10, ShopConstraint::shop(1), $token));
+                self::fail('An incomplete merge command must not report success.');
+            } catch (CannotMergeCustomerException $exception) {
+                self::assertSame(CannotMergeCustomerException::NOT_IMPLEMENTED, $exception->getCode());
+            }
+        } finally {
+            $this->connection->getConfiguration()->setSQLLogger(null);
+        }
+
+        $selects = array_values(array_filter($queries->queries, static fn (array $query): bool => str_starts_with($query['sql'], 'SELECT')));
+        self::assertGreaterThan(2, count($selects));
+        self::assertStringContainsString('FOR UPDATE', $selects[0]['sql']);
+        self::assertStringContainsString('FOR UPDATE', $selects[1]['sql']);
+        self::assertSame([10], array_values($selects[0]['params']));
+        self::assertSame([20], array_values($selects[1]['params']));
+        self::assertStringNotContainsString('FOR UPDATE', $selects[2]['sql']);
+        self::assertFalse($this->connection->isTransactionActive());
+    }
+
+    public function testCustomerLocksRequireATransaction(): void
+    {
+        $this->expectException(CannotMergeCustomerException::class);
+        $this->expectExceptionCode(CannotMergeCustomerException::TRANSACTION_REQUIRED);
+        $this->repository->lockCustomers(new CustomerId(10), new CustomerId(20));
+    }
+
+    public function testCustomerLocksExcludeAnotherConnectionAndAreReleasedOnRollback(): void
+    {
+        $this->insert('customer', ['id_customer' => 30, 'id_shop' => 1, 'id_shop_group' => 1]);
+        $otherConnection = DriverManager::getConnection($this->connection->getParams());
+        try {
+            $otherConnection->executeStatement('SET SESSION innodb_lock_wait_timeout = 1');
+            $this->connection->beginTransaction();
+            try {
+                $this->repository->lockCustomers(new CustomerId(20), new CustomerId(10));
+                self::assertSame(1, $otherConnection->update('merge_preview_test_customer', ['active' => 1], ['id_customer' => 30]));
+                foreach ([10, 20] as $customerId) {
+                    $otherConnection->beginTransaction();
+                    try {
+                        $otherConnection->update('merge_preview_test_customer', ['active' => 0], ['id_customer' => $customerId]);
+                        self::fail('Both customers must be locked by the merge transaction.');
+                    } catch (LockWaitTimeoutException) {
+                        self::assertTrue($this->connection->isTransactionActive());
+                    } finally {
+                        $otherConnection->rollBack();
+                    }
+                }
+            } finally {
+                $this->connection->rollBack();
+            }
+            foreach ([10, 20] as $customerId) {
+                self::assertSame(1, $otherConnection->update('merge_preview_test_customer', ['active' => 0], ['id_customer' => $customerId]));
+            }
+        } finally {
+            $otherConnection->close();
+        }
+    }
+
     private function preview(): CustomerMergePreview
     {
         return $this->handler->handle(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)));
@@ -677,9 +893,13 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         $schema = new Schema();
         foreach ($tables as $tableName => $columns) {
             $table = $schema->createTable('merge_preview_test_' . $tableName);
+            $table->addOption('engine', 'InnoDB');
             foreach ($columns as $column) {
                 $integer = str_starts_with($column, 'id_') || in_array($column, ['active', 'deleted', 'share_customer', 'share_order', 'is_guest', 'is_default', 'from_quantity', 'position', 'reduction_tax'], true);
                 $table->addColumn($column, $integer ? 'integer' : 'string', ['default' => 'module_name' === $column ? null : ($integer ? 0 : ''), 'notnull' => 'module_name' !== $column]);
+            }
+            if ('customer' === $tableName) {
+                $table->setPrimaryKey(['id_customer']);
             }
         }
         $schemaManager = $this->connection->createSchemaManager();
