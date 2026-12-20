@@ -2,6 +2,8 @@
 
 # Stato del secondo blocco dell'anteprima: 3.4–3.7
 
+> Direttiva concordata: non usare SQLite. I test sono stati adeguati a KernelTestCase e a MySQL/MariaDB tramite la connessione del progetto; non sono ancora stati eseguiti. Vedere il documento 07 per l'obbligo di conformità e di comunicazione preventiva prima di introdurre strumenti o approcci diversi dal progetto.
+
 ## Implementato
 
 - Scansione delle tabelle del database corrente tramite SchemaManager DBAL, limitata al prefisso dell'installazione e alla presenza del campo `id_customer`.
@@ -47,15 +49,19 @@ Esteso `tests/Integration/Adapter/Customer/QueryHandler/GetCustomerMergePreviewH
 - rifiuto dopo cambiamenti di identità, relazioni destinazione, prezzi, chiavi, conteggi diagnostici, attivazione moduli o direzione sorgente/destinazione;
 - rifiuto di riferimenti mancanti e piani già bloccati, con evidenza del limite sui contenuti modulari non monitorati.
 
-Aggiornato il test dei servizi per includere il provider. Il test di sola lettura abilita `PRAGMA query_only` sul database SQLite temporaneo e considera le letture dei metadati necessarie alla diagnostica.
+Aggiornato il test dei servizi per includere il provider. Il test di sola lettura usa `SET TRANSACTION READ ONLY` e rollback sulla connessione MySQL/MariaDB dedicata e verifica che le query dell'anteprima siano letture, incluse quelle dei metadati.
+
+L'infrastruttura segue `tests/Integration/Adapter/Customer/Repository/CustomerRepositoryTest.php` per KernelTestCase e `tests/Integration/Adapter/Order/OrderCreationLockTest.php` per una connessione dedicata ottenuta dai parametri di `doctrine.dbal.default_connection`. Nessuna nuova dipendenza o configurazione di connessione. È richiesto il consueto ambiente di test PrestaShop inizializzato con MySQL/MariaDB; un backend diverso produce un errore, senza saltare silenziosamente la verifica.
+
+Le fixture restano schemi ridotti delle relazioni necessarie a questi casi e vengono create con SchemaManager DBAL nello stesso database di test, con prefisso `merge_preview_test_`; una tabella diagnostica usa il nome `merge_preview_foreign_addon` per verificare l'esclusione degli altri prefissi. I test rifiutano di sovrascrivere tabelle già esistenti e rimuovono soltanto quelle effettivamente create dalla singola esecuzione. Sono necessari permessi di creazione, modifica e rimozione delle tabelle di test. Non usare il database di produzione. Questi casi non sostituiscono le verifiche end-to-end con schema e vincoli nativi previste negli step successivi.
 
 **Nessun test, lint, formatter o analisi PHPStan eseguito per questo blocco**, come richiesto dall'utente. Nessun utilizzo delle dipendenze di altri checkout. È stato controllato il diff e il formato dei file modificati; questo non equivale alla verifica esecutiva.
 
 Comandi da eseguire nell'ambiente del progetto con le sue dipendenze e il consueto bootstrap PrestaShop:
 
 ```shell
-php vendor/phpunit/phpunit/phpunit -c tests/Unit/phpunit.xml tests/Unit/Core/Domain/Customer/Query/GetCustomerMergePreviewTest.php
-php vendor/phpunit/phpunit/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Customer/QueryHandler/GetCustomerMergePreviewHandlerTest.php
+php -d date.timezone=UTC ./vendor/bin/phpunit -c tests/Unit/phpunit.xml tests/Unit/Core/Domain/Customer/Query/GetCustomerMergePreviewTest.php
+php -d date.timezone=UTC ./vendor/bin/phpunit -c tests/Integration/phpunit.xml tests/Integration/Adapter/Customer/QueryHandler/GetCustomerMergePreviewHandlerTest.php
 ```
 
-Il test isolato usa `pdo_sqlite`; senza il driver viene saltato. Rimane necessaria anche la verifica nell'ambiente MySQL/MariaDB previsto dal progetto. Spuntare 3.7 e chiudere lo step 3 soltanto dopo le verifiche pertinenti dell'utente.
+Spuntare 3.7 e chiudere lo step 3 soltanto dopo le verifiche pertinenti dell'utente su MySQL/MariaDB. I precedenti esiti SQLite del documento 09 sono storici e non validano questa versione dei test.

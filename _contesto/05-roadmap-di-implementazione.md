@@ -6,6 +6,8 @@
 
 Direttiva trasversale concordata: [implementazione semplice e conforme ai pattern PrestaShop](07-principi-di-semplicita-e-conformita.md). I sottostep non impongono un componente distinto per ogni attività; le astrazioni aggiuntive vanno motivate.
 
+Seguire gli standard PrestaShop anche per infrastruttura e test: nessun utilizzo di SQLite; usare MySQL/MariaDB quando serve un database. Avvisare preventivamente l'utente prima di introdurre strumenti, dipendenze o approcci diversi da quelli esistenti nel progetto. I test già predisposti sono stati adeguati a KernelTestCase e alla connessione MySQL/MariaDB del progetto; l'esecuzione 3.7 resta affidata all'utente.
+
 Unico punto di accesso: pulsante nella scheda cliente. La procedura comprende selezione della destinazione, anteprima, conferme obbligatorie e accorpamento, inclusa l'integrazione con `actionMergeCustomers`.
 
 Vincolo multistore già concordato: stesso `id_shop` per entrambi i clienti, contesto negozio singolo corrispondente, condivisione clienti disattivata nel gruppo e nessuna relazione fuori shop. I clienti condivisi sono esclusi anche quando gli ordini sono separati. Le verifiche vanno ripetute nell'anteprima e all'esecuzione.
@@ -47,7 +49,7 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [x] 3.4 Rilevare le tabelle con `id_customer`, escludendo dal rapporto residuo quelle già gestite nativamente; nessuna scrittura automatica sulle tabelle sconosciute.
   - [x] 3.5 Fornire due elenchi separati: tabelle esterne residue con `id_customer` e moduli agganciati a `actionMergeCustomers` nel negozio corrente. Nessun contenuto modulare, attribuzione automatica tabella/modulo o certificazione della copertura.
   - [x] 3.6 Definire e implementare il controllo di validità dell'anteprima e delle modifiche intervenute prima dell'esecuzione.
-  - [ ] 3.7 Eseguire i test predisposti per verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda un'anteprima ai moduli. Test preparati; esecuzione lasciata all'utente come richiesto.
+  - [ ] 3.7 Far eseguire all'utente i test predisposti per verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda un'anteprima ai moduli. Adeguamento a KernelTestCase e MySQL/MariaDB completato nel codice, senza SQLite; esecuzione ancora da effettuare.
 
   **Completamento:** anteprima affidabile e senza effetti collaterali, utilizzabile dal futuro flusso Back Office.
 

@@ -11,10 +11,9 @@ namespace Tests\Integration\Adapter\Customer\QueryHandler;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Logging\DebugStack;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
-use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider;
 use PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler;
 use PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerMergeRepository;
@@ -25,23 +24,28 @@ use PrestaShop\PrestaShop\Core\Domain\Customer\Query\GetCustomerMergePreview;
 use PrestaShop\PrestaShop\Core\Domain\Customer\QueryResult\CustomerMergePreview;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 use PrestaShopBundle\DependencyInjection\Compiler\CommandAndQueryRegisterPass;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 
-final class GetCustomerMergePreviewHandlerTest extends TestCase
+final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
 {
     private Connection $connection;
     private GetCustomerMergePreviewHandler $handler;
     private CustomerMergePreviewProvider $previewProvider;
 
+    /** @var list<string> */
+    private array $createdTables = [];
+
     protected function setUp(): void
     {
-        if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
-            self::markTestSkipped('This isolated repository test requires pdo_sqlite.');
-        }
-
-        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        parent::setUp();
+        self::bootKernel();
+        /** @var Connection $projectConnection */
+        $projectConnection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $this->connection = DriverManager::getConnection($projectConnection->getParams());
+        self::assertInstanceOf(AbstractMySQLPlatform::class, $this->connection->getDatabasePlatform(), 'Customer merge integration tests require the project MySQL/MariaDB test database.');
         $this->createSchema();
         $this->insert('shop_group', ['id_shop_group' => 1]);
         $this->insert('shop', ['id_shop' => 1, 'id_shop_group' => 1]);
@@ -60,7 +64,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         }
 
         $this->previewProvider = new CustomerMergePreviewProvider(
-            new CustomerMergeRepository($this->connection, 'test_'),
+            new CustomerMergeRepository($this->connection, 'merge_preview_test_'),
             new CustomerMergeValidator(),
         );
         $this->handler = new GetCustomerMergePreviewHandler($this->previewProvider);
@@ -68,16 +72,26 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (isset($this->connection)) {
-            $this->connection->close();
+        try {
+            if (isset($this->connection)) {
+                try {
+                    foreach (array_reverse($this->createdTables) as $table) {
+                        $this->connection->createSchemaManager()->dropTable($this->connection->quoteIdentifier($table));
+                    }
+                } finally {
+                    $this->connection->close();
+                }
+            }
+        } finally {
+            parent::tearDown();
         }
     }
 
     #[DataProvider('accountTypes')]
     public function testGuestAndRegisteredAccountsWithDifferentEmails(bool $sourceGuest, bool $targetGuest): void
     {
-        $this->connection->update('test_customer', ['is_guest' => (int) $sourceGuest], ['id_customer' => 10]);
-        $this->connection->update('test_customer', ['is_guest' => (int) $targetGuest], ['id_customer' => 20]);
+        $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $sourceGuest], ['id_customer' => 10]);
+        $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $targetGuest], ['id_customer' => 20]);
         $this->insert('customer_group', ['id_customer' => 10, 'id_group' => $sourceGuest ? 2 : 3]);
         $this->insert('customer_group', ['id_customer' => 20, 'id_group' => $targetGuest ? 2 : 3]);
         $preview = $this->preview();
@@ -101,8 +115,8 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
 
     public function testSameEmailAndInactiveTargetAreAllowed(): void
     {
-        $this->connection->update('test_customer', ['email' => 'same@example.test', 'active' => 0], ['id_customer' => 20]);
-        $this->connection->update('test_customer', ['email' => 'same@example.test'], ['id_customer' => 10]);
+        $this->connection->update('merge_preview_test_customer', ['email' => 'same@example.test', 'active' => 0], ['id_customer' => 20]);
+        $this->connection->update('merge_preview_test_customer', ['email' => 'same@example.test'], ['id_customer' => 10]);
 
         self::assertTrue($this->preview()->canMerge());
         self::assertFalse($this->preview()->getTargetCustomer()['active']);
@@ -132,7 +146,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
     #[DataProvider('invalidCustomerStates')]
     public function testInvalidCustomerState(int $customerId, array $changes, int $expectedCode): void
     {
-        $this->connection->update('test_customer', $changes, ['id_customer' => $customerId]);
+        $this->connection->update('merge_preview_test_customer', $changes, ['id_customer' => $customerId]);
         $this->expectException(CustomerMergeConstraintException::class);
         $this->expectExceptionCode($expectedCode);
 
@@ -180,7 +194,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
             }
         }
 
-        $container->setParameter('database_prefix', 'test_');
+        $container->setParameter('database_prefix', 'merge_preview_test_');
         $container->register('doctrine.dbal.default_connection', Connection::class)->setSynthetic(true)->setPublic(true);
         (new CommandAndQueryRegisterPass())->process($container);
         $container->compile();
@@ -202,7 +216,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
 
     public function testSharedCustomersAreRejectedEvenWithUnsharedOrdersAndNoOrders(): void
     {
-        $this->connection->update('test_shop_group', ['share_customer' => 1, 'share_order' => 0], ['id_shop_group' => 1]);
+        $this->connection->update('merge_preview_test_shop_group', ['share_customer' => 1, 'share_order' => 0], ['id_shop_group' => 1]);
         $this->expectException(CustomerMergeConstraintException::class);
         $this->expectExceptionCode(CustomerMergeConstraintException::SHARED_CUSTOMERS);
 
@@ -222,13 +236,14 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         $this->insert('address', ['id_address' => 2, 'id_customer' => 20]);
 
         $queries = new DebugStack();
-        $this->connection->executeStatement('PRAGMA query_only = ON');
+        $this->connection->executeStatement('SET TRANSACTION READ ONLY');
+        $this->connection->beginTransaction();
         $this->connection->getConfiguration()->setSQLLogger($queries);
         try {
             $preview = $this->preview();
         } finally {
             $this->connection->getConfiguration()->setSQLLogger(null);
-            $this->connection->executeStatement('PRAGMA query_only = OFF');
+            $this->connection->rollBack();
         }
 
         self::assertTrue($preview->canMerge());
@@ -238,10 +253,10 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         self::assertSame(1, $preview->getSessionsToDelete());
         self::assertArrayNotHasKey('customer_session', $preview->getTransferCounts());
         foreach ($queries->queries as $query) {
-            self::assertMatchesRegularExpression('/\A(?:SELECT\b|PRAGMA\s+(?:table_info|table_xinfo|index_list|index_info|index_xinfo|foreign_key_list)\b)/i', $query['sql']);
+            self::assertMatchesRegularExpression('/\A\s*(?:SELECT\b|SHOW\b|DESCRIBE\b)/i', $query['sql']);
         }
-        self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM test_cart WHERE id_cart = 1'));
-        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM test_customer'));
+        self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_cart WHERE id_cart = 1'));
+        self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer'));
     }
 
     #[DataProvider('outsideShopRelations')]
@@ -322,7 +337,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         self::assertTrue($this->preview()->canMerge());
         self::assertSame(1, $this->preview()->getDuplicateCounts()['specific_price']);
 
-        $this->connection->update('test_specific_price', ['price' => '13.50'], ['id_specific_price' => 2]);
+        $this->connection->update('merge_preview_test_specific_price', ['price' => '13.50'], ['id_specific_price' => 2]);
         $this->assertConflict($this->preview(), CustomerMergeConstraintException::SPECIFIC_PRICE_CONFLICT, 'specific_price');
     }
 
@@ -344,7 +359,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         self::assertSame(1, $this->preview()->getDuplicateCounts()['customer_b2b']);
         self::assertSame(1, $this->preview()->getDuplicateCounts()['business_entity_customer_b2b']);
 
-        $this->connection->update('test_business_entity_customer_b2b', ['id_role' => 2], ['id_customer_b2b' => 2]);
+        $this->connection->update('merge_preview_test_business_entity_customer_b2b', ['id_role' => 2], ['id_customer_b2b' => 2]);
         $this->assertConflict($this->preview(), CustomerMergeConstraintException::B2B_CONFLICT, 'customer_b2b');
     }
 
@@ -353,7 +368,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         $this->insert('customer_b2b', ['id_customer_b2b' => 1, 'id_customer' => 10, 'status' => 'active']);
         self::assertTrue($this->preview()->canMerge());
 
-        $this->connection->update('test_customer', ['is_guest' => 1], ['id_customer' => 20]);
+        $this->connection->update('merge_preview_test_customer', ['is_guest' => 1], ['id_customer' => 20]);
         $this->assertConflict($this->preview(), CustomerMergeConstraintException::B2B_CONFLICT, 'customer_b2b');
     }
 
@@ -361,7 +376,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
     {
         $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
         $this->insert('extra_property_definition', ['property_name' => 'private', 'module_name' => 'example', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
-        $this->connection->executeStatement('CREATE TABLE test_customer_extra (id_customer INTEGER PRIMARY KEY, core_field VARCHAR(255), example_private VARCHAR(255))');
+        $this->createFixtureTable('merge_preview_test_customer_extra', ['id_customer' => 'integer', 'core_field' => 'string', 'example_private' => 'string'], ['id_customer']);
         $this->insert('customer_extra', ['id_customer' => 10, 'core_field' => 'source', 'example_private' => 'private-source']);
         $this->insert('customer_extra', ['id_customer' => 20, 'core_field' => '', 'example_private' => 'private-target']);
         $preview = $this->preview();
@@ -369,13 +384,13 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         self::assertSame(1, $preview->getTransferCounts()['customer_extra']);
         self::assertStringNotContainsString('private-source', serialize($preview));
 
-        $this->connection->update('test_customer_extra', ['core_field' => null], ['id_customer' => 20]);
+        $this->connection->update('merge_preview_test_customer_extra', ['core_field' => null], ['id_customer' => 20]);
         $this->assertConflict($this->preview(), CustomerMergeConstraintException::EXTRA_PROPERTY_CONFLICT, 'customer_extra');
 
-        $this->connection->update('test_customer_extra', ['core_field' => 'source'], ['id_customer' => 20]);
+        $this->connection->update('merge_preview_test_customer_extra', ['core_field' => 'source'], ['id_customer' => 20]);
         self::assertTrue($this->preview()->canMerge());
         self::assertSame(1, $this->preview()->getDuplicateCounts()['customer_extra']);
-        $this->connection->delete('test_customer_extra', ['id_customer' => 20]);
+        $this->connection->delete('merge_preview_test_customer_extra', ['id_customer' => 20]);
         self::assertTrue($this->preview()->canMerge());
         self::assertSame(0, $this->preview()->getDuplicateCounts()['customer_extra']);
     }
@@ -400,7 +415,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
     public function testExtraPropertiesAreComparedWithinTheirLanguageAndShop(): void
     {
         $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'lang']);
-        $this->connection->executeStatement('CREATE TABLE test_customer_extra_lang (id_customer INTEGER, id_lang INTEGER, id_shop INTEGER, core_field VARCHAR(255), PRIMARY KEY (id_customer, id_lang, id_shop))');
+        $this->createFixtureTable('merge_preview_test_customer_extra_lang', ['id_customer' => 'integer', 'id_lang' => 'integer', 'id_shop' => 'integer', 'core_field' => 'string'], ['id_customer', 'id_lang', 'id_shop']);
         $this->insert('customer_extra_lang', ['id_customer' => 10, 'id_lang' => 1, 'id_shop' => 1, 'core_field' => 'source']);
         $this->insert('customer_extra_lang', ['id_customer' => 20, 'id_lang' => 2, 'id_shop' => 1, 'core_field' => 'different language']);
         self::assertTrue($this->preview()->canMerge());
@@ -412,10 +427,10 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
 
     public function testAdditionalTablesAreDiagnosticAndLimitedToThisInstallation(): void
     {
-        $this->connection->executeStatement('CREATE TABLE test_addon (id_customer INTEGER, private_note VARCHAR(255))');
-        $this->connection->executeStatement('CREATE TABLE test_empty (id_customer INTEGER)');
-        $this->connection->executeStatement('CREATE TABLE other_addon (id_customer INTEGER)');
-        $this->connection->executeStatement('CREATE TABLE test_unrelated (customer_id INTEGER)');
+        $this->createFixtureTable('merge_preview_test_addon', ['id_customer' => 'integer', 'private_note' => 'string']);
+        $this->createFixtureTable('merge_preview_test_empty', ['id_customer' => 'integer']);
+        $this->createFixtureTable('merge_preview_foreign_addon', ['id_customer' => 'integer']);
+        $this->createFixtureTable('merge_preview_test_unrelated', ['customer_id' => 'integer']);
         $this->insert('addon', ['id_customer' => 10, 'private_note' => 'module-secret']);
         $this->insert('addon', ['id_customer' => 20, 'private_note' => 'target-secret']);
         $this->insert('addon', ['id_customer' => 99, 'private_note' => 'other-secret']);
@@ -423,35 +438,35 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
 
         self::assertTrue($preview->canMerge());
         self::assertSame([
-            ['table' => 'test_addon', 'source_count' => 1, 'partially_managed' => false],
-            ['table' => 'test_empty', 'source_count' => 0, 'partially_managed' => false],
+            ['table' => 'merge_preview_test_addon', 'source_count' => 1, 'partially_managed' => false],
+            ['table' => 'merge_preview_test_empty', 'source_count' => 0, 'partially_managed' => false],
         ], $preview->getAdditionalTables());
         self::assertStringNotContainsString('module-secret', serialize($preview));
-        self::assertSame(3, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM test_addon'));
+        self::assertSame(3, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_addon'));
     }
 
     public function testAdditionalTableIdentifiersAreQuoted(): void
     {
-        $this->connection->executeStatement('CREATE TABLE "test_vendor-order" (id_customer INTEGER)');
-        $this->connection->executeStatement('INSERT INTO "test_vendor-order" (id_customer) VALUES (?)', [10]);
+        $this->createFixtureTable('merge_preview_test_vendor-order', ['id_customer' => 'integer']);
+        $this->connection->insert($this->connection->quoteIdentifier('merge_preview_test_vendor-order'), ['id_customer' => 10]);
 
         self::assertSame([
-            ['table' => 'test_vendor-order', 'source_count' => 1, 'partially_managed' => false],
+            ['table' => 'merge_preview_test_vendor-order', 'source_count' => 1, 'partially_managed' => false],
         ], $this->preview()->getAdditionalTables());
     }
 
     public function testFullyManagedExtraTablesAreExcludedButMixedTablesRemainVisible(): void
     {
         $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
-        $this->connection->executeStatement('CREATE TABLE test_customer_extra (id_customer INTEGER PRIMARY KEY, core_field VARCHAR(255))');
+        $this->createFixtureTable('merge_preview_test_customer_extra', ['id_customer' => 'integer', 'core_field' => 'string'], ['id_customer']);
         $this->insert('customer_extra', ['id_customer' => 10, 'core_field' => 'core-value']);
         self::assertSame([], $this->preview()->getAdditionalTables());
 
-        $this->connection->executeStatement('ALTER TABLE test_customer_extra ADD COLUMN addon_private VARCHAR(255)');
-        $this->connection->update('test_customer_extra', ['addon_private' => 'private-extra-value'], ['id_customer' => 10]);
+        $this->connection->executeStatement('ALTER TABLE merge_preview_test_customer_extra ADD COLUMN addon_private VARCHAR(255)');
+        $this->connection->update('merge_preview_test_customer_extra', ['addon_private' => 'private-extra-value'], ['id_customer' => 10]);
         $preview = $this->preview();
         self::assertSame([
-            ['table' => 'test_customer_extra', 'source_count' => 1, 'partially_managed' => true],
+            ['table' => 'merge_preview_test_customer_extra', 'source_count' => 1, 'partially_managed' => true],
         ], $preview->getAdditionalTables());
         self::assertSame(1, $preview->getTransferCounts()['customer_extra']);
         self::assertStringNotContainsString('private-extra-value', serialize($preview));
@@ -460,12 +475,12 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
     public function testModuleOwnedExtraTablesRemainDiagnostic(): void
     {
         $this->insert('extra_property_definition', ['property_name' => 'private', 'module_name' => 'example', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
-        $this->connection->executeStatement('CREATE TABLE test_customer_extra (id_customer INTEGER PRIMARY KEY, example_private VARCHAR(255))');
+        $this->createFixtureTable('merge_preview_test_customer_extra', ['id_customer' => 'integer', 'example_private' => 'string'], ['id_customer']);
         $this->insert('customer_extra', ['id_customer' => 10, 'example_private' => 'module-only-secret']);
         $preview = $this->preview();
 
         self::assertSame([
-            ['table' => 'test_customer_extra', 'source_count' => 1, 'partially_managed' => false],
+            ['table' => 'merge_preview_test_customer_extra', 'source_count' => 1, 'partially_managed' => false],
         ], $preview->getAdditionalTables());
         self::assertArrayNotHasKey('customer_extra', $preview->getTransferCounts());
         self::assertStringNotContainsString('module-only-secret', serialize($preview));
@@ -494,7 +509,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
     {
         self::assertTrue($this->preview()->canMerge());
         self::assertSame([], $this->preview()->getHookModules());
-        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM test_hook'));
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_hook'));
     }
 
     public function testAnUnchangedPreviewCanBeValidated(): void
@@ -511,7 +526,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
     {
         $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
         $token = $this->preview()->getValidationToken();
-        $this->connection->update('test_address', ['id_address' => 2], ['id_address' => 1]);
+        $this->connection->update('merge_preview_test_address', ['id_address' => 2], ['id_address' => 1]);
         $this->assertStalePreview($token);
     }
 
@@ -526,20 +541,20 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
     {
         $this->insert('specific_price', ['id_specific_price' => 1, 'id_customer' => 10, 'id_shop' => 1, 'price' => '12.50']);
         $token = $this->preview()->getValidationToken();
-        $this->connection->update('test_specific_price', ['price' => '13.50'], ['id_specific_price' => 1]);
+        $this->connection->update('merge_preview_test_specific_price', ['price' => '13.50'], ['id_specific_price' => 1]);
         $this->assertStalePreview($token);
     }
 
     public function testChangingTargetSecureKeyInvalidatesPreview(): void
     {
         $token = $this->preview()->getValidationToken();
-        $this->connection->update('test_customer', ['secure_key' => str_repeat('3', 32)], ['id_customer' => 20]);
+        $this->connection->update('merge_preview_test_customer', ['secure_key' => str_repeat('3', 32)], ['id_customer' => 20]);
         $this->assertStalePreview($token);
     }
 
     public function testChangingAdditionalTableCountsInvalidatesPreview(): void
     {
-        $this->connection->executeStatement('CREATE TABLE test_addon (id_customer INTEGER)');
+        $this->createFixtureTable('merge_preview_test_addon', ['id_customer' => 'integer']);
         $token = $this->preview()->getValidationToken();
         $this->insert('addon', ['id_customer' => 10]);
         $this->assertStalePreview($token);
@@ -552,16 +567,16 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         $this->insert('hook_module', ['id_hook' => 1, 'id_module' => 1, 'id_shop' => 1, 'position' => 1]);
         $this->insert('module_shop', ['id_module' => 1, 'id_shop' => 1]);
         $token = $this->preview()->getValidationToken();
-        $this->connection->delete('test_module_shop', ['id_module' => 1, 'id_shop' => 1]);
+        $this->connection->delete('merge_preview_test_module_shop', ['id_module' => 1, 'id_shop' => 1]);
         $this->assertStalePreview($token);
     }
 
     public function testModuleContentsAreNotCertifiedByPreviewValidation(): void
     {
-        $this->connection->executeStatement('CREATE TABLE test_addon (id_customer INTEGER, private_note VARCHAR(255))');
+        $this->createFixtureTable('merge_preview_test_addon', ['id_customer' => 'integer', 'private_note' => 'string']);
         $this->insert('addon', ['id_customer' => 10, 'private_note' => 'before-secret']);
         $token = $this->preview()->getValidationToken();
-        $this->connection->update('test_addon', ['private_note' => 'after-secret'], ['id_customer' => 10]);
+        $this->connection->update('merge_preview_test_addon', ['private_note' => 'after-secret'], ['id_customer' => 10]);
 
         $preview = $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)), $token);
         self::assertSame($token, $preview->getValidationToken());
@@ -573,7 +588,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         $this->insert('customer_group', ['id_customer' => 10, 'id_group' => 5]);
         $this->insert('customer_group', ['id_customer' => 10, 'id_group' => 4]);
         $token = $this->preview()->getValidationToken();
-        $this->connection->delete('test_customer_group', ['id_customer' => 10, 'id_group' => 5]);
+        $this->connection->delete('merge_preview_test_customer_group', ['id_customer' => 10, 'id_group' => 5]);
         $this->insert('customer_group', ['id_customer' => 10, 'id_group' => 5]);
 
         self::assertSame($token, $this->preview()->getValidationToken());
@@ -625,7 +640,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
 
     private function insert(string $table, array $row): void
     {
-        $this->connection->insert('test_' . $table, $row);
+        $this->connection->insert('merge_preview_test_' . $table, $row);
     }
 
     private function createSchema(): void
@@ -661,14 +676,36 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         ];
         $schema = new Schema();
         foreach ($tables as $tableName => $columns) {
-            $table = $schema->createTable('test_' . $tableName);
+            $table = $schema->createTable('merge_preview_test_' . $tableName);
             foreach ($columns as $column) {
                 $integer = str_starts_with($column, 'id_') || in_array($column, ['active', 'deleted', 'share_customer', 'share_order', 'is_guest', 'is_default', 'from_quantity', 'position', 'reduction_tax'], true);
                 $table->addColumn($column, $integer ? 'integer' : 'string', ['default' => 'module_name' === $column ? null : ($integer ? 0 : ''), 'notnull' => 'module_name' !== $column]);
             }
         }
-        foreach ($schema->toSql($this->connection->getDatabasePlatform()) as $statement) {
-            $this->connection->executeStatement($statement);
+        $schemaManager = $this->connection->createSchemaManager();
+        foreach ($schema->getTables() as $table) {
+            self::assertFalse($schemaManager->tablesExist([$table->getName()]), 'A customer merge fixture table already exists; it must not be overwritten.');
+            $schemaManager->createTable($table);
+            $this->createdTables[] = $table->getName();
         }
+    }
+
+    /**
+     * @param array<string, string> $columns
+     * @param list<string> $primaryKey
+     */
+    private function createFixtureTable(string $name, array $columns, array $primaryKey = []): void
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+        self::assertFalse($schemaManager->tablesExist([$name]), 'A customer merge fixture table already exists; it must not be overwritten.');
+        $table = (new Schema())->createTable($this->connection->quoteIdentifier($name));
+        foreach ($columns as $column => $type) {
+            $table->addColumn($column, $type, ['notnull' => in_array($column, $primaryKey, true)]);
+        }
+        if ([] !== $primaryKey) {
+            $table->setPrimaryKey($primaryKey);
+        }
+        $schemaManager->createTable($table);
+        $this->createdTables[] = $name;
     }
 }

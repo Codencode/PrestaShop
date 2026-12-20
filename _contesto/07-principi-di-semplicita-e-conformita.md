@@ -8,6 +8,14 @@ Implementare la funzionalità nel modo più semplice possibile, rispettando stan
 
 I vincoli già concordati restano invariati: pulsante solo nella scheda cliente, guest e registrati anche con e-mail diverse, stesso shop, clienti non condivisi, blocco delle relazioni fuori shop e hook `actionMergeCustomers`.
 
+## Standard del progetto e comunicazione preventiva
+
+Attenersi agli standard, alle direttive e ai pattern esistenti di PrestaShop in tutta la funzionalità, inclusi codice, architettura, dipendenze, strumenti e test. Prima di introdurre strumenti, dipendenze, infrastrutture o approcci diversi da quelli già adottati nel progetto, avvisare l'utente spiegando necessità, differenze e alternative native; non introdurli silenziosamente. I nuovi componenti necessari alla funzionalità devono seguire i pattern esistenti.
+
+Non utilizzare SQLite, nemmeno in memoria, per i test di questa funzionalità. Usare l'infrastruttura di test PrestaShop esistente e MySQL/MariaDB per le verifiche che richiedono un database. Non sostituire l'ambiente del progetto con dipendenze di altri checkout.
+
+I test inizialmente predisposti con SQLite sono stati adeguati a KernelTestCase e alla connessione MySQL/MariaDB del progetto; l'esecuzione resta da effettuare prima di considerare completato lo step 3. Gli esiti SQLite storici restano documentati come tali e non attestano la conformità alla nuova direttiva. L'esecuzione dei test resta affidata all'utente, come concordato.
+
 Le astrazioni aggiuntive dei documenti precedenti sono proposte da valutare, non requisiti già approvati. Le decisioni D01–D07 sono concordate: lo step 1 è completato sul piano funzionale. D04 blocca conflitti con valori diversi e deduplica soltanto collisioni identiche; D07 usa il logger nativo senza nuove tabelle.
 
 ## Struttura minima consigliata
