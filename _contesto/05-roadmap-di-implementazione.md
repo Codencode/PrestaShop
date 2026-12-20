@@ -44,14 +44,14 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [x] 3.1 Introdurre query, DTO, handler, validatore e repository coerenti con CQRS e con le convenzioni del branch.
   - [x] 3.2 Applicare controlli su identità, stato account e vincolo multistore concordato; rilevare relazioni fuori shop di entrambi i clienti e condividere le regole con la futura esecuzione.
   - [x] 3.3 Calcolare conteggi e conflitti delle categorie native e delle relazioni indirette, senza mostrare contenuti o elenco completo dei record.
-  - [ ] 3.4 Rilevare le tabelle con `id_customer`, escludendo dal rapporto residuo quelle già gestite nativamente; nessuna scrittura automatica sulle tabelle sconosciute.
-  - [ ] 3.5 Fornire due elenchi separati: tabelle esterne residue con `id_customer` e moduli agganciati a `actionMergeCustomers` nel negozio corrente. Nessun contenuto modulare, attribuzione automatica tabella/modulo o certificazione della copertura.
-  - [ ] 3.6 Definire e implementare il controllo di validità dell'anteprima e delle modifiche intervenute prima dell'esecuzione.
-  - [ ] 3.7 Verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda ai moduli di fornire un'anteprima.
+  - [x] 3.4 Rilevare le tabelle con `id_customer`, escludendo dal rapporto residuo quelle già gestite nativamente; nessuna scrittura automatica sulle tabelle sconosciute.
+  - [x] 3.5 Fornire due elenchi separati: tabelle esterne residue con `id_customer` e moduli agganciati a `actionMergeCustomers` nel negozio corrente. Nessun contenuto modulare, attribuzione automatica tabella/modulo o certificazione della copertura.
+  - [x] 3.6 Definire e implementare il controllo di validità dell'anteprima e delle modifiche intervenute prima dell'esecuzione.
+  - [ ] 3.7 Eseguire i test predisposti per verificare che l'anteprima non modifichi dati né invochi il hook, rappresenti casi validi/bloccanti e non richieda un'anteprima ai moduli. Test preparati; esecuzione lasciata all'utente come richiesto.
 
   **Completamento:** anteprima affidabile e senza effetti collaterali, utilizzabile dal futuro flusso Back Office.
 
-  Primo blocco 3.1–3.3 implementato e verificato con 47 test e 188 asserzioni su PHP 8.1/SQLite. Riferimento: [09 - Stato del primo blocco](09-stato-primo-blocco-anteprima.md). Lo step 3 resta aperto: diagnostica tabelle/moduli e rivalidazione del piano appartengono al secondo blocco. Nessun trasferimento, cancellazione o interfaccia Back Office implementati.
+  Primo blocco 3.1–3.3 implementato e verificato storicamente con 47 test e 188 asserzioni su PHP 8.1/SQLite: [documento 09](09-stato-primo-blocco-anteprima.md). Secondo blocco 3.4–3.6 implementato con test aggiuntivi predisposti: [documento 10](10-stato-secondo-blocco-anteprima.md). I nuovi test non sono stati eseguiti: lo step 3 resta aperto in attesa della verifica dell'utente. Nessun trasferimento, cancellazione o interfaccia Back Office implementati.
 
 - [ ] **4. Implementare trasferimento nativo e transazione**
   - [ ] 4.1 Introdurre comando, handler e servizi di accorpamento con connessione condivisa e rivalidazione del piano, compresi uguaglianza di `id_shop`, condivisione clienti disattivata e assenza di relazioni fuori shop.
@@ -86,7 +86,7 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [ ] 6.6 Completare test UI di pulsante, selezione, anteprima, conferme, permessi, CSRF ed errori.
   - [ ] 6.7 Verificare Front Office: accessi sorgente/destinazione, ordini, documenti, resi, carrelli, guest tracking e link storici.
   - [ ] 6.8 Verificare volumi elevati, tempi di esecuzione e registrazione del hook per installazioni/aggiornamenti; nessuna nuova tabella per il tracciamento.
-  - [ ] 6.9 Rivedere diff, convenzioni, traduzioni e documentazione; registrare limitazioni residue e riscontro ai criteri di accettazione.
+  - [ ] 6.9 Rivedere complessivamente il codice della funzionalità ed eseguire il refactor necessario per uniformare stile, nomi e responsabilità, eliminare duplicazioni e rispettare i pattern PrestaShop, senza introdurre astrazioni superflue. Correggere comunque i problemi strutturali appena emergono durante gli step. Dopo il refactor rieseguire i test pertinenti; rivedere diff, traduzioni e documentazione e registrare limitazioni residue e riscontro ai criteri di accettazione.
   - [ ] 6.10 Aggiornare il contesto ufficiale `.ai/Domain/Customer/CONTEXT.md` per documentare l'accorpamento e la manutenzione delle relazioni cliente: ogni nuova tabella o relazione va valutata per conteggi, conflitti, trasferimento, controllo fuori shop e test. Precisare che `TRANSFER_TABLES` copre i conteggi diretti attualmente previsti, mentre relazioni indirette e proprietà extra richiedono gestione dedicata. La scansione di `id_customer` segnala tabelle non gestite ma non ne determina automaticamente il trattamento; non rileva tutti i legami indiretti o i riferimenti con nomi differenti.
 
   **Completamento:** verifiche pertinenti superate e limiti documentati; nessuna pubblicazione o gestione automatica di PR implicita nella roadmap.
@@ -103,3 +103,4 @@ Ordine previsto: 1 → 2 → 3 → 4 → 5 → 6. I primi due step sono di defin
 - [07 - Semplicità e conformità](07-principi-di-semplicita-e-conformita.md)
 - [08 - Verifica delle chiavi di carrelli e ordini](08-verifica-chiavi-carrelli-e-ordini.md)
 - [09 - Stato del primo blocco dell'anteprima](09-stato-primo-blocco-anteprima.md)
+- [10 - Stato del secondo blocco dell'anteprima](10-stato-secondo-blocco-anteprima.md)

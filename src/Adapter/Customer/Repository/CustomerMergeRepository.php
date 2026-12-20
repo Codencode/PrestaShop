@@ -88,6 +88,137 @@ final class CustomerMergeRepository
             ->select('COUNT(*)')->executeQuery()->fetchOne();
     }
 
+    /**
+     * @param array<string, array{dimensions: string[], columns: string[], rows: array}> $coreExtraProperties
+     *
+     * @return array<int, array{table: string, source_count: int, partially_managed: bool}>
+     */
+    public function getAdditionalCustomerTables(CustomerId $sourceCustomerId, array $coreExtraProperties): array
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+        $nativeTables = array_merge(self::TRANSFER_TABLES, ['customer', 'customer_session']);
+        $tables = $schemaManager->listTableNames();
+        sort($tables);
+        $additionalTables = [];
+
+        foreach ($tables as $table) {
+            if (!str_starts_with($table, $this->dbPrefix)) {
+                continue;
+            }
+            $unprefixedTable = substr($table, strlen($this->dbPrefix));
+            if (in_array($unprefixedTable, $nativeTables, true)) {
+                continue;
+            }
+
+            $columnNames = [];
+            foreach ($schemaManager->listTableColumns($table) as $column) {
+                $columnNames[] = $column->getName();
+            }
+            if (!in_array('id_customer', $columnNames, true)) {
+                continue;
+            }
+
+            $partiallyManaged = isset($coreExtraProperties[$unprefixedTable]);
+            if ($partiallyManaged) {
+                $nativeColumns = array_merge(
+                    ['id_customer'],
+                    $coreExtraProperties[$unprefixedTable]['dimensions'],
+                    $coreExtraProperties[$unprefixedTable]['columns'],
+                );
+                if ([] === array_diff($columnNames, $nativeColumns)) {
+                    continue;
+                }
+            }
+
+            $count = (int) $this->connection->createQueryBuilder()
+                ->select('COUNT(*)')
+                ->from($this->connection->quoteIdentifier($table), 'r')
+                ->where('r.id_customer = :customerId')
+                ->setParameter('customerId', $sourceCustomerId->getValue())
+                ->executeQuery()->fetchOne();
+            $additionalTables[] = ['table' => $table, 'source_count' => $count, 'partially_managed' => $partiallyManaged];
+        }
+
+        return $additionalTables;
+    }
+
+    /**
+     * Registration and enablement are informative, not proof of data coverage or successful execution.
+     *
+     * @return array<int, array{id_module: int, name: string, active: bool, enabled_in_shop: bool, position: int}>
+     */
+    public function getMergeHookModules(int $shopId): array
+    {
+        $rows = $this->connection->createQueryBuilder()
+            ->select('m.id_module', 'm.name', 'm.active', 'ms.id_module AS enabled_module_id', 'hm.position')
+            ->from($this->dbPrefix . 'hook_module', 'hm')
+            ->innerJoin('hm', $this->dbPrefix . 'hook', 'h', 'h.id_hook = hm.id_hook')
+            ->innerJoin('hm', $this->dbPrefix . 'module', 'm', 'm.id_module = hm.id_module')
+            ->leftJoin('m', $this->dbPrefix . 'module_shop', 'ms', 'ms.id_module = m.id_module AND ms.id_shop = :shopId')
+            ->where('hm.id_shop = :shopId')
+            ->andWhere('LOWER(h.name) = :hookName')
+            ->setParameter('shopId', $shopId)
+            ->setParameter('hookName', 'actionmergecustomers')
+            ->orderBy('hm.position')->addOrderBy('m.id_module')
+            ->executeQuery()->fetchAllAssociative();
+
+        $modules = [];
+        foreach ($rows as $row) {
+            $moduleId = (int) $row['id_module'];
+            if (!isset($modules[$moduleId])) {
+                $modules[$moduleId] = [
+                    'id_module' => $moduleId,
+                    'name' => (string) $row['name'],
+                    'active' => (bool) $row['active'],
+                    'enabled_in_shop' => null !== $row['enabled_module_id'],
+                    'position' => (int) $row['position'],
+                ];
+            }
+        }
+
+        return array_values($modules);
+    }
+
+    /**
+     * Track relation identities and technical state without reading message bodies or module tables.
+     *
+     * @param int[] $customerIds
+     *
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    public function getNativeRelationState(array $customerIds): array
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+        $queries = [];
+        foreach (array_merge(self::TRANSFER_TABLES, ['customer_session']) as $table) {
+            $queries[$table] = $this->customerQuery($table, $customerIds);
+        }
+        foreach ([
+            'customer_message' => ['customer_thread', 'id_customer_thread'],
+            'connections' => ['guest', 'id_guest'],
+            'business_entity_customer_b2b' => ['customer_b2b', 'id_customer_b2b'],
+        ] as $table => [$parentTable, $parentColumn]) {
+            $queries[$table] = $this->connection->createQueryBuilder()
+                ->from($this->dbPrefix . $table, 'r')
+                ->innerJoin('r', $this->dbPrefix . $parentTable, 'p', 'p.' . $parentColumn . ' = r.' . $parentColumn)
+                ->where('p.id_customer IN (:customerIds)')
+                ->setParameter('customerIds', $customerIds, ArrayParameterType::INTEGER);
+        }
+        $state = [];
+        foreach ($queries as $table => $query) {
+            $columns = [];
+            foreach ($schemaManager->listTableColumns($this->dbPrefix . $table) as $column) {
+                $name = $column->getName();
+                if (str_starts_with($name, 'id_') || in_array($name, ['date_add', 'date_upd', 'secure_key', 'active', 'deleted', 'current_state', 'quantity', 'quantity_per_user', 'date_from', 'date_to'], true)) {
+                    $columns[] = 'r.' . $this->connection->quoteIdentifier($name);
+                }
+            }
+            $state[$table] = $query->select(...$columns)->executeQuery()->fetchAllAssociative();
+        }
+
+        return $state;
+    }
+
     public function getRelatedData(CustomerId $customerId): array
     {
         return [

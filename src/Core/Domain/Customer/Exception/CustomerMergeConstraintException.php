@@ -22,4 +22,6 @@ final class CustomerMergeConstraintException extends CustomerException
     public const B2B_CONFLICT = 10;
     public const EXTRA_PROPERTY_CONFLICT = 11;
     public const INCONSISTENT_RELATION = 12;
+    public const STALE_PREVIEW = 13;
+    public const BLOCKED_PREVIEW = 14;
 }

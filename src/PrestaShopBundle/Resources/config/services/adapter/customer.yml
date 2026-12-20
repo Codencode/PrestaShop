@@ -99,11 +99,15 @@ services:
 
   PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator: ~
 
-  PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler:
-    autoconfigure: true
+  PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider:
     arguments:
       - '@PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerMergeRepository'
       - '@PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator'
+
+  PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler:
+    autoconfigure: true
+    arguments:
+      - '@PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider'
 
   PrestaShop\PrestaShop\Core\Domain\Customer\QueryHandler\GetCustomerMergePreviewHandlerInterface:
     alias: PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler

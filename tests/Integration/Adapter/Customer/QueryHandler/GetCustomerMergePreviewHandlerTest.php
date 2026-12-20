@@ -15,6 +15,7 @@ use Doctrine\DBAL\Schema\Schema;
 use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider;
 use PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler;
 use PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerMergeRepository;
 use PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator;
@@ -32,6 +33,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
 {
     private Connection $connection;
     private GetCustomerMergePreviewHandler $handler;
+    private CustomerMergePreviewProvider $previewProvider;
 
     protected function setUp(): void
     {
@@ -57,10 +59,11 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
             ]);
         }
 
-        $this->handler = new GetCustomerMergePreviewHandler(
+        $this->previewProvider = new CustomerMergePreviewProvider(
             new CustomerMergeRepository($this->connection, 'test_'),
             new CustomerMergeValidator(),
         );
+        $this->handler = new GetCustomerMergePreviewHandler($this->previewProvider);
     }
 
     protected function tearDown(): void
@@ -172,7 +175,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         $loader = new YamlFileLoader($container, new FileLocator(dirname(__DIR__, 5) . '/src/PrestaShopBundle/Resources/config/services/adapter'));
         $loader->load('customer.yml');
         foreach (array_keys($container->getDefinitions()) as $id) {
-            if (!in_array($id, ['service_container', CustomerMergeRepository::class, CustomerMergeValidator::class, GetCustomerMergePreviewHandler::class], true)) {
+            if (!in_array($id, ['service_container', CustomerMergeRepository::class, CustomerMergeValidator::class, CustomerMergePreviewProvider::class, GetCustomerMergePreviewHandler::class], true)) {
                 $container->removeDefinition($id);
             }
         }
@@ -219,9 +222,14 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         $this->insert('address', ['id_address' => 2, 'id_customer' => 20]);
 
         $queries = new DebugStack();
+        $this->connection->executeStatement('PRAGMA query_only = ON');
         $this->connection->getConfiguration()->setSQLLogger($queries);
-        $preview = $this->preview();
-        $this->connection->getConfiguration()->setSQLLogger(null);
+        try {
+            $preview = $this->preview();
+        } finally {
+            $this->connection->getConfiguration()->setSQLLogger(null);
+            $this->connection->executeStatement('PRAGMA query_only = OFF');
+        }
 
         self::assertTrue($preview->canMerge());
         foreach (['address', 'cart', 'orders', 'customer_thread', 'customer_message', 'guest', 'connections'] as $table) {
@@ -230,7 +238,7 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         self::assertSame(1, $preview->getSessionsToDelete());
         self::assertArrayNotHasKey('customer_session', $preview->getTransferCounts());
         foreach ($queries->queries as $query) {
-            self::assertMatchesRegularExpression('/\ASELECT\b/i', $query['sql']);
+            self::assertMatchesRegularExpression('/\A(?:SELECT\b|PRAGMA\s+(?:table_info|table_xinfo|index_list|index_info|index_xinfo|foreign_key_list)\b)/i', $query['sql']);
         }
         self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM test_cart WHERE id_cart = 1'));
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM test_customer'));
@@ -402,9 +410,210 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
         $this->assertConflict($this->preview(), CustomerMergeConstraintException::OUTSIDE_SHOP, 'customer_extra_lang');
     }
 
+    public function testAdditionalTablesAreDiagnosticAndLimitedToThisInstallation(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE test_addon (id_customer INTEGER, private_note VARCHAR(255))');
+        $this->connection->executeStatement('CREATE TABLE test_empty (id_customer INTEGER)');
+        $this->connection->executeStatement('CREATE TABLE other_addon (id_customer INTEGER)');
+        $this->connection->executeStatement('CREATE TABLE test_unrelated (customer_id INTEGER)');
+        $this->insert('addon', ['id_customer' => 10, 'private_note' => 'module-secret']);
+        $this->insert('addon', ['id_customer' => 20, 'private_note' => 'target-secret']);
+        $this->insert('addon', ['id_customer' => 99, 'private_note' => 'other-secret']);
+        $preview = $this->preview();
+
+        self::assertTrue($preview->canMerge());
+        self::assertSame([
+            ['table' => 'test_addon', 'source_count' => 1, 'partially_managed' => false],
+            ['table' => 'test_empty', 'source_count' => 0, 'partially_managed' => false],
+        ], $preview->getAdditionalTables());
+        self::assertStringNotContainsString('module-secret', serialize($preview));
+        self::assertSame(3, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM test_addon'));
+    }
+
+    public function testAdditionalTableIdentifiersAreQuoted(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE "test_vendor-order" (id_customer INTEGER)');
+        $this->connection->executeStatement('INSERT INTO "test_vendor-order" (id_customer) VALUES (?)', [10]);
+
+        self::assertSame([
+            ['table' => 'test_vendor-order', 'source_count' => 1, 'partially_managed' => false],
+        ], $this->preview()->getAdditionalTables());
+    }
+
+    public function testFullyManagedExtraTablesAreExcludedButMixedTablesRemainVisible(): void
+    {
+        $this->insert('extra_property_definition', ['property_name' => 'core_field', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
+        $this->connection->executeStatement('CREATE TABLE test_customer_extra (id_customer INTEGER PRIMARY KEY, core_field VARCHAR(255))');
+        $this->insert('customer_extra', ['id_customer' => 10, 'core_field' => 'core-value']);
+        self::assertSame([], $this->preview()->getAdditionalTables());
+
+        $this->connection->executeStatement('ALTER TABLE test_customer_extra ADD COLUMN addon_private VARCHAR(255)');
+        $this->connection->update('test_customer_extra', ['addon_private' => 'private-extra-value'], ['id_customer' => 10]);
+        $preview = $this->preview();
+        self::assertSame([
+            ['table' => 'test_customer_extra', 'source_count' => 1, 'partially_managed' => true],
+        ], $preview->getAdditionalTables());
+        self::assertSame(1, $preview->getTransferCounts()['customer_extra']);
+        self::assertStringNotContainsString('private-extra-value', serialize($preview));
+    }
+
+    public function testModuleOwnedExtraTablesRemainDiagnostic(): void
+    {
+        $this->insert('extra_property_definition', ['property_name' => 'private', 'module_name' => 'example', 'entity_name' => 'customer', 'table_name' => 'customer', 'scope' => 'common']);
+        $this->connection->executeStatement('CREATE TABLE test_customer_extra (id_customer INTEGER PRIMARY KEY, example_private VARCHAR(255))');
+        $this->insert('customer_extra', ['id_customer' => 10, 'example_private' => 'module-only-secret']);
+        $preview = $this->preview();
+
+        self::assertSame([
+            ['table' => 'test_customer_extra', 'source_count' => 1, 'partially_managed' => false],
+        ], $preview->getAdditionalTables());
+        self::assertArrayNotHasKey('customer_extra', $preview->getTransferCounts());
+        self::assertStringNotContainsString('module-only-secret', serialize($preview));
+    }
+
+    public function testHookModulesAreShopScopedAndEnablementIsExplicit(): void
+    {
+        $this->insert('hook', ['id_hook' => 1, 'name' => 'actionMergeCustomers']);
+        $this->insert('hook', ['id_hook' => 2, 'name' => 'actionOther']);
+        foreach ([1 => 'active_module', 2 => 'inactive_module', 3 => 'disabled_in_shop', 4 => 'other_shop', 5 => 'other_hook'] as $moduleId => $name) {
+            $this->insert('module', ['id_module' => $moduleId, 'name' => $name, 'active' => 2 === $moduleId ? 0 : 1]);
+            $this->insert('hook_module', ['id_hook' => 5 === $moduleId ? 2 : 1, 'id_module' => $moduleId, 'id_shop' => 4 === $moduleId ? 2 : 1, 'position' => $moduleId]);
+            if (3 !== $moduleId) {
+                $this->insert('module_shop', ['id_module' => $moduleId, 'id_shop' => 4 === $moduleId ? 2 : 1]);
+            }
+        }
+
+        self::assertSame([
+            ['id_module' => 1, 'name' => 'active_module', 'active' => true, 'enabled_in_shop' => true, 'position' => 1],
+            ['id_module' => 2, 'name' => 'inactive_module', 'active' => false, 'enabled_in_shop' => true, 'position' => 2],
+            ['id_module' => 3, 'name' => 'disabled_in_shop', 'active' => true, 'enabled_in_shop' => false, 'position' => 3],
+        ], $this->preview()->getHookModules());
+    }
+
+    public function testMissingHookRegistrationDoesNotWriteOrBlockPreview(): void
+    {
+        self::assertTrue($this->preview()->canMerge());
+        self::assertSame([], $this->preview()->getHookModules());
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM test_hook'));
+    }
+
+    public function testAnUnchangedPreviewCanBeValidated(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        self::assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $token);
+        $preview = $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)), $token);
+
+        self::assertSame($token, $preview->getValidationToken());
+        self::assertTrue($preview->canMerge());
+    }
+
+    public function testChangingRelationIdentityInvalidatesPreviewEvenWithTheSameCount(): void
+    {
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
+        $token = $this->preview()->getValidationToken();
+        $this->connection->update('test_address', ['id_address' => 2], ['id_address' => 1]);
+        $this->assertStalePreview($token);
+    }
+
+    public function testChangingTargetRelationsInvalidatesPreview(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 20]);
+        $this->assertStalePreview($token);
+    }
+
+    public function testChangingNativePriceValuesInvalidatesPreview(): void
+    {
+        $this->insert('specific_price', ['id_specific_price' => 1, 'id_customer' => 10, 'id_shop' => 1, 'price' => '12.50']);
+        $token = $this->preview()->getValidationToken();
+        $this->connection->update('test_specific_price', ['price' => '13.50'], ['id_specific_price' => 1]);
+        $this->assertStalePreview($token);
+    }
+
+    public function testChangingTargetSecureKeyInvalidatesPreview(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->connection->update('test_customer', ['secure_key' => str_repeat('3', 32)], ['id_customer' => 20]);
+        $this->assertStalePreview($token);
+    }
+
+    public function testChangingAdditionalTableCountsInvalidatesPreview(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE test_addon (id_customer INTEGER)');
+        $token = $this->preview()->getValidationToken();
+        $this->insert('addon', ['id_customer' => 10]);
+        $this->assertStalePreview($token);
+    }
+
+    public function testChangingModuleEnablementInvalidatesPreview(): void
+    {
+        $this->insert('hook', ['id_hook' => 1, 'name' => 'actionMergeCustomers']);
+        $this->insert('module', ['id_module' => 1, 'name' => 'example', 'active' => 1]);
+        $this->insert('hook_module', ['id_hook' => 1, 'id_module' => 1, 'id_shop' => 1, 'position' => 1]);
+        $this->insert('module_shop', ['id_module' => 1, 'id_shop' => 1]);
+        $token = $this->preview()->getValidationToken();
+        $this->connection->delete('test_module_shop', ['id_module' => 1, 'id_shop' => 1]);
+        $this->assertStalePreview($token);
+    }
+
+    public function testModuleContentsAreNotCertifiedByPreviewValidation(): void
+    {
+        $this->connection->executeStatement('CREATE TABLE test_addon (id_customer INTEGER, private_note VARCHAR(255))');
+        $this->insert('addon', ['id_customer' => 10, 'private_note' => 'before-secret']);
+        $token = $this->preview()->getValidationToken();
+        $this->connection->update('test_addon', ['private_note' => 'after-secret'], ['id_customer' => 10]);
+
+        $preview = $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)), $token);
+        self::assertSame($token, $preview->getValidationToken());
+        self::assertStringNotContainsString('after-secret', serialize($preview));
+    }
+
+    public function testDatabaseRowOrderDoesNotInvalidateAnUnchangedPlan(): void
+    {
+        $this->insert('customer_group', ['id_customer' => 10, 'id_group' => 5]);
+        $this->insert('customer_group', ['id_customer' => 10, 'id_group' => 4]);
+        $token = $this->preview()->getValidationToken();
+        $this->connection->delete('test_customer_group', ['id_customer' => 10, 'id_group' => 5]);
+        $this->insert('customer_group', ['id_customer' => 10, 'id_group' => 5]);
+
+        self::assertSame($token, $this->preview()->getValidationToken());
+    }
+
+    public function testReversingCustomersInvalidatesThePreviousToken(): void
+    {
+        $token = $this->preview()->getValidationToken();
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode(CustomerMergeConstraintException::STALE_PREVIEW);
+
+        $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(20, 10, ShopConstraint::shop(1)), $token);
+    }
+
+    public function testMissingTokenIsRejected(): void
+    {
+        $this->assertStalePreview('');
+    }
+
+    public function testBlockedPreviewCannotBeValidatedForExecution(): void
+    {
+        $this->insert('cart', ['id_cart' => 1, 'id_customer' => 10, 'id_shop' => 2]);
+        $token = $this->preview()->getValidationToken();
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode(CustomerMergeConstraintException::BLOCKED_PREVIEW);
+
+        $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)), $token);
+    }
+
     private function preview(): CustomerMergePreview
     {
         return $this->handler->handle(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)));
+    }
+
+    private function assertStalePreview(string $token): void
+    {
+        $this->expectException(CustomerMergeConstraintException::class);
+        $this->expectExceptionCode(CustomerMergeConstraintException::STALE_PREVIEW);
+
+        $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)), $token);
     }
 
     private function assertConflict(CustomerMergePreview $preview, int $code, string $table): void
@@ -445,12 +654,16 @@ final class GetCustomerMergePreviewHandlerTest extends TestCase
             'business_entity' => ['id_business_entity', 'id_shop'],
             'business_entity_address' => ['id_business_entity', 'id_address'],
             'extra_property_definition' => ['id_extra_property_definition', 'entity_name', 'table_name', 'module_name', 'property_name', 'scope'],
+            'hook' => ['id_hook', 'name'],
+            'hook_module' => ['id_hook', 'id_module', 'id_shop', 'position'],
+            'module' => ['id_module', 'name', 'active'],
+            'module_shop' => ['id_module', 'id_shop'],
         ];
         $schema = new Schema();
         foreach ($tables as $tableName => $columns) {
             $table = $schema->createTable('test_' . $tableName);
             foreach ($columns as $column) {
-                $integer = str_starts_with($column, 'id_') || in_array($column, ['active', 'deleted', 'share_customer', 'share_order', 'is_guest', 'is_default', 'from_quantity', 'reduction_tax'], true);
+                $integer = str_starts_with($column, 'id_') || in_array($column, ['active', 'deleted', 'share_customer', 'share_order', 'is_guest', 'is_default', 'from_quantity', 'position', 'reduction_tax'], true);
                 $table->addColumn($column, $integer ? 'integer' : 'string', ['default' => 'module_name' === $column ? null : ($integer ? 0 : ''), 'notnull' => 'module_name' !== $column]);
             }
         }

@@ -2,6 +2,8 @@
 
 # Stato del primo blocco dell'anteprima: 3.1–3.3
 
+Questo documento descrive lo stato e la verifica storica del primo blocco. Per gli sviluppi successivi e la nuova politica di esecuzione dei test da parte dell'utente, vedere il [documento 10](10-stato-secondo-blocco-anteprima.md).
+
 ## Completato
 
 - Query `GetCustomerMergePreview`, con ID sorgente/destinazione e `ShopConstraint` esplicito; DTO scalare e interfaccia handler nel dominio Customer.
@@ -37,7 +39,7 @@ Con le dipendenze installate e il consueto ambiente di test PrestaShop, i file r
 
 ## Ancora da fare
 
-- Secondo blocco 3.4–3.7: diagnostica delle tabelle esterne, elenco dei moduli agganciati al hook nel negozio corrente, validità/rivalidazione del piano e test del blocco completo.
+- Secondo blocco 3.4–3.6 ora implementato: diagnostica delle tabelle esterne, moduli agganciati e validità/rivalidazione del piano. I test del blocco completo sono predisposti ma devono essere eseguiti dall'utente: vedere documento 10.
 - Controlli di accesso del dipendente, selettore e interfaccia Back Office nello step 5.
 - Comando di trasferimento, aggiornamento delle chiavi, eliminazione sorgente/sessioni, logging e invocazione di `actionMergeCustomers` negli step previsti.
 
