@@ -93,7 +93,13 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [ ] 6.9 Rivedere complessivamente il codice della funzionalità ed eseguire il refactor necessario per uniformare stile, nomi e responsabilità, eliminare duplicazioni e rispettare i pattern PrestaShop, senza introdurre astrazioni superflue. Correggere comunque i problemi strutturali appena emergono durante gli step. Dopo il refactor rieseguire i test pertinenti; rivedere diff, traduzioni e documentazione e registrare limitazioni residue e riscontro ai criteri di accettazione.
   - [ ] 6.10 Aggiornare il contesto ufficiale `.ai/Domain/Customer/CONTEXT.md` per documentare l'accorpamento e la manutenzione delle relazioni cliente: ogni nuova tabella o relazione va valutata per conteggi, conflitti, trasferimento, controllo fuori shop e test. Precisare che `TRANSFER_TABLES` copre i conteggi diretti attualmente previsti, mentre relazioni indirette e proprietà extra richiedono gestione dedicata. La scansione di `id_customer` segnala tabelle non gestite ma non ne determina automaticamente il trattamento; non rileva tutti i legami indiretti o i riferimenti con nomi differenti.
 
-  **Completamento:** verifiche pertinenti superate e limiti documentati; nessuna pubblicazione o gestione automatica di PR implicita nella roadmap.
+  - [ ] 6.11 Creare alla fine un piccolo modulo di test per `actionMergeCustomers`, conforme agli standard PrestaShop e utilizzabile nell'ambiente MySQL/MariaDB di test.
+    - [ ] 6.11.1 Creare all'installazione una tabella del modulo con prefisso dell'installazione, `id_customer` e un semplice dato di prova; registrare il modulo al hook e prevedere la pulizia alla disinstallazione.
+    - [ ] 6.11.2 Predisporre righe di prova per sorgente e destinazione; implementare il hook usando `sourceCustomerId` e `targetCustomerId` per trasferire le righe aggiornando `id_customer`, senza modificarne il contenuto.
+    - [ ] 6.11.3 Verificare che l'anteprima elenchi la tabella aggiuntiva e il modulo agganciato, senza invocare il hook o modificare le righe.
+    - [ ] 6.11.4 Eseguire un accorpamento completo e verificare trasferimento delle righe sorgenti, conservazione di quelle destinazione e assenza di riferimenti residui al cliente eliminato nella tabella del modulo. Verificare anche la diagnostica con modulo disabilitato o hook non agganciato, senza trasferimenti automatici del core sulla tabella.
+
+  **Completamento:** verifiche pertinenti superate, modulo di prova verificato e limiti documentati; nessuna pubblicazione o gestione automatica di PR implicita nella roadmap.
 
 ## Dipendenze e riferimenti
 

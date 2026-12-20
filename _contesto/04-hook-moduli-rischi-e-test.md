@@ -64,6 +64,12 @@ Decisione concordata: mostrare nell'anteprima due elenchi separati, tabelle aggi
 
 Gli elenchi aiutano l'operatore a individuare dati o moduli da verificare, ma non stabiliscono automaticamente chi possiede una tabella o quali dati siano coperti. La sola registrazione a `actionMergeCustomers` non certifica la compatibilità o la gestione completa del modulo. La scansione di `id_customer` non individua tutti i possibili riferimenti esterni.
 
+## Modulo di prova da creare alla fine
+
+Nella verifica finale creare un piccolo modulo di test, secondo gli standard PrestaShop, che installi una propria tabella MySQL/MariaDB con prefisso dell'installazione, campo `id_customer` e un dato di prova. Il modulo deve registrarsi a `actionMergeCustomers` e aggiornare le proprie righe dal `sourceCustomerId` al `targetCustomerId`, preservando contenuti e righe già appartenenti alla destinazione. Prevedere la pulizia della tabella alla disinstallazione.
+
+Usarlo per verificare insieme rilevamento della tabella, presenza del modulo nell'elenco degli agganciati, assenza di effetti nell'anteprima e trasferimento effettivo durante l'accorpamento. Controllare anche modulo disabilitato/hook non agganciato: il core non deve aggiornare automaticamente la tabella. Non introdurre nuovi parametri o rapporti di esito per supportare il modulo. Attività pianificata nel sottostep 6.11 della roadmap; il modulo non è ancora implementato.
+
 ## Conferme obbligatorie
 
 La checkbox indicata nel documento 01 è sempre obbligatoria e deselezionata all'apertura, anche se la scansione non trova tabelle residue. Validarla lato server senza introdurre un archivio dedicato delle conferme. La conferma non supera errori o conflitti bloccanti rilevati dal core, né eccezioni propagate alla procedura; il core non rileva tutti gli eventuali errori interni dei moduli.
