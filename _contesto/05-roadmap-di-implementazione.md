@@ -87,6 +87,7 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [ ] 6.7 Verificare Front Office: accessi sorgente/destinazione, ordini, documenti, resi, carrelli, guest tracking e link storici.
   - [ ] 6.8 Verificare volumi elevati, tempi di esecuzione e registrazione del hook per installazioni/aggiornamenti; nessuna nuova tabella per il tracciamento.
   - [ ] 6.9 Rivedere diff, convenzioni, traduzioni e documentazione; registrare limitazioni residue e riscontro ai criteri di accettazione.
+  - [ ] 6.10 Aggiornare il contesto ufficiale `.ai/Domain/Customer/CONTEXT.md` per documentare l'accorpamento e la manutenzione delle relazioni cliente: ogni nuova tabella o relazione va valutata per conteggi, conflitti, trasferimento, controllo fuori shop e test. Precisare che `TRANSFER_TABLES` copre i conteggi diretti attualmente previsti, mentre relazioni indirette e proprietà extra richiedono gestione dedicata. La scansione di `id_customer` segnala tabelle non gestite ma non ne determina automaticamente il trattamento; non rileva tutti i legami indiretti o i riferimenti con nomi differenti.
 
   **Completamento:** verifiche pertinenti superate e limiti documentati; nessuna pubblicazione o gestione automatica di PR implicita nella roadmap.
 
