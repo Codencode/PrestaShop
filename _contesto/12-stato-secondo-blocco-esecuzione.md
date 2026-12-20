@@ -2,6 +2,8 @@
 
 # Stato del secondo blocco di esecuzione: 4.3–4.5
 
+> Stato storico del blocco precedente: il collegamento definitivo di hook/cancellazione e gli sviluppi successivi sono descritti nel documento 13.
+
 ## Trasferimento nativo predisposto
 
 `CustomerMergeValidator::getTransferPlan()` prepara le azioni sulle collisioni già validate: associazioni di gruppo comuni, ID dei prezzi duplicati, profilo B2B duplicato e righe extra identificate dalle dimensioni della chiave primaria. Riusa i confronti del validatore; non introduce confronti commerciali nel repository.

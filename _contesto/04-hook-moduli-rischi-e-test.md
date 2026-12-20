@@ -6,7 +6,7 @@ Contratto concordato: hook convenzionale con i soli ID sorgente e destinazione; 
 
 ## Introduzione di actionMergeCustomers
 
-Prevedere esplicitamente il nuovo hook **`actionMergeCustomers`**, per permettere ai moduli esterni di trasferire i propri dati. È una proposta di estensione del core, non un hook già utilizzabile nella procedura attuale.
+Il nuovo hook **`actionMergeCustomers`** permette ai moduli esterni di trasferire i propri dati. La chiamata nel handler è ora predisposta come descritto nel documento 13; la registrazione nel catalogo e nel percorso di aggiornamento resta prevista in 5.1, prima dell'apertura del flusso Back Office.
 
 Contratto minimo, con nomi consigliati:
 

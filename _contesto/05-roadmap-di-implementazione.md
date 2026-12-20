@@ -55,15 +55,15 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
   Primo blocco 3.1–3.3 verificato storicamente con 47 test e 188 asserzioni su PHP 8.1/SQLite: [documento 09](09-stato-primo-blocco-anteprima.md). L'intero test d'integrazione dell'anteprima è stato successivamente verificato dall'utente su MySQL/MariaDB con 61 test e 2015 asserzioni: [documento 10](10-stato-secondo-blocco-anteprima.md). Step 3 concluso; le deprecazioni restano da classificare. Nessun trasferimento, cancellazione o interfaccia Back Office implementati.
 
-- [ ] **4. Implementare trasferimento nativo e transazione**
+- [x] **4. Implementare trasferimento nativo e transazione**
   - [x] 4.1 Introdurre comando, handler e servizi di accorpamento con connessione condivisa e rivalidazione del piano, compresi uguaglianza di `id_shop`, condivisione clienti disattivata e assenza di relazioni fuori shop.
   - [x] 4.2 Implementare rivalidazione finale ed eventuali lock interni all'accorpamento; non estendere il coordinamento a checkout, pagamenti o callback.
   - [x] 4.3 Trasferire integralmente indirizzi, ordini, resi, note di credito, carrelli, conversazioni, messaggi e collegamenti statistici, preservando ID e contenuti e aggiornando soltanto `id_customer` e i riferimenti tecnici necessari, comprese le chiavi secondo D05.
   - [x] 4.4 Gestire gruppi, regole personali, prezzi specifici, B2B ed extra properties secondo le politiche approvate.
-  - [ ] 4.5 Eliminare fisicamente cliente sorgente e sessioni solo dopo il trasferimento e i controlli finali; non riutilizzare indiscriminatamente la cancellazione cliente ordinaria. Metodo nativo implementato e testato; collegamento definitivo al handler da completare insieme al hook in 4.7.
-  - [ ] 4.6 Integrare logger nativo dopo commit, protezione dal doppio invio con controlli e lock interni e invalidazione delle cache; nessun registro dedicato o recupero garantito dell'esito dopo risposta persa.
-  - [ ] 4.7 Predisporre il dispatch del hook con i due ID prima della cancellazione sorgente e del commit, senza rendere disponibile l'operazione all'interfaccia.
-  - [ ] 4.8 Verificare integrità, conservazione dei dati destinazione, conflitti, rollback e idempotenza del trasferimento nativo.
+  - [x] 4.5 Eliminare fisicamente cliente sorgente e sessioni solo dopo il trasferimento, il hook e i controlli finali; non riutilizzare indiscriminatamente la cancellazione cliente ordinaria. Metodo collegato al handler e verificato nel flusso completo.
+  - [x] 4.6 Integrare logger nativo dopo commit, protezione dal doppio invio con controlli e lock interni e invalidazione delle cache; nessun registro dedicato o recupero garantito dell'esito dopo risposta persa.
+  - [x] 4.7 Predisporre il dispatch del hook con i due ID prima della cancellazione sorgente e del commit, senza rendere disponibile l'operazione all'interfaccia.
+  - [x] 4.8 Verificare integrità, conservazione dei dati destinazione, conflitti, rollback e idempotenza del trasferimento nativo.
 
   **Completamento:** trasferimento nativo verificato, con gestione atomica delle scritture sulla connessione prevista e senza esposizione prematura dal Back Office.
 
@@ -71,6 +71,9 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
   Blocco 4.3–4.5 predisposto e verificato: 10 test unitari/23 asserzioni e 102 test d'integrazione/3325 asserzioni superati. Dopo l'arresto iniziale, l'utente ha autorizzato l'analisi delle deprecazioni: corrette le cause nelle fixture e nella configurazione delle connessioni di test; deprecazioni dirette ridotte da 3897 a zero. Restano avvisi del kernel/dipendenze e dello schema XML generale, classificati nel [documento 12](12-stato-secondo-blocco-esecuzione.md). 4.3–4.4 conclusi; il metodo di 4.5 è verificato ma va ancora collegato dopo il hook in 4.7. Il handler resta bloccato con rollback fino a tale integrazione.
 
+  Stato corrente: collegati hook e cancellazione, rimossa l'indisponibilità temporanea, aggiunti logger dopo commit, invalidazione cache e distinzione degli errori successivi al commit. Dopo 11 test unitari/25 asserzioni e 7 casi mirati/241 asserzioni, l'utente ha completato la suite MySQL/MariaDB: **115 test superati, 3762 asserzioni**, nessuna deprecazione diretta segnalata. Lo step 4 è concluso. Corretto anche il test di rollback segnalato da PHPStan con `deadCode.unreachable`; l'analisi statica resta da riconfermare in CI. Dettagli nel [documento 13](13-completamento-esecuzione-nativa.md), che supera gli stati temporanei dei blocchi precedenti. Registrazione del hook, interfaccia e verifiche con modulo installabile restano negli step 5–6.
+
+// TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo eseguire lo STEP 5
 - [ ] **5. Integrare hook e flusso nella scheda cliente**
   - [ ] 5.1 Registrare `actionMergeCustomers` per nuove installazioni e aggiornamenti, quindi collegarlo al punto transazionale definito.
   - [ ] 5.2 Integrare il hook convenzionale e la gestione delle eccezioni propagate, senza rapporto degli esiti né verifiche automatiche dei dati modulari.
@@ -104,7 +107,9 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
     - [ ] 6.11.3 Verificare che l'anteprima elenchi la tabella aggiuntiva e il modulo agganciato, senza invocare il hook o modificare le righe.
     - [ ] 6.11.4 Eseguire un accorpamento completo e verificare trasferimento delle righe sorgenti, conservazione di quelle destinazione e assenza di riferimenti residui al cliente eliminato nella tabella del modulo. Verificare anche la diagnostica con modulo disabilitato o hook non agganciato, senza trasferimenti automatici del core sulla tabella.
 
-  **Completamento:** verifiche pertinenti superate, modulo di prova verificato e limiti documentati; nessuna pubblicazione o gestione automatica di PR implicita nella roadmap.
+  - [ ] 6.12 Alla fine, quando si preparerà la PR core della funzionalità, preparare anche una PR dedicata nel repository del modulo `autoupgrade` per registrare `actionMergeCustomers` negli aggiornamenti delle installazioni esistenti. Coordinare release di destinazione e riferimenti fra le due PR. Questa attività non va anticipata nel blocco 5.1–5.2; in quel blocco rimane la modifica del catalogo XML del core per le nuove installazioni. La pubblicazione delle PR avverrà su esplicita richiesta dell'utente.
+
+  **Completamento:** verifiche pertinenti superate, modulo di prova verificato, intervento autoupgrade coordinato nella fase finale delle PR e limiti documentati; nessuna pubblicazione o gestione automatica di PR implicita nella roadmap.
 
 ## Dipendenze e riferimenti
 
@@ -121,3 +126,4 @@ Ordine previsto: 1 → 2 → 3 → 4 → 5 → 6. I primi due step sono di defin
 - [10 - Stato del secondo blocco dell'anteprima](10-stato-secondo-blocco-anteprima.md)
 - [11 - Stato del primo blocco di esecuzione](11-stato-primo-blocco-esecuzione.md)
 - [12 - Stato del secondo blocco di esecuzione](12-stato-secondo-blocco-esecuzione.md)
+- [13 - Completamento dell'esecuzione nativa](13-completamento-esecuzione-nativa.md)

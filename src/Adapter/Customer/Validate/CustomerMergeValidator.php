@@ -29,6 +29,13 @@ final class CustomerMergeValidator
         }
     }
 
+    public function assertShopContext(ShopConstraint $expected, ShopConstraint $current): void
+    {
+        if (!$current->isSingleShopContext() || $current->getShopId()->getValue() !== $expected->getShopId()->getValue()) {
+            throw new CustomerMergeConstraintException('The current shop must match the customer merge shop.', CustomerMergeConstraintException::SHOP_CONTEXT_MISMATCH);
+        }
+    }
+
     public function assertCustomers(array $source, array $target, array $shop): void
     {
         if ([] === $shop || (bool) $shop['deleted'] || (bool) $shop['group_deleted']) {

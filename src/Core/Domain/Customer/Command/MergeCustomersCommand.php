@@ -9,21 +9,25 @@ declare(strict_types=1);
 namespace PrestaShop\PrestaShop\Core\Domain\Customer\Command;
 
 use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
+use PrestaShop\PrestaShop\Core\Domain\Employee\ValueObject\EmployeeId;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 
 final class MergeCustomersCommand
 {
     private readonly CustomerId $sourceCustomerId;
     private readonly CustomerId $targetCustomerId;
+    private readonly EmployeeId $employeeId;
 
     public function __construct(
         int $sourceCustomerId,
         int $targetCustomerId,
         private readonly ShopConstraint $shopConstraint,
         private readonly string $expectedPreviewToken,
+        int $employeeId,
     ) {
         $this->sourceCustomerId = new CustomerId($sourceCustomerId);
         $this->targetCustomerId = new CustomerId($targetCustomerId);
+        $this->employeeId = new EmployeeId($employeeId);
     }
 
     public function getSourceCustomerId(): CustomerId
@@ -44,5 +48,10 @@ final class MergeCustomersCommand
     public function getExpectedPreviewToken(): string
     {
         return $this->expectedPreviewToken;
+    }
+
+    public function getEmployeeId(): EmployeeId
+    {
+        return $this->employeeId;
     }
 }

@@ -24,4 +24,5 @@ final class CustomerMergeConstraintException extends CustomerException
     public const INCONSISTENT_RELATION = 12;
     public const STALE_PREVIEW = 13;
     public const BLOCKED_PREVIEW = 14;
+    public const SHOP_CONTEXT_MISMATCH = 15;
 }

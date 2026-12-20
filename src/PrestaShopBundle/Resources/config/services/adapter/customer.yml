@@ -119,6 +119,16 @@ services:
       - '@PrestaShop\PrestaShop\Adapter\Customer\Repository\CustomerMergeRepository'
       - '@PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider'
       - '@PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator'
+      - '@prestashop.core.hook.dispatcher'
+      - '@PrestaShop\PrestaShop\Adapter\Customer\CustomerMergeCacheClearer'
+      - '@prestashop.adapter.legacy.logger'
+      - '@PrestaShop\PrestaShop\Core\Context\ShopContext'
+
+  PrestaShop\PrestaShop\Adapter\CacheManager: ~
+
+  PrestaShop\PrestaShop\Adapter\Customer\CustomerMergeCacheClearer:
+    arguments:
+      - '@PrestaShop\PrestaShop\Adapter\CacheManager'
 
   PrestaShop\PrestaShop\Core\Domain\Customer\CommandHandler\MergeCustomersHandlerInterface:
     alias: PrestaShop\PrestaShop\Adapter\Customer\CommandHandler\MergeCustomersHandler
