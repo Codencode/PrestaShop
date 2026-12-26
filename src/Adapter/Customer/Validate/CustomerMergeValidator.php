@@ -24,6 +24,11 @@ final class CustomerMergeValidator
         if ($sourceCustomerId->getValue() === $targetCustomerId->getValue()) {
             throw new CustomerMergeConstraintException('Cannot merge a customer into itself.', CustomerMergeConstraintException::SAME_CUSTOMER);
         }
+        $this->assertSingleShop($shopConstraint);
+    }
+
+    public function assertSingleShop(ShopConstraint $shopConstraint): void
+    {
         if (!$shopConstraint->isSingleShopContext()) {
             throw new CustomerMergeConstraintException('Customer merging requires a single shop.', CustomerMergeConstraintException::SINGLE_SHOP_REQUIRED);
         }
@@ -38,24 +43,31 @@ final class CustomerMergeValidator
 
     public function assertCustomers(array $source, array $target, array $shop): void
     {
+        $this->assertShop($shop);
+        $this->assertCustomer($source, $shop);
+        $this->assertCustomer($target, $shop);
+        if (1 !== preg_match('/\A[0-9a-f]{32}\z/i', (string) $target['secure_key'])) {
+            throw new CustomerMergeConstraintException('The target customer has no usable secure key.', CustomerMergeConstraintException::INVALID_TARGET_SECURE_KEY);
+        }
+    }
+
+    public function assertShop(array $shop): void
+    {
         if ([] === $shop || (bool) $shop['deleted'] || (bool) $shop['group_deleted']) {
             throw new CustomerMergeConstraintException('The selected shop or shop group was not found.', CustomerMergeConstraintException::SHOP_NOT_FOUND);
         }
-
-        foreach ([$source, $target] as $customer) {
-            if ((bool) $customer['deleted']) {
-                throw new CustomerMergeConstraintException('An eliminated customer cannot be merged.', CustomerMergeConstraintException::DELETED_CUSTOMER);
-            }
-            if ((int) $customer['id_shop'] !== (int) $shop['id_shop'] || (int) $customer['id_shop_group'] !== (int) $shop['id_shop_group']) {
-                throw new CustomerMergeConstraintException('Both customers must belong to the selected shop.', CustomerMergeConstraintException::CUSTOMER_SHOP_MISMATCH);
-            }
-        }
-
         if ((bool) $shop['share_customer']) {
             throw new CustomerMergeConstraintException('Merging shared customers is not supported.', CustomerMergeConstraintException::SHARED_CUSTOMERS);
         }
-        if (1 !== preg_match('/\A[0-9a-f]{32}\z/i', (string) $target['secure_key'])) {
-            throw new CustomerMergeConstraintException('The target customer has no usable secure key.', CustomerMergeConstraintException::INVALID_TARGET_SECURE_KEY);
+    }
+
+    public function assertCustomer(array $customer, array $shop): void
+    {
+        if ((bool) $customer['deleted']) {
+            throw new CustomerMergeConstraintException('An eliminated customer cannot be merged.', CustomerMergeConstraintException::DELETED_CUSTOMER);
+        }
+        if ((int) $customer['id_shop'] !== (int) $shop['id_shop'] || (int) $customer['id_shop_group'] !== (int) $shop['id_shop_group']) {
+            throw new CustomerMergeConstraintException('Both customers must belong to the selected shop.', CustomerMergeConstraintException::CUSTOMER_SHOP_MISMATCH);
         }
     }
 

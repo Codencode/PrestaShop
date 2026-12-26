@@ -51,6 +51,7 @@ use PrestaShop\PrestaShop\Core\Search\Filters\CustomerDiscountFilters;
 use PrestaShop\PrestaShop\Core\Search\Filters\CustomerFilters;
 use PrestaShop\PrestaShop\Core\Search\Filters\CustomerOrderFilters;
 use PrestaShop\PrestaShop\Core\Search\Filters\CustomerViewedProductFilters;
+use PrestaShop\PrestaShop\Core\Security\Permission;
 use PrestaShopBundle\Component\CsvResponse;
 use PrestaShopBundle\Controller\Admin\PrestaShopAdminController;
 use PrestaShopBundle\Form\Admin\Sell\Customer\DeleteCustomersType;
@@ -1071,6 +1072,18 @@ class CustomerController extends PrestaShopAdminController
             'desc' => $this->trans('Edit customer', [], 'Admin.Orderscustomers.Feature'),
             'icon' => 'mode_edit',
         ];
+
+        if ($this->isGranted(Permission::UPDATE, 'AdminCustomers')
+            && $this->isGranted(Permission::DELETE, 'AdminCustomers')
+            && $this->getShopContext()->isSingleShopContext()
+            && !$this->getShopContext()->hasGroupSharingCustomers()
+        ) {
+            $toolbarButtons['merge'] = [
+                'href' => $this->generateUrl('admin_customers_merge_select', ['customerId' => $customerId]),
+                'desc' => $this->trans('Merge with another customer', [], 'Admin.Orderscustomers.Feature'),
+                'icon' => 'merge_type',
+            ];
+        }
 
         return $toolbarButtons;
     }

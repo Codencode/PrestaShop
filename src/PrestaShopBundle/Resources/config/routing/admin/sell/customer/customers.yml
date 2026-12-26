@@ -50,6 +50,34 @@ admin_customers_view:
   options:
     expose: true
 
+admin_customers_merge_select:
+  path: /{customerId}/merge
+  methods: [ GET ]
+  defaults:
+    _controller: PrestaShopBundle\Controller\Admin\Sell\Customer\CustomerMergeController::selectAction
+    _parent: admin_customers_index
+  requirements:
+    customerId: '[1-9]\d*'
+
+admin_customers_merge_preview:
+  path: /{customerId}/merge/preview
+  methods: [ POST ]
+  defaults:
+    _controller: PrestaShopBundle\Controller\Admin\Sell\Customer\CustomerMergeController::previewAction
+    _parent: admin_customers_index
+  requirements:
+    customerId: '[1-9]\d*'
+
+admin_customers_merge:
+  path: /{customerId}/merge/{previewId}
+  methods: [ POST ]
+  defaults:
+    _controller: PrestaShopBundle\Controller\Admin\Sell\Customer\CustomerMergeController::mergeAction
+    _parent: admin_customers_index
+  requirements:
+    customerId: '[1-9]\d*'
+    previewId: '[0-9a-f]{32}'
+
 admin_customers_set_private_note:
   path: /{customerId}/set-private-note
   methods: [ POST ]

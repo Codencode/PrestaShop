@@ -109,6 +109,11 @@ services:
     arguments:
       - '@PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider'
 
+  PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergeCandidateHandler:
+    autoconfigure: true
+    arguments:
+      - '@PrestaShop\PrestaShop\Adapter\Customer\CustomerMergePreviewProvider'
+
   PrestaShop\PrestaShop\Core\Domain\Customer\QueryHandler\GetCustomerMergePreviewHandlerInterface:
     alias: PrestaShop\PrestaShop\Adapter\Customer\QueryHandler\GetCustomerMergePreviewHandler
 

@@ -1,0 +1,65 @@
+{#
+ # For the full copyright and license information, please view the
+ # docs/licenses/LICENSE.txt file that was distributed with this source code.
+ #}
+{% extends '@PrestaShop/Admin/layout.html.twig' %}
+
+{% block content %}
+  <div class="card">
+    <h2 class="card-header">{{ 'Customer from the customer page'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
+    <div class="card-body">
+      {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: customer}, with_context = false) }}
+      <p class="mt-2 mb-0">{{ 'Shop'|trans({}, 'Admin.Global') }}: {{ shopName }} (#{{ customer.id_shop }})</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-header">{{ 'Select the other customer'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
+    <div class="card-body">
+      <form method="get" action="{{ searchUrl }}" class="mb-4">
+        {% if app.request.query.has('_token') %}
+          <input type="hidden" name="_token" value="{{ app.request.query.get('_token') }}">
+        {% endif %}
+        <label for="customer_search">{{ 'Search by customer ID, name or email'|trans({}, 'Admin.Orderscustomers.Feature') }}</label>
+        <div class="input-group">
+          <input type="search" class="form-control" id="customer_search" name="customer_search" value="{{ search }}" required>
+          <div class="input-group-append">
+            <button type="submit" class="btn btn-outline-primary">{{ 'Search'|trans({}, 'Admin.Actions') }}</button>
+          </div>
+        </div>
+      </form>
+
+      {% if candidates is not empty %}
+        <form method="post" action="{{ path('admin_customers_merge_preview', {customerId: customer.id_customer}) }}">
+          <input type="hidden" name="merge_token" value="{{ csrf_token('customer-merge-preview-' ~ customer.id_customer) }}">
+          <fieldset class="mb-3">
+            <legend class="h5">{{ 'Search results'|trans({}, 'Admin.Global') }}</legend>
+            {% for candidate in candidates %}
+              <div class="form-check">
+                <input type="radio" class="form-check-input" name="other_customer_id" id="merge-candidate-{{ candidate.id_customer }}" value="{{ candidate.id_customer }}" required>
+                <label class="form-check-label" for="merge-candidate-{{ candidate.id_customer }}">
+                  {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: candidate}, with_context = false) }}
+                </label>
+              </div>
+            {% endfor %}
+          </fieldset>
+          <fieldset class="mb-3">
+            <legend class="h5">{{ 'Merge direction'|trans({}, 'Admin.Orderscustomers.Feature') }}</legend>
+            <div class="form-check">
+              <input type="radio" class="form-check-input" name="direction" id="merge-into-other" value="into_other" checked required>
+              <label class="form-check-label" for="merge-into-other">{{ 'Merge customer #%id% into the selected customer.'|trans({'%id%': customer.id_customer}, 'Admin.Orderscustomers.Feature') }}</label>
+            </div>
+            <div class="form-check">
+              <input type="radio" class="form-check-input" name="direction" id="merge-into-current" value="into_current" required>
+              <label class="form-check-label" for="merge-into-current">{{ 'Merge the selected customer into customer #%id%.'|trans({'%id%': customer.id_customer}, 'Admin.Orderscustomers.Feature') }}</label>
+            </div>
+          </fieldset>
+          <button type="submit" class="btn btn-primary" id="preview-customer-merge">{{ 'Preview merge'|trans({}, 'Admin.Orderscustomers.Feature') }}</button>
+        </form>
+      {% elseif search is not empty %}
+        <p>{{ 'No other customers match your search in this shop.'|trans({}, 'Admin.Orderscustomers.Notification') }}</p>
+      {% endif %}
+    </div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ path('admin_customers_view', {customerId: customer.id_customer}) }}">{{ 'Back to customer'|trans({}, 'Admin.Orderscustomers.Feature') }}</a>
+{% endblock %}

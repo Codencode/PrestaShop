@@ -13,6 +13,8 @@ use PrestaShop\PrestaShop\Adapter\Customer\Validate\CustomerMergeValidator;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerMergeConstraintException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Query\GetCustomerMergePreview;
 use PrestaShop\PrestaShop\Core\Domain\Customer\QueryResult\CustomerMergePreview;
+use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
+use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 
 final class CustomerMergePreviewProvider
 {
@@ -20,6 +22,17 @@ final class CustomerMergePreviewProvider
         private readonly CustomerMergeRepository $repository,
         private readonly CustomerMergeValidator $validator,
     ) {
+    }
+
+    public function getCandidate(CustomerId $customerId, ShopConstraint $shopConstraint): array
+    {
+        $this->validator->assertSingleShop($shopConstraint);
+        $shop = $this->repository->getShop($shopConstraint->getShopId()->getValue());
+        $this->validator->assertShop($shop);
+        $customer = $this->repository->getCustomer($customerId);
+        $this->validator->assertCustomer($customer, $shop);
+
+        return $this->getCustomerSummary($customer);
     }
 
     public function getPreview(GetCustomerMergePreview $query): CustomerMergePreview

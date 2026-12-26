@@ -77,12 +77,12 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 - [ ] **5. Integrare hook e flusso nella scheda cliente**
   - [x] 5.1 Registrare `actionMergeCustomers` in `install-dev/data/xml/hook.xml` per le nuove installazioni. La registrazione per gli aggiornamenti è prevista al punto 6.12.
   - [x] 5.2 Verificare il collegamento al dispatcher standard dell'hook nel punto transazionale definito. I test di integrazione dello step 4 coprono i parametri, l'ordine del dispatch e il rollback in caso di eccezione propagata. La prova con un modulo installabile è prevista al punto 6.11.
-  - [ ] 5.3 Aggiungere esclusivamente il pulsante nella toolbar della scheda cliente e le route della procedura guidata.
-  - [ ] 5.4 Implementare ricerca, selezione, visualizzazione della direzione e inversione sorgente/destinazione.
-  - [ ] 5.5 Implementare l'anteprima del documento 01: direzione B → A, conteggi nativi, conflitti, elenchi tabelle/moduli e conferme obbligatorie su eliminazione, chiavi/link, moduli e rischio concorrente. Abilitare l'azione finale soltanto con tutte le conferme e senza conflitti; validare lato server.
-  - [ ] 5.6 Applicare permessi, CSRF, restrizione demo e protezione da richieste manipolate o anteprime obsolete.
-  - [ ] 5.7 Implementare esito, messaggi tradotti e apertura della destinazione; gestire errori senza dichiarare successi parziali come completi.
-  - [ ] 5.8 Verificare il percorso completo dalla scheda e il dispatch ai moduli, senza esigere ritorni o rapporti di completamento.
+  - [x] 5.3 Aggiungere esclusivamente il pulsante nella toolbar della scheda cliente e le route della procedura guidata.
+  - [x] 5.4 Implementare ricerca, selezione, visualizzazione della direzione e inversione sorgente/destinazione.
+  - [x] 5.5 Implementare l'anteprima del documento 01: direzione B → A, conteggi nativi, conflitti, elenchi tabelle/moduli e conferme obbligatorie su eliminazione, chiavi/link, moduli e rischio concorrente. Abilitare l'azione finale soltanto con tutte le conferme e senza conflitti; validare lato server.
+  - [x] 5.6 Applicare permessi di lettura, modifica e cancellazione, CSRF, restrizione demo e protezione da richieste manipolate o anteprime obsolete. Conservare in sessione l'ultima anteprima valida, associata a operatore, negozio e coppia ordinata di clienti.
+  - [x] 5.7 Implementare esito, messaggi tradotti e apertura della destinazione; gestire errori senza dichiarare successi parziali come completi.
+  - [ ] 5.8 Verificare il percorso completo dalla scheda. I test HTTP coprono accorpamento con direzione invertita, conferma moduli mancante, CSRF e anteprima obsoleta. L'esecuzione locale è in attesa del database MySQL/MariaDB di test: la connessione è stata rifiutata al bootstrap. Il dispatch è coperto dai test dello step 4, con prova tramite modulo installabile al punto 6.11.
 
   **Completamento:** flusso completo accessibile solo dalla scheda cliente, con hook operativo e conferme effettivamente obbligatorie.
 

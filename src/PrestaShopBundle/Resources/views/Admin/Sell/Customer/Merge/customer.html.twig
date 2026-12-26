@@ -1,0 +1,12 @@
+{#
+ # For the full copyright and license information, please view the
+ # docs/licenses/LICENSE.txt file that was distributed with this source code.
+ #}
+<strong>#{{ customer.id_customer }} · {{ customer.firstname }} {{ customer.lastname }}</strong>
+<span>{{ customer.email }}</span>
+<span class="badge badge-secondary">
+  {{ customer.is_guest ? 'Guest'|trans({}, 'Admin.Orderscustomers.Feature') : 'Registered'|trans({}, 'Admin.Orderscustomers.Feature') }}
+</span>
+<span class="badge {{ customer.active ? 'badge-success' : 'badge-secondary' }}">
+  {{ customer.active ? 'Enabled'|trans({}, 'Admin.Global') : 'Disabled'|trans({}, 'Admin.Global') }}
+</span>

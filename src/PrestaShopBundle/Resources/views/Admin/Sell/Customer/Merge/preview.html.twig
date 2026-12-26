@@ -1,0 +1,173 @@
+{#
+ # For the full copyright and license information, please view the
+ # docs/licenses/LICENSE.txt file that was distributed with this source code.
+ #}
+{% extends '@PrestaShop/Admin/layout.html.twig' %}
+
+{% block content %}
+  {% set categoryLabels = {
+    address: 'Addresses'|trans({}, 'Admin.Global'),
+    cart: 'Carts'|trans({}, 'Admin.Global'),
+    cart_rule: 'Cart rules'|trans({}, 'Admin.Global'),
+    customer_b2b: 'B2B profiles'|trans({}, 'Admin.Orderscustomers.Feature'),
+    customer_group: 'Customer group memberships'|trans({}, 'Admin.Orderscustomers.Feature'),
+    customer_thread: 'Customer service conversations'|trans({}, 'Admin.Orderscustomers.Feature'),
+    guest: 'Visitor records'|trans({}, 'Admin.Orderscustomers.Feature'),
+    message: 'Order and cart messages'|trans({}, 'Admin.Orderscustomers.Feature'),
+    order_return: 'Merchandise returns'|trans({}, 'Admin.Orderscustomers.Feature'),
+    order_slip: 'Credit slips'|trans({}, 'Admin.Orderscustomers.Feature'),
+    orders: 'Orders'|trans({}, 'Admin.Global'),
+    specific_price: 'Specific prices'|trans({}, 'Admin.Global'),
+    customer_message: 'Customer service messages'|trans({}, 'Admin.Orderscustomers.Feature'),
+    connections: 'Connections'|trans({}, 'Admin.Orderscustomers.Feature'),
+    business_entity_customer_b2b: 'Business entity assignments'|trans({}, 'Admin.Orderscustomers.Feature')
+  } %}
+  {% set conflictLabels = {
+    8: 'Related records belong to another shop.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    9: 'The accounts have conflicting specific prices.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    10: 'The accounts have conflicting B2B data.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    11: 'The accounts have conflicting additional fields.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    12: 'Some records have inconsistent customer associations.'|trans({}, 'Admin.Orderscustomers.Notification')
+  } %}
+
+  <div class="card">
+    <h2 class="card-header">{{ 'Merge direction'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <h3>{{ 'Source customer (deleted)'|trans({}, 'Admin.Orderscustomers.Feature') }}</h3>
+          {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: preview.sourceCustomer}, with_context = false) }}
+        </div>
+        <div class="col-md-6 mb-3">
+          <h3>{{ 'Destination customer (kept)'|trans({}, 'Admin.Orderscustomers.Feature') }}</h3>
+          {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: preview.targetCustomer}, with_context = false) }}
+        </div>
+      </div>
+      <p>{{ 'Shop'|trans({}, 'Admin.Global') }}: {{ shopName }} (#{{ preview.sourceCustomer.id_shop }})</p>
+      <p>{{ 'The source profile, credentials, subscription preferences and notes will be deleted. The destination profile and account type will be kept.'|trans({}, 'Admin.Orderscustomers.Feature') }}</p>
+      <form method="post" action="{{ path('admin_customers_merge_preview', {customerId: customerId}) }}">
+        <input type="hidden" name="merge_token" value="{{ csrf_token('customer-merge-preview-' ~ customerId) }}">
+        <input type="hidden" name="other_customer_id" value="{{ otherId }}">
+        <input type="hidden" name="direction" value="{{ reverseDirection }}">
+        <button type="submit" class="btn btn-outline-secondary">{{ 'Reverse merge direction'|trans({}, 'Admin.Orderscustomers.Feature') }}</button>
+      </form>
+    </div>
+  </div>
+
+  {% if preview.conflicts is not empty %}
+    <div class="alert alert-danger" role="alert">
+      <h2>{{ 'Resolve these conflicts before merging the customers'|trans({}, 'Admin.Orderscustomers.Notification') }}</h2>
+      <ul class="mb-0">
+        {% for conflict in preview.conflicts %}
+          <li>{{ conflictLabels[conflict.code] ?? ('Conflicting customer records.'|trans({}, 'Admin.Orderscustomers.Notification')) }}
+            {{ categoryLabels[conflict.table] ?? conflict.table }} ({{ conflict.count }})
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="card">
+    <h2 class="card-header">{{ 'Core data from the source customer'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
+    <div class="card-body">
+      <table class="table">
+        <thead><tr>
+          <th scope="col">{{ 'Category'|trans({}, 'Admin.Global') }}</th>
+          <th scope="col">{{ 'Source records'|trans({}, 'Admin.Orderscustomers.Feature') }}</th>
+          <th scope="col">{{ 'Identical records already in the destination'|trans({}, 'Admin.Orderscustomers.Feature') }}</th>
+        </tr></thead>
+        <tbody>
+          {% for category, count in preview.transferCounts %}
+            <tr>
+              <th scope="row">{{ categoryLabels[category] ?? category }}</th>
+              <td>{{ count }}</td>
+              <td>{{ preview.duplicateCounts[category] ?? 0 }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="mb-0">{{ 'Source sessions to delete: %count%'|trans({'%count%': preview.sessionsToDelete}, 'Admin.Orderscustomers.Feature') }}</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-header">{{ 'Third-party data and modules'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
+    <div class="card-body">
+      <p>{{ 'These lists help you check module compatibility. They do not prove that a table belongs to a module or that the module handles all its data.'|trans({}, 'Admin.Orderscustomers.Feature') }}</p>
+      <h3>{{ 'Additional tables with a customer ID column'|trans({}, 'Admin.Orderscustomers.Feature') }}</h3>
+      {% if preview.additionalTables is not empty %}
+        <ul>
+          {% for entry in preview.additionalTables %}
+            <li><code>{{ entry.table }}</code> · {{ '%count% source records'|trans({'%count%': entry.source_count}, 'Admin.Orderscustomers.Feature') }}
+              {% if entry.partially_managed %}· {{ 'Partly handled by the core'|trans({}, 'Admin.Orderscustomers.Feature') }}{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>{{ 'No additional tables detected.'|trans({}, 'Admin.Orderscustomers.Feature') }}</p>
+      {% endif %}
+      <h3>{{ 'Modules registered to %hook%'|trans({'%hook%': 'actionMergeCustomers'}, 'Admin.Orderscustomers.Feature') }}</h3>
+      {% if preview.hookModules is not empty %}
+        <ul>
+          {% for module in preview.hookModules %}
+            <li><code>{{ module.name }}</code> ·
+              {% if not module.active %}
+                {{ 'Inactive'|trans({}, 'Admin.Global') }}
+              {% elseif not module.enabled_in_shop %}
+                {{ 'Disabled in this shop'|trans({}, 'Admin.Orderscustomers.Feature') }}
+              {% else %}
+                {{ 'Enabled in this shop'|trans({}, 'Admin.Orderscustomers.Feature') }}
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>{{ 'No modules are registered to this hook in the current shop.'|trans({}, 'Admin.Orderscustomers.Feature') }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if previewId is not null %}
+    <div class="card">
+      <h2 class="card-header">{{ 'Confirm customer merge'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
+      <div class="card-body">
+        {% set confirmations = {
+          confirm_delete: 'I confirm that customer #%source% will be permanently deleted and that the related data will go to customer #%target%.'|trans({'%source%': preview.sourceCustomer.id_customer, '%target%': preview.targetCustomer.id_customer}, 'Admin.Orderscustomers.Feature'),
+          confirm_links: 'I understand that the transferred carts and orders will use the destination customer security key and that existing links may stop working.'|trans({}, 'Admin.Orderscustomers.Feature'),
+          confirm_modules: 'I checked third-party module compatibility and understand that module data may require additional action.'|trans({}, 'Admin.Orderscustomers.Feature'),
+          confirm_concurrency: 'I understand that this merge does not stop checkout or payments and may interfere with operations in progress.'|trans({}, 'Admin.Orderscustomers.Feature')
+        } %}
+        <form id="customer-merge-confirmations" method="post" action="{{ path('admin_customers_merge', {customerId: customerId, previewId: previewId}) }}">
+          <input type="hidden" name="merge_token" value="{{ csrf_token('customer-merge-' ~ previewId) }}">
+          {% for name, label in confirmations %}
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="{{ name }}" id="{{ name }}" value="1" required>
+              <label class="form-check-label" for="{{ name }}">{{ label }}</label>
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-danger mt-3" id="confirm-customer-merge">{{ 'Confirm customer merge'|trans({}, 'Admin.Orderscustomers.Feature') }}</button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+
+  <a class="btn btn-outline-secondary" href="{{ path('admin_customers_merge_select', {customerId: customerId}) }}">{{ 'Change customer selection'|trans({}, 'Admin.Orderscustomers.Feature') }}</a>
+{% endblock %}
+
+{% block javascripts %}
+  {{ parent() }}
+  {% if previewId is not null %}
+    <script>
+      (() => {
+        const form = document.getElementById('customer-merge-confirmations');
+        const button = document.getElementById('confirm-customer-merge');
+        const updateButton = () => {
+          button.disabled = !form.checkValidity();
+        };
+        form.addEventListener('change', updateButton);
+        window.addEventListener('pageshow', updateButton);
+        updateButton();
+      })();
+    </script>
+  {% endif %}
+{% endblock %}
