@@ -85,16 +85,17 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
   **Completamento:** flusso completo accessibile solo dalla scheda cliente, con hook operativo e conferme effettivamente obbligatorie.
 
-// TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo eseguire lo STEP 6
 - [ ] **6. Completare i test e la verifica finale**
   - [x] 6.1 Verificare regole, dati, conflitti e transazioni. Suite del 26 dicembre 2026: 11 test unitari (25 asserzioni) e 121 test d'integrazione MariaDB (3965 asserzioni), con deprecazioni.
   - [x] 6.2 Coprire tutte le combinazioni guest/registrato, e-mail uguali/diverse, account invalidi e inversione della direzione. La suite esegue il comando con tutte le otto combinazioni di tipo account e uguaglianza delle e-mail.
   - [x] 6.3 Coprire successo nello stesso shop e rifiuto di shop diversi, clienti condivisi con ordini separati, contesti errati e relazioni fuori shop; verificare anche B2B, prezzi, gruppi, consensi, extra properties e relazioni storiche.
   - [x] 6.4 Verificare i due parametri del merge, l'assenza di moduli, i moduli disabilitati e le eccezioni. La suite del merge copre il rollback con connessione condivisa e la persistenza delle scritture confermate su una seconda connessione. I quattro test del dispatcher legacy confermano il comportamento delle eccezioni intercettate e propagate. La prova con modulo installabile resta al 6.11.
   - [x] 6.5 Verificare doppio invio, mancata rielaborazione della sorgente eliminata dopo risposta persa, anteprima obsoleta, rivalidazione finale e conferma del rischio concorrente. Rimane il limite concordato per checkout e callback concorrenti.
-  - [ ] 6.6 Completare test UI di pulsante, selezione, anteprima, conferme, permessi, CSRF ed errori.
-  - [ ] 6.7 Verificare Front Office: accessi sorgente/destinazione, ordini, documenti, resi, carrelli, guest tracking e link storici.
-  - [ ] 6.8 Verificare volumi elevati, tempi di esecuzione e registrazione del hook per installazioni/aggiornamenti; nessuna nuova tabella per il tracciamento.
+  - [x] 6.6 Verificare pulsante, selezione, inversione dall'anteprima, quattro conferme, permessi, CSRF e anteprima obsoleta. La suite HTTP del 26 dicembre 2026 ha superato 11 test e 101 asserzioni, con deprecazioni. Il caso permessi usa il voter reale con un profilo abilitato alla lettura e alla modifica ma privo del permesso di cancellazione.
+  - [x] 6.7 Verificare sullo schema reale i dati letti dal Front Office dopo il merge: credenziali, ordini, fatture, note di credito, resi, carrelli, tracciamento guest e chiavi dei link storici. Le verifiche usano i metodi del core su destinazioni registrate e guest. Il collaudo non include il rendering delle pagine o dei PDF in un browser.
+  - [x] 6.8 Verificare il volume e la registrazione del hook per le nuove installazioni. La prova MariaDB ha trasferito 2.000 carrelli preservandone 250 già presenti; il caso isolato ha impiegato circa 3 secondi, incluso il setup, nell'ambiente locale. La suite HTTP ha verificato la presenza di `actionMergeCustomers` nel database installato. La registrazione e la verifica sugli aggiornamenti restano al 6.12.
+
+  // TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo ripartire dal punto 6.9
   - [ ] 6.9 Rivedere complessivamente il codice della funzionalità ed eseguire il refactor necessario per uniformare stile, nomi e responsabilità, eliminare duplicazioni e rispettare i pattern PrestaShop, senza introdurre astrazioni superflue. Correggere comunque i problemi strutturali appena emergono durante gli step. Dopo il refactor rieseguire i test pertinenti; rivedere diff, traduzioni e documentazione e registrare limitazioni residue e riscontro ai criteri di accettazione.
     - [ ] 6.9.1 Verificare la leggibilità del codice, la chiarezza dei nomi e delle responsabilità e la comprensibilità del flusso; semplificare i passaggi complessi dove possibile senza alterare le regole approvate.
     - [ ] 6.9.2 Verificare eventuali PHPDoc mancanti di classi e metodi e aggiungerli quando chiariscono contratti, vincoli o comportamenti non evidenti, secondo le convenzioni PrestaShop; evitare commenti che ripetono soltanto il codice o i tipi già dichiarati.
