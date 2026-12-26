@@ -13,7 +13,6 @@ use PrestaShop\PrestaShop\Core\CommandBus\CommandBusInterface;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Command\AddCustomerCommand;
 use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
-use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
@@ -63,10 +62,12 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
         $crawler = $this->client->request('GET', $customerPage);
         self::assertResponseIsSuccessful();
         $selectPage = $this->router->generate('admin_customers_merge_select', ['customerId' => $this->currentId]);
-        $selectionLinks = $crawler->filter('a[href]')->reduce(
-            static fn (Crawler $link): bool => parse_url((string) $link->attr('href'), PHP_URL_PATH) === parse_url($selectPage, PHP_URL_PATH)
+        $selectionLink = $crawler->filter('#page-header-desc-configuration-merge');
+        self::assertCount(1, $selectionLink);
+        self::assertSame(
+            parse_url($selectPage, PHP_URL_PATH),
+            parse_url((string) $selectionLink->attr('href'), PHP_URL_PATH),
         );
-        self::assertCount(1, $selectionLinks);
 
         $form = $this->openPreview('into_current');
         $this->client->request('POST', $form->getUri(), $form->getValues() + self::CONFIRMATIONS + [
@@ -96,7 +97,7 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
         $form = $this->openPreview();
         $this->client->request('POST', $form->getUri(), ['merge_token' => 'invalid'] + self::CONFIRMATIONS);
 
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        $this->assertRedirectPath($this->router->generate('admin_customers_index'), Response::HTTP_FOUND);
         self::assertSame('current-merge@example.com', $this->customerEmail($this->currentId));
     }
 
@@ -138,9 +139,9 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
         return $customerId->getValue();
     }
 
-    private function assertRedirectPath(string $url): void
+    private function assertRedirectPath(string $url, int $status = Response::HTTP_SEE_OTHER): void
     {
-        self::assertResponseRedirects(null, Response::HTTP_SEE_OTHER);
+        self::assertResponseRedirects(null, $status);
         self::assertSame(
             parse_url($url, PHP_URL_PATH),
             parse_url((string) $this->client->getResponse()->headers->get('Location'), PHP_URL_PATH),

@@ -73,8 +73,7 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
   Stato corrente: collegati hook e cancellazione, rimossa l'indisponibilità temporanea, aggiunti logger dopo commit, invalidazione cache e distinzione degli errori successivi al commit. Dopo 11 test unitari/25 asserzioni e 7 casi mirati/241 asserzioni, l'utente ha completato la suite MySQL/MariaDB: **115 test superati, 3762 asserzioni**, nessuna deprecazione diretta segnalata. Lo step 4 è concluso. Corretto anche il test di rollback segnalato da PHPStan con `deadCode.unreachable`; l'analisi statica resta da riconfermare in CI. Dettagli nel [documento 13](13-completamento-esecuzione-nativa.md), che supera gli stati temporanei dei blocchi precedenti. Registrazione del hook, interfaccia e verifiche con modulo installabile restano negli step 5–6.
 
-// TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo eseguire lo STEP 5
-- [ ] **5. Integrare hook e flusso nella scheda cliente**
+- [x] **5. Integrare hook e flusso nella scheda cliente**
   - [x] 5.1 Registrare `actionMergeCustomers` in `install-dev/data/xml/hook.xml` per le nuove installazioni. La registrazione per gli aggiornamenti è prevista al punto 6.12.
   - [x] 5.2 Verificare il collegamento al dispatcher standard dell'hook nel punto transazionale definito. I test di integrazione dello step 4 coprono i parametri, l'ordine del dispatch e il rollback in caso di eccezione propagata. La prova con un modulo installabile è prevista al punto 6.11.
   - [x] 5.3 Aggiungere esclusivamente il pulsante nella toolbar della scheda cliente e le route della procedura guidata.
@@ -82,10 +81,11 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
   - [x] 5.5 Implementare l'anteprima del documento 01: direzione B → A, conteggi nativi, conflitti, elenchi tabelle/moduli e conferme obbligatorie su eliminazione, chiavi/link, moduli e rischio concorrente. Abilitare l'azione finale soltanto con tutte le conferme e senza conflitti; validare lato server.
   - [x] 5.6 Applicare permessi di lettura, modifica e cancellazione, CSRF, restrizione demo e protezione da richieste manipolate o anteprime obsolete. Conservare in sessione l'ultima anteprima valida, associata a operatore, negozio e coppia ordinata di clienti.
   - [x] 5.7 Implementare esito, messaggi tradotti e apertura della destinazione; gestire errori senza dichiarare successi parziali come completi.
-  - [ ] 5.8 Verificare il percorso completo dalla scheda. I test HTTP coprono accorpamento con direzione invertita, conferma moduli mancante, CSRF e anteprima obsoleta. L'esecuzione locale è in attesa del database MySQL/MariaDB di test: la connessione è stata rifiutata al bootstrap. Il dispatch è coperto dai test dello step 4, con prova tramite modulo installabile al punto 6.11.
+  - [x] 5.8 Verificare il percorso completo dalla scheda. I test HTTP coprono accorpamento con direzione invertita, conferma moduli mancante, CSRF e anteprima obsoleta. Esecuzione del 26 dicembre 2026 su MariaDB: 4 test superati e 28 asserzioni, con deprecazioni. Il dispatch è coperto dai test dello step 4, con prova tramite modulo installabile al punto 6.11.
 
   **Completamento:** flusso completo accessibile solo dalla scheda cliente, con hook operativo e conferme effettivamente obbligatorie.
 
+// TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo eseguire lo STEP 6
 - [ ] **6. Completare i test e la verifica finale**
   - [ ] 6.1 Completare test unitari delle regole e test d'integrazione/Behat di dati, conflitti e transazioni.
   - [ ] 6.2 Coprire tutte le combinazioni guest/registrato, e-mail uguali/diverse, account invalidi e inversione della direzione.
