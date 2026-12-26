@@ -670,11 +670,15 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         $this->previewProvider->assertUnchanged(new GetCustomerMergePreview(10, 20, ShopConstraint::shop(1)), $token);
     }
 
-    #[DataProvider('accountTypes')]
-    public function testMergeCommandCommitsTheNativeTransfer(bool $sourceGuest, bool $targetGuest): void
+    #[DataProvider('accountTypesAndEmails')]
+    public function testMergeCommandCommitsTheNativeTransfer(bool $sourceGuest, bool $targetGuest, bool $sameEmail): void
     {
         $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $sourceGuest], ['id_customer' => 10]);
         $this->connection->update('merge_preview_test_customer', ['is_guest' => (int) $targetGuest], ['id_customer' => 20]);
+        if ($sameEmail) {
+            $this->connection->update('merge_preview_test_customer', ['email' => 'same@example.test'], ['id_customer' => 10]);
+            $this->connection->update('merge_preview_test_customer', ['email' => 'same@example.test'], ['id_customer' => 20]);
+        }
         $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
         $this->insert('customer_session', ['id_customer_session' => 1, 'id_customer' => 10]);
         $token = $this->preview()->getValidationToken();
@@ -687,6 +691,14 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer'));
         self::assertSame(20, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_address WHERE id_address = 1'));
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer_session'));
+    }
+
+    public static function accountTypesAndEmails(): iterable
+    {
+        foreach (self::accountTypes() as $name => [$sourceGuest, $targetGuest]) {
+            yield $name . ' with different emails' => [$sourceGuest, $targetGuest, false];
+            yield $name . ' with the same email' => [$sourceGuest, $targetGuest, true];
+        }
     }
 
     #[DataProvider('invalidSelections')]
@@ -1146,6 +1158,53 @@ final class GetCustomerMergePreviewHandlerTest extends KernelTestCase
         self::assertSame($token, $this->preview()->getValidationToken());
         self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_addon'));
         self::assertFalse(Cache::isStored('objectmodel_Customer_10_1_1'));
+    }
+
+    public function testTheMergeCannotRollBackModuleWritesCommittedOnAnotherConnection(): void
+    {
+        $this->insert('address', ['id_address' => 1, 'id_customer' => 10]);
+        $this->createFixtureTable('merge_preview_test_addon', ['id_customer' => 'integer']);
+        $this->insert('addon', ['id_customer' => 10]);
+        $otherConnection = DriverManager::getConnection($this->connection->getParams(), clone $this->connection->getConfiguration());
+        $dispatcher = $this->createMock(HookDispatcherInterface::class);
+        $dispatcher->expects(self::once())->method('dispatchWithParameters')->willReturnCallback(static function () use ($otherConnection): void {
+            $otherConnection->update('merge_preview_test_addon', ['id_customer' => 20], ['id_customer' => 10]);
+            throw new ModuleErrorException('Failure after an independent write.');
+        });
+        $this->logger->expects(self::never())->method('info');
+        $this->expectException(ModuleErrorException::class);
+        $this->expectExceptionMessage('Failure after an independent write.');
+
+        try {
+            $this->createMergeHandler($dispatcher)->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $this->preview()->getValidationToken(), 1));
+        } finally {
+            $otherConnection->close();
+            self::assertFalse($this->connection->isTransactionActive());
+            self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM merge_preview_test_customer'));
+            self::assertSame(10, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_address'));
+            self::assertSame(20, (int) $this->connection->fetchOne('SELECT id_customer FROM merge_preview_test_addon'));
+        }
+    }
+
+    public function testMergePreservesThousandsOfSourceRowsAndExistingDestinationRows(): void
+    {
+        $sourceCount = 2000;
+        $targetCount = 250;
+        $this->connection->transactional(function () use ($sourceCount, $targetCount): void {
+            for ($id = 1; $id <= $sourceCount + $targetCount; ++$id) {
+                $this->insert('cart', ['id_cart' => $id, 'id_shop' => 1, 'id_customer' => $id <= $sourceCount ? 10 : 20]);
+            }
+        });
+
+        $preview = $this->preview();
+        self::assertSame($sourceCount, $preview->getTransferCounts()['cart']);
+        $this->mergeHandler->handle(new MergeCustomersCommand(10, 20, ShopConstraint::shop(1), $preview->getValidationToken(), 1));
+
+        $rows = $this->connection->fetchAllAssociative('SELECT id_cart, id_customer, secure_key FROM merge_preview_test_cart ORDER BY id_cart');
+        self::assertSame(range(1, $sourceCount + $targetCount), array_map('intval', array_column($rows, 'id_cart')));
+        self::assertSame([20], array_values(array_unique(array_map('intval', array_column($rows, 'id_customer')))));
+        self::assertSame([str_repeat('2', 32)], array_values(array_unique(array_column(array_slice($rows, 0, $sourceCount), 'secure_key'))));
+        self::assertSame([''], array_values(array_unique(array_column(array_slice($rows, $sourceCount), 'secure_key'))));
     }
 
     public function testANativeRelationAddedByTheHookPreventsDeletionAndRollsBack(): void

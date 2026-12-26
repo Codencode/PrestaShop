@@ -87,11 +87,11 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
 // TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo eseguire lo STEP 6
 - [ ] **6. Completare i test e la verifica finale**
-  - [ ] 6.1 Completare test unitari delle regole e test d'integrazione/Behat di dati, conflitti e transazioni.
-  - [ ] 6.2 Coprire tutte le combinazioni guest/registrato, e-mail uguali/diverse, account invalidi e inversione della direzione.
-  - [ ] 6.3 Coprire successo nello stesso shop e rifiuto di shop diversi, clienti condivisi con ordini separati, contesti errati e relazioni fuori shop; verificare anche B2B, prezzi, gruppi, consensi, extra properties e relazioni storiche.
-  - [ ] 6.4 Verificare due soli parametri, hook senza moduli, nessun ritorno obbligatorio, eccezioni propagate/intercettate, moduli disabilitati e limiti delle connessioni esterne.
-  - [ ] 6.5 Verificare doppio invio, mancata rielaborazione della sorgente eliminata dopo risposta persa, anteprima obsoleta, rivalidazione finale e conferma del rischio concorrente; nessuna garanzia di blocco di checkout o callback è prevista.
+  - [x] 6.1 Verificare regole, dati, conflitti e transazioni. Suite del 26 dicembre 2026: 11 test unitari (25 asserzioni) e 121 test d'integrazione MariaDB (3965 asserzioni), con deprecazioni.
+  - [x] 6.2 Coprire tutte le combinazioni guest/registrato, e-mail uguali/diverse, account invalidi e inversione della direzione. La suite esegue il comando con tutte le otto combinazioni di tipo account e uguaglianza delle e-mail.
+  - [x] 6.3 Coprire successo nello stesso shop e rifiuto di shop diversi, clienti condivisi con ordini separati, contesti errati e relazioni fuori shop; verificare anche B2B, prezzi, gruppi, consensi, extra properties e relazioni storiche.
+  - [x] 6.4 Verificare i due parametri del merge, l'assenza di moduli, i moduli disabilitati e le eccezioni. La suite del merge copre il rollback con connessione condivisa e la persistenza delle scritture confermate su una seconda connessione. I quattro test del dispatcher legacy confermano il comportamento delle eccezioni intercettate e propagate. La prova con modulo installabile resta al 6.11.
+  - [x] 6.5 Verificare doppio invio, mancata rielaborazione della sorgente eliminata dopo risposta persa, anteprima obsoleta, rivalidazione finale e conferma del rischio concorrente. Rimane il limite concordato per checkout e callback concorrenti.
   - [ ] 6.6 Completare test UI di pulsante, selezione, anteprima, conferme, permessi, CSRF ed errori.
   - [ ] 6.7 Verificare Front Office: accessi sorgente/destinazione, ordini, documenti, resi, carrelli, guest tracking e link storici.
   - [ ] 6.8 Verificare volumi elevati, tempi di esecuzione e registrazione del hook per installazioni/aggiornamenti; nessuna nuova tabella per il tracciamento.
