@@ -75,8 +75,8 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
 // TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo eseguire lo STEP 5
 - [ ] **5. Integrare hook e flusso nella scheda cliente**
-  - [ ] 5.1 Registrare `actionMergeCustomers` per nuove installazioni e aggiornamenti, quindi collegarlo al punto transazionale definito.
-  - [ ] 5.2 Integrare il hook convenzionale e la gestione delle eccezioni propagate, senza rapporto degli esiti né verifiche automatiche dei dati modulari.
+  - [x] 5.1 Registrare `actionMergeCustomers` in `install-dev/data/xml/hook.xml` per le nuove installazioni. La registrazione per gli aggiornamenti è prevista al punto 6.12.
+  - [x] 5.2 Verificare il collegamento al dispatcher standard dell'hook nel punto transazionale definito. I test di integrazione dello step 4 coprono i parametri, l'ordine del dispatch e il rollback in caso di eccezione propagata. La prova con un modulo installabile è prevista al punto 6.11.
   - [ ] 5.3 Aggiungere esclusivamente il pulsante nella toolbar della scheda cliente e le route della procedura guidata.
   - [ ] 5.4 Implementare ricerca, selezione, visualizzazione della direzione e inversione sorgente/destinazione.
   - [ ] 5.5 Implementare l'anteprima del documento 01: direzione B → A, conteggi nativi, conflitti, elenchi tabelle/moduli e conferme obbligatorie su eliminazione, chiavi/link, moduli e rischio concorrente. Abilitare l'azione finale soltanto con tutte le conferme e senza conflitti; validare lato server.
