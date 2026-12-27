@@ -59,6 +59,15 @@ admin_customers_merge_select:
   requirements:
     customerId: '[1-9]\d*'
 
+admin_customers_merge_search:
+  path: /{customerId}/merge/search
+  methods: [ GET ]
+  defaults:
+    _controller: PrestaShopBundle\Controller\Admin\Sell\Customer\CustomerMergeController::searchAction
+    _parent: admin_customers_index
+  requirements:
+    customerId: '[1-9]\d*'
+
 admin_customers_merge_preview:
   path: /{customerId}/merge/preview
   methods: [ POST ]

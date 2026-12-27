@@ -1,0 +1,17 @@
+{#
+ # For the full copyright and license information, please view the
+ # docs/licenses/LICENSE.txt file that was distributed with this source code.
+ #}
+{% if candidates is empty %}
+  <p>{{ 'No other customers match your search in this shop.'|trans({}, 'Admin.Orderscustomers.Notification') }}</p>
+{% else %}
+  <ul class="list-group mb-3" aria-label="{{ 'Search results'|trans({}, 'Admin.Global') }}">
+    {% for candidate in candidates %}
+      <li class="list-unstyled">
+        <button type="button" class="list-group-item list-group-item-action text-left" data-customer-id="{{ candidate.id_customer }}">
+          {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: candidate}, with_context: false) }}
+        </button>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}

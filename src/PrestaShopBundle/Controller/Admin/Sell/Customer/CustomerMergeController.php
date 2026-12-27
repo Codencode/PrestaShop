@@ -32,7 +32,7 @@ final class CustomerMergeController extends PrestaShopAdminController
 
     #[AdminSecurity(self::PERMISSIONS, redirectRoute: 'admin_customers_index')]
     #[DemoRestricted(redirectRoute: 'admin_customers_index')]
-    public function selectAction(int $customerId, Request $request): Response
+    public function selectAction(int $customerId): Response
     {
         $shopConstraint = $this->getShopContext()->getShopConstraint();
         try {
@@ -44,16 +44,27 @@ final class CustomerMergeController extends PrestaShopAdminController
             return $this->redirectToRoute('admin_customers_index');
         }
 
-        $search = trim($request->query->getString('customer_search'));
-
         return $this->render('@PrestaShop/Admin/Sell/Customer/Merge/select.html.twig', [
             'layoutTitle' => $this->trans('Merge customer accounts', [], 'Admin.Orderscustomers.Feature'),
             'customer' => $customer,
-            'candidates' => $this->findCandidates($search, $customerId, $shopConstraint),
-            'search' => $search,
             'shopName' => $this->getShopContext()->getName(),
-            'searchUrl' => $this->generateUrl('admin_customers_merge_select', ['customerId' => $customerId]),
         ]);
+    }
+
+    #[AdminSecurity(self::PERMISSIONS, redirectRoute: 'admin_customers_index')]
+    #[DemoRestricted(redirectRoute: 'admin_customers_index')]
+    public function searchAction(int $customerId, Request $request): Response
+    {
+        $shopConstraint = $this->getShopContext()->getShopConstraint();
+        try {
+            $this->dispatchQuery(new GetCustomerMergeCandidate($customerId, $shopConstraint));
+        } catch (CustomerException) {
+            return new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $this->render('@PrestaShop/Admin/Sell/Customer/Merge/search_results.html.twig', [
+            'candidates' => $this->findCandidates(trim($request->query->getString('customer_search')), $customerId, $shopConstraint),
+        ], new Response(headers: ['Cache-Control' => 'no-store, private']));
     }
 
     #[AdminSecurity(self::PERMISSIONS, redirectRoute: 'admin_customers_index')]

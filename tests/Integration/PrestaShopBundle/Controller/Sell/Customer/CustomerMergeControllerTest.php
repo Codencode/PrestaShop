@@ -28,6 +28,7 @@ use PrestaShopBundle\Entity\Employee\Employee;
 use PrestaShopBundle\Entity\Employee\Profile;
 use PrestaShopBundle\Security\Admin\EmployeeProvider;
 use PrestaShopBundle\Security\Voter\PageVoter;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
@@ -178,6 +179,31 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
         self::assertCount(0, $crawler->filter('#page-header-desc-configuration-merge'));
         $this->client->request('GET', $this->router->generate('admin_customers_merge_select', ['customerId' => $this->currentId]));
         $this->assertRedirectPath($this->router->generate('admin_customers_index'), Response::HTTP_FOUND);
+        $this->client->xmlHttpRequest('GET', $this->router->generate('admin_customers_merge_search', [
+            'customerId' => $this->currentId,
+            'customer_search' => 'other-merge@example.com',
+        ]));
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
+    public function testTheAjaxSearchReturnsSelectableCustomersWithAccountBadges(): void
+    {
+        $this->connection->update($this->dbPrefix . 'customer', ['is_guest' => 1, 'active' => 0], ['id_customer' => $this->otherId]);
+        $deletedId = $this->createCustomer('deleted-merge@example.com');
+        $this->connection->update($this->dbPrefix . 'customer', ['deleted' => 1], ['id_customer' => $deletedId]);
+
+        foreach (['Merge Customer', 'other-merge@example.com', (string) $this->otherId] as $query) {
+            $crawler = $this->client->xmlHttpRequest('GET', $this->router->generate('admin_customers_merge_search', [
+                'customerId' => $this->currentId,
+                'customer_search' => $query,
+            ]));
+
+            self::assertResponseIsSuccessful();
+            $result = $crawler->filter('button[data-customer-id]');
+            self::assertCount(1, $result);
+            self::assertSame((string) $this->otherId, $result->attr('data-customer-id'));
+            self::assertSame(['Guest', 'Disabled'], $result->filter('.badge')->each(static fn (Crawler $badge): string => $badge->text()));
+        }
     }
 
     public function testTheTestInstallationRegistersTheMergeHook(): void
@@ -264,7 +290,6 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
     {
         $crawler = $this->client->request('GET', $this->router->generate('admin_customers_merge_select', [
             'customerId' => $this->currentId,
-            'customer_search' => 'other-merge@example.com',
         ]));
         self::assertResponseIsSuccessful();
         $crawler = $this->client->submit($crawler->selectButton('preview-customer-merge')->form([
