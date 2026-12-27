@@ -8,7 +8,7 @@
   <div class="card">
     <h2 class="card-header">{{ 'Customer from the customer page'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
     <div class="card-body">
-      {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: customer}, with_context = false) }}
+      {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: customer}, with_context: false) }}
       <p class="mt-2 mb-0">{{ 'Shop'|trans({}, 'Admin.Global') }}: {{ shopName }} (#{{ customer.id_shop }})</p>
     </div>
   </div>
@@ -38,7 +38,7 @@
               <div class="form-check">
                 <input type="radio" class="form-check-input" name="other_customer_id" id="merge-candidate-{{ candidate.id_customer }}" value="{{ candidate.id_customer }}" required>
                 <label class="form-check-label" for="merge-candidate-{{ candidate.id_customer }}">
-                  {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: candidate}, with_context = false) }}
+                  {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: candidate}, with_context: false) }}
                 </label>
               </div>
             {% endfor %}

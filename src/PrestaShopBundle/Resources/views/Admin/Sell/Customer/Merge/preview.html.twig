@@ -20,14 +20,14 @@
     specific_price: 'Specific prices'|trans({}, 'Admin.Global'),
     customer_message: 'Customer service messages'|trans({}, 'Admin.Orderscustomers.Feature'),
     connections: 'Connections'|trans({}, 'Admin.Orderscustomers.Feature'),
-    business_entity_customer_b2b: 'Business entity assignments'|trans({}, 'Admin.Orderscustomers.Feature')
+    business_entity_customer_b2b: 'Business entity assignments'|trans({}, 'Admin.Orderscustomers.Feature'),
   } %}
   {% set conflictLabels = {
     8: 'Related records belong to another shop.'|trans({}, 'Admin.Orderscustomers.Notification'),
     9: 'The accounts have conflicting specific prices.'|trans({}, 'Admin.Orderscustomers.Notification'),
     10: 'The accounts have conflicting B2B data.'|trans({}, 'Admin.Orderscustomers.Notification'),
     11: 'The accounts have conflicting additional fields.'|trans({}, 'Admin.Orderscustomers.Notification'),
-    12: 'Some records have inconsistent customer associations.'|trans({}, 'Admin.Orderscustomers.Notification')
+    12: 'Some records have inconsistent customer associations.'|trans({}, 'Admin.Orderscustomers.Notification'),
   } %}
 
   <div class="card">
@@ -36,11 +36,11 @@
       <div class="row">
         <div class="col-md-6 mb-3">
           <h3>{{ 'Source customer (deleted)'|trans({}, 'Admin.Orderscustomers.Feature') }}</h3>
-          {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: preview.sourceCustomer}, with_context = false) }}
+          {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: preview.sourceCustomer}, with_context: false) }}
         </div>
         <div class="col-md-6 mb-3">
           <h3>{{ 'Destination customer (kept)'|trans({}, 'Admin.Orderscustomers.Feature') }}</h3>
-          {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: preview.targetCustomer}, with_context = false) }}
+          {{ include('@PrestaShop/Admin/Sell/Customer/Merge/customer.html.twig', {customer: preview.targetCustomer}, with_context: false) }}
         </div>
       </div>
       <p>{{ 'Shop'|trans({}, 'Admin.Global') }}: {{ shopName }} (#{{ preview.sourceCustomer.id_shop }})</p>
@@ -135,7 +135,7 @@
           confirm_delete: 'I confirm that customer #%source% will be permanently deleted and that the related data will go to customer #%target%.'|trans({'%source%': preview.sourceCustomer.id_customer, '%target%': preview.targetCustomer.id_customer}, 'Admin.Orderscustomers.Feature'),
           confirm_links: 'I understand that the transferred carts and orders will use the destination customer security key and that existing links may stop working.'|trans({}, 'Admin.Orderscustomers.Feature'),
           confirm_modules: 'I checked third-party module compatibility and understand that module data may require additional action.'|trans({}, 'Admin.Orderscustomers.Feature'),
-          confirm_concurrency: 'I understand that this merge does not stop checkout or payments and may interfere with operations in progress.'|trans({}, 'Admin.Orderscustomers.Feature')
+          confirm_concurrency: 'I understand that this merge does not stop checkout or payments and may interfere with operations in progress.'|trans({}, 'Admin.Orderscustomers.Feature'),
         } %}
         <form id="customer-merge-confirmations" method="post" action="{{ path('admin_customers_merge', {customerId: customerId, previewId: previewId}) }}">
           <input type="hidden" name="merge_token" value="{{ csrf_token('customer-merge-' ~ previewId) }}">
