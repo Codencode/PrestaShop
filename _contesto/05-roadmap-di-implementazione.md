@@ -100,9 +100,9 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
     - [x] 6.9.2 Chiarire nei PHPDoc l'origine del token, l'ordine dei lock e le condizioni del trasferimento nativo.
     - [x] 6.9.3 Verificare commenti e TODO, allineare i documenti 01–02 all'interfaccia AJAX e all'esecuzione effettiva. I marker iniziali restano fino alla conclusione prevista.
 
-  // TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo ripartire dal punto 6.10
-  - [ ] 6.10 Aggiornare il contesto ufficiale `.ai/Domain/Customer/CONTEXT.md` per documentare l'accorpamento e la manutenzione delle relazioni cliente: ogni nuova tabella o relazione va valutata per conteggi, conflitti, trasferimento, controllo fuori shop e test. Precisare che `TRANSFER_TABLES` copre i conteggi diretti attualmente previsti, mentre relazioni indirette e proprietà extra richiedono gestione dedicata. La scansione di `id_customer` segnala tabelle non gestite ma non ne determina automaticamente il trattamento; non rileva tutti i legami indiretti o i riferimenti con nomi differenti.
+  - [x] 6.10 Aggiornato il [contesto ufficiale Customer](../.ai/Domain/Customer/CONTEXT.md) con le regole per mantenere l'accorpamento quando si aggiungono tabelle o relazioni: conteggi, conflitti, controllo del negozio, rivalidazione, trasferimento e test. Documentati il perimetro di `TRANSFER_TABLES`, la gestione dedicata delle relazioni indirette e delle proprietà extra e i limiti della scansione di `id_customer`.
 
+  // TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo ripartire dal punto 6.11
   - [ ] 6.11 Creare alla fine un piccolo modulo di test per `actionMergeCustomers`, conforme agli standard PrestaShop e utilizzabile nell'ambiente MySQL/MariaDB di test.
     - [ ] 6.11.1 Creare all'installazione una tabella del modulo con prefisso dell'installazione, `id_customer` e un semplice dato di prova; registrare il modulo al hook e prevedere la pulizia alla disinstallazione.
     - [ ] 6.11.2 Predisporre righe di prova per sorgente e destinazione; implementare il hook usando `sourceCustomerId` e `targetCustomerId` per trasferire le righe aggiornando `id_customer`, senza modificarne il contenuto.
