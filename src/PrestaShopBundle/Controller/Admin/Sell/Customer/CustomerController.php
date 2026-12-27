@@ -1073,16 +1073,28 @@ class CustomerController extends PrestaShopAdminController
             'icon' => 'mode_edit',
         ];
 
+        $shopContext = $this->getShopContext();
+        $isSingleShopContext = $shopContext->isSingleShopContext();
         if ($this->isGranted(Permission::UPDATE, 'AdminCustomers')
             && $this->isGranted(Permission::DELETE, 'AdminCustomers')
-            && $this->getShopContext()->isSingleShopContext()
-            && !$this->getShopContext()->hasGroupSharingCustomers()
+            && (!$isSingleShopContext || !$shopContext->hasGroupSharingCustomers())
         ) {
             $toolbarButtons['merge'] = [
-                'href' => $this->generateUrl('admin_customers_merge_select', ['customerId' => $customerId]),
                 'desc' => $this->trans('Merge with another customer', [], 'Admin.Orderscustomers.Feature'),
                 'icon' => 'merge_type',
+                'disabled' => !$isSingleShopContext,
             ];
+
+            if ($isSingleShopContext) {
+                $toolbarButtons['merge']['href'] = $this->generateUrl('admin_customers_merge_select', ['customerId' => $customerId]);
+            } else {
+                $toolbarButtons['merge']['floating_class'] = 'disabled auto-pointer-events';
+                $toolbarButtons['merge']['help'] = $this->trans(
+                    'You can use this feature in a single-store context only. Switch contexts to enable it.',
+                    [],
+                    'Admin.Orderscustomers.Feature'
+                );
+            }
         }
 
         return $toolbarButtons;
