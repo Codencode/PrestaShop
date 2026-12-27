@@ -71,11 +71,14 @@
   <div class="card">
     <h2 class="card-header">{{ 'Core data from the source customer'|trans({}, 'Admin.Orderscustomers.Feature') }}</h2>
     <div class="card-body">
+      <p>
+        {{ 'The counts show the source customer’s records before the merge. For categories that support deduplication, only one copy is kept when an identical record already exists for the destination customer.'|trans({}, 'Admin.Orderscustomers.Feature') }}
+      </p>
       <table class="table">
         <thead><tr>
           <th scope="col">{{ 'Category'|trans({}, 'Admin.Global') }}</th>
           <th scope="col">{{ 'Source records'|trans({}, 'Admin.Orderscustomers.Feature') }}</th>
-          <th scope="col">{{ 'Identical records already in the destination'|trans({}, 'Admin.Orderscustomers.Feature') }}</th>
+          <th scope="col">{{ 'Duplicates to skip'|trans({}, 'Admin.Orderscustomers.Feature') }}</th>
         </tr></thead>
         <tbody>
           {% for category, count in preview.transferCounts %}
