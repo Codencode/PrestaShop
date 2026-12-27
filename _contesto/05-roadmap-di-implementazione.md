@@ -102,14 +102,18 @@ Step 1 completato: [regole funzionali D01–D07](06-regole-funzionali-da-approva
 
   - [x] 6.10 Aggiornato il [contesto ufficiale Customer](../.ai/Domain/Customer/CONTEXT.md) con le regole per mantenere l'accorpamento quando si aggiungono tabelle o relazioni: conteggi, conflitti, controllo del negozio, rivalidazione, trasferimento e test. Documentati il perimetro di `TRANSFER_TABLES`, la gestione dedicata delle relazioni indirette e delle proprietà extra e i limiti della scansione di `id_customer`.
 
-  // TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo ripartire dal punto 6.11
-  - [ ] 6.11 Creare il modulo di prova installabile `customermergetest` in `tests/Resources/modules/customermergetest/`, utilizzabile dai test d'integrazione con MySQL/MariaDB e copiabile in `modules/` per la prova manuale nel Back Office di sviluppo.
-    - [ ] 6.11.1 All'installazione, creare la tabella InnoDB `PREFIX_customermergetest_record` con il prefisso dell'installazione, una chiave primaria autonumerica, `id_customer` con indice non univoco e `test_value`. Agganciare il modulo a `actionMergeCustomers` e a `displayAdminCustomers`. Rimuovere la tabella del modulo alla disinstallazione.
-    - [ ] 6.11.2 Aggiungere un riquadro nella scheda cliente per leggere le righe e salvarne di nuove per quel cliente. Nei test d'integrazione, preparare righe per sorgente e destinazione. Implementare `actionMergeCustomers` usando `sourceCustomerId` e `targetCustomerId` per aggiornare solo `id_customer`, conservando gli ID delle righe, i valori di prova e i dati già presenti nella destinazione.
-    - [ ] 6.11.3 Verificare che l'anteprima elenchi la tabella aggiuntiva e il modulo agganciato, senza invocare il hook o modificare le righe.
-    - [ ] 6.11.4 Eseguire un accorpamento completo e verificare trasferimento delle righe sorgenti, conservazione di quelle destinazione e assenza di riferimenti residui al cliente eliminato nella tabella del modulo. Verificare anche la diagnostica con modulo disabilitato o hook non agganciato, senza trasferimenti automatici del core sulla tabella.
-    - [ ] 6.11.5 Dopo aver creato e collaudato il modulo, verificare che il [promemoria per la PR](14-promemoria-per-la-pr.md) corrisponda al modulo effettivamente realizzato. Aggiornare, se necessario, percorso, installazione, nomi nel Back Office e passaggi di «How to test».
+  - [x] 6.11 Creato il modulo di prova installabile `customermergetest` in `tests/Resources/modules/customermergetest/`, utilizzato dai test d'integrazione con MariaDB e copiabile in `modules/` per la prova manuale nel Back Office di sviluppo.
+    - [x] 6.11.1 L'installazione crea la tabella InnoDB `PREFIX_customermergetest_record` con chiave primaria autonumerica, `id_customer` indicizzato e `test_value`. Il modulo si aggancia a `actionMergeCustomers` e a `displayAdminCustomers`. La disinstallazione rimuove la tabella.
+    - [x] 6.11.2 Il riquadro nella scheda cliente consente di aggiungere e leggere le righe di prova. Il test copre il salvataggio dal riquadro. L'hook usa `sourceCustomerId` e `targetCustomerId` e aggiorna solo `id_customer`.
+    - [x] 6.11.3 L'anteprima rileva la tabella, conta la riga sorgente e mostra il modulo agganciato con il suo stato. Le righe rimangono invariate fino alla conferma.
+    - [x] 6.11.4 Nel test HTTP con modulo abilitato, entrambe le righe compaiono sulla scheda della destinazione con gli stessi ID e valori. Nel caso con modulo disabilitato, la diagnostica resta visibile e il core lascia intatte le righe. Entrambi i test superati su MariaDB, con deprecazioni.
+    - [x] 6.11.5 Verificato e aggiornato il [promemoria per la PR](14-promemoria-per-la-pr.md) con percorso, installazione, nomi effettivi nel Back Office e passaggi di «How to test».
 
+  // TODO <cnc-notice> ========== ACCORPAMENTO UTENTI ========== >>>>>>>>>> SONO ARRIVATO QUI: devo
+    - devo testare il modulo `customermergetest`
+    - devo testare la procedura completa con il modulo
+    - ripartire dal punto 6.12
+  // =============================================================
   - [ ] 6.12 Alla fine, quando si preparerà la PR core della funzionalità, preparare anche una PR dedicata nel repository del modulo `autoupgrade` per registrare `actionMergeCustomers` negli aggiornamenti delle installazioni esistenti. Coordinare release di destinazione e riferimenti fra le due PR. Questa attività non va anticipata nel blocco 5.1–5.2; in quel blocco rimane la modifica del catalogo XML del core per le nuove installazioni. La pubblicazione delle PR avverrà su esplicita richiesta dell'utente.
 
   Per il modulo di prova da includere nella PR e i passaggi da riportare in «How to test», usare il [promemoria per la PR](14-promemoria-per-la-pr.md).

@@ -1,0 +1,8 @@
+customermergetest_add_record:
+  path: /customermergetest/{customerId}/records
+  methods: [ POST ]
+  defaults:
+    _controller: PrestaShop\Module\CustomerMergeTest\Controller\RecordController::addAction
+    _parent: admin_customers_index
+  requirements:
+    customerId: '[1-9]\d*'

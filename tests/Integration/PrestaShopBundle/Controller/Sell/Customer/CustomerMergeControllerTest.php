@@ -8,28 +8,34 @@ declare(strict_types=1);
 
 namespace Tests\Integration\PrestaShopBundle\Controller\Sell\Customer;
 
+use AppKernel;
+use Cache;
 use Cart;
 use Customer;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Guest;
 use Hook;
+use Module;
 use Order;
 use OrderInvoice;
 use OrderReturn;
 use OrderSlip;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PrestaShop\PrestaShop\Adapter\Security\Access;
 use PrestaShop\PrestaShop\Core\CommandBus\CommandBusInterface;
 use PrestaShop\PrestaShop\Core\Domain\Customer\Command\AddCustomerCommand;
 use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
+use PrestaShop\PrestaShop\Core\Module\ModuleManager;
 use PrestaShopBundle\Entity\Employee\Employee;
 use PrestaShopBundle\Entity\Employee\Profile;
 use PrestaShopBundle\Security\Admin\EmployeeProvider;
 use PrestaShopBundle\Security\Voter\PageVoter;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Form;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
 use Tests\Integration\Utility\LoginTrait;
@@ -53,10 +59,19 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
     private string $dbPrefix;
     private int $currentId;
     private int $otherId;
+    private ?string $moduleWarmupDir = null;
     /**
      * @var list<string>
      */
     private array $tablesToRestore = ['customer', 'customer_group', 'log'];
+
+    public static function tearDownAfterClass(): void
+    {
+        // The isolated suite also calls this in the parent process, where setUp() never mocks the context.
+        if (null !== static::$contextMocker) {
+            parent::tearDownAfterClass();
+        }
+    }
 
     protected function setUp(): void
     {
@@ -74,6 +89,9 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
     protected function tearDown(): void
     {
         parent::tearDown();
+        if (null !== $this->moduleWarmupDir) {
+            (new Filesystem())->remove($this->moduleWarmupDir);
+        }
         DatabaseDump::restoreTables($this->tablesToRestore);
     }
 
@@ -211,6 +229,84 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
         self::assertGreaterThan(0, (int) Hook::getIdByName('actionMergeCustomers'));
     }
 
+    /**
+     * The legacy AdminController tests define PS_INSTALLATION_IN_PROGRESS, which disables hook execution for the rest of the process.
+     */
+    #[DataProvider('moduleStates')]
+    #[Group('isolatedProcess')]
+    public function testTheInstalledModuleHandlesItsOwnRecordsDuringTheMerge(bool $enabled): void
+    {
+        $moduleName = 'customermergetest';
+        $table = $this->dbPrefix . 'customermergetest_record';
+        $this->client->request('GET', $this->router->generate('admin_customers_view', ['customerId' => $this->currentId]));
+        self::assertResponseIsSuccessful();
+        /** @var ModuleManager $moduleManager */
+        $moduleManager = $this->client->getContainer()->get(ModuleManager::class);
+        self::assertFalse($moduleManager->isInstalled($moduleName));
+        self::assertFalse($this->connection->createSchemaManager()->tablesExist([$table]));
+        self::assertTrue($moduleManager->install($moduleName));
+
+        try {
+            // The first customer page can cache the hook registrations before the module exists.
+            Cache::clean(Hook::MODULE_LIST_BY_HOOK_KEY . '*');
+            if ($enabled) {
+                $this->rebootWithInstalledModules();
+                /** @var ModuleManager $moduleManager */
+                $moduleManager = $this->client->getContainer()->get(ModuleManager::class);
+                $this->addModuleRecord($this->currentId, 'Source record');
+                $this->addModuleRecord($this->otherId, 'Target record');
+            } else {
+                $this->connection->insert($table, ['id_customer' => $this->currentId, 'test_value' => 'Source record']);
+                $this->connection->insert($table, ['id_customer' => $this->otherId, 'test_value' => 'Target record']);
+                self::assertTrue($moduleManager->disable($moduleName));
+                Cache::clean(Hook::MODULE_LIST_BY_HOOK_KEY . '*');
+            }
+            $beforeMerge = $this->getModuleRecords($table);
+            self::assertSame(
+                [['id_customer' => $this->currentId, 'test_value' => 'Source record'], ['id_customer' => $this->otherId, 'test_value' => 'Target record']],
+                array_map(static fn (array $row): array => ['id_customer' => (int) $row['id_customer'], 'test_value' => $row['test_value']], $beforeMerge),
+            );
+
+            $form = $this->openPreview();
+            $preview = $this->client->getCrawler();
+            $tableLabel = $preview->filter('code')->reduce(static fn (Crawler $entry): bool => $entry->text() === $table);
+            self::assertCount(1, $tableLabel);
+            self::assertStringContainsString('1 source records', $tableLabel->ancestors()->filter('li')->first()->text());
+            $moduleLabel = $preview->filter('code')->reduce(static fn (Crawler $entry): bool => $entry->text() === $moduleName);
+            self::assertCount(1, $moduleLabel);
+            self::assertStringContainsString($enabled ? 'Enabled in this shop' : 'Inactive', $moduleLabel->ancestors()->filter('li')->first()->text());
+            self::assertSame($beforeMerge, $this->getModuleRecords($table));
+
+            $this->client->request('POST', $form->getUri(), $form->getValues() + self::CONFIRMATIONS);
+            $this->assertRedirectPath($this->router->generate('admin_customers_view', ['customerId' => $this->otherId]));
+            self::assertFalse($this->customerEmail($this->currentId));
+            $expected = $beforeMerge;
+            if ($enabled) {
+                $expected[0]['id_customer'] = $beforeMerge[1]['id_customer'];
+            }
+            self::assertSame($expected, $this->getModuleRecords($table));
+
+            if ($enabled) {
+                $customerPage = $this->client->followRedirect();
+                self::assertResponseIsSuccessful();
+                $rows = $customerPage->filter('#customermergetest-records tbody tr');
+                self::assertCount(2, $rows);
+                self::assertStringContainsString('Source record', $rows->eq(0)->text());
+                self::assertStringContainsString('Target record', $rows->eq(1)->text());
+            }
+        } finally {
+            self::assertTrue($moduleManager->uninstall($moduleName));
+            Cache::clean(Hook::MODULE_LIST_BY_HOOK_KEY . '*');
+            self::assertFalse($this->connection->createSchemaManager()->tablesExist([$table]));
+        }
+    }
+
+    public static function moduleStates(): iterable
+    {
+        yield 'enabled' => [true];
+        yield 'disabled' => [false];
+    }
+
     #[DataProvider('destinationAccountTypes')]
     public function testFrontOfficeReadsTheTransferredHistoryFromTheDestination(bool $guest): void
     {
@@ -299,6 +395,40 @@ final class CustomerMergeControllerTest extends SymfonyIntegrationTestCase
         self::assertResponseIsSuccessful();
 
         return $crawler->selectButton('confirm-customer-merge')->form();
+    }
+
+    private function rebootWithInstalledModules(): void
+    {
+        self::assertInstanceOf(AppKernel::class, self::$kernel);
+        // Module installation normally rebuilds the container at shutdown, after the HTTP response.
+        $this->moduleWarmupDir = self::$kernel->getCacheDir() . '_customermergetest_' . bin2hex(random_bytes(6));
+        self::$kernel->reboot($this->moduleWarmupDir);
+        Module::resetStaticCache();
+        $this->client->catchExceptions(false);
+        self::assertContains('customermergetest', $this->client->getContainer()->getParameter('prestashop.installed_modules'));
+        self::loginUser($this->client, ShopConstraint::shop(1));
+        $this->router = $this->client->getContainer()->get('router');
+        $this->connection = $this->client->getContainer()->get('doctrine.dbal.default_connection');
+    }
+
+    private function addModuleRecord(int $customerId, string $testValue): void
+    {
+        $customerPage = $this->router->generate('admin_customers_view', ['customerId' => $customerId]);
+        $crawler = $this->client->request('GET', $customerPage);
+        self::assertResponseIsSuccessful();
+        $addButton = $crawler->selectButton('customermergetest-add');
+        self::assertCount(1, $addButton, sprintf('The customer merge test form is missing for customer #%d.', $customerId));
+        $this->client->submit($addButton->form(['test_value' => $testValue]));
+        $this->assertRedirectPath($customerPage);
+    }
+
+    private function getModuleRecords(string $table): array
+    {
+        return $this->connection->createQueryBuilder()
+            ->select('id_customermergetest_record', 'id_customer', 'test_value')
+            ->from($table)
+            ->orderBy('id_customermergetest_record')
+            ->executeQuery()->fetchAllAssociative();
     }
 
     private function createCustomer(string $email): int
