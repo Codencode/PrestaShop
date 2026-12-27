@@ -16,6 +16,9 @@ use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerMergeConstraint
 use PrestaShop\PrestaShop\Core\Domain\Customer\Exception\CustomerNotFoundException;
 use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
 
+/**
+ * Persists native relations directly so a merge can preserve record IDs and avoid legacy deletion cascades.
+ */
 final class CustomerMergeRepository
 {
     private const TRANSFER_TABLES = [
@@ -54,6 +57,9 @@ final class CustomerMergeRepository
         return $customer;
     }
 
+    /**
+     * Lock both customers in ID order, including when two requests name the pair in opposite directions.
+     */
     public function lockCustomers(CustomerId $sourceCustomerId, CustomerId $targetCustomerId): void
     {
         if (!$this->connection->isTransactionActive()) {
@@ -77,10 +83,33 @@ final class CustomerMergeRepository
         }
     }
 
+    /**
+     * Apply the validated transfer plan under the caller's customer locks, before the module hook runs.
+     */
     public function transferNativeData(CustomerId $sourceCustomerId, CustomerId $targetCustomerId, string $targetSecureKey, array $plan): void
     {
         $this->assertTransactionActive();
         $this->assertTransactionalTables(array_merge(self::TRANSFER_TABLES, ['customer', 'customer_session', 'business_entity_customer_b2b'], array_keys($plan['extra_tables'])));
+        $this->deleteDuplicateRelations($sourceCustomerId, $plan);
+        $this->transferExtraProperties($sourceCustomerId, $targetCustomerId, $plan['extra_tables']);
+
+        foreach (self::TRANSFER_TABLES as $table) {
+            $update = $this->connection->createQueryBuilder()
+                ->update($this->dbPrefix . $table)
+                ->set('id_customer', ':targetId')
+                ->where('id_customer = :sourceId')
+                ->setParameter('targetId', $targetCustomerId->getValue())
+                ->setParameter('sourceId', $sourceCustomerId->getValue());
+            if (in_array($table, ['cart', 'orders'], true)) {
+                $update->set('secure_key', ':secureKey')->setParameter('secureKey', $targetSecureKey);
+            }
+            $update->executeStatement();
+        }
+    }
+
+    private function deleteDuplicateRelations(CustomerId $sourceCustomerId, array $plan): void
+    {
+        // Remove the dependent roles before removing their duplicate B2B profiles.
         foreach ([
             ['customer_group', 'id_group', $plan['group_ids']],
             ['specific_price', 'id_specific_price', $plan['specific_price_ids']],
@@ -98,15 +127,14 @@ final class CustomerMergeRepository
             }
             $delete->executeStatement();
         }
+    }
 
-        foreach ($plan['extra_tables'] as $table => $data) {
+    private function transferExtraProperties(CustomerId $sourceCustomerId, CustomerId $targetCustomerId, array $extraTables): void
+    {
+        foreach ($extraTables as $table => $data) {
             $physicalTable = $this->connection->quoteIdentifier($this->dbPrefix . $table);
             $mixed = $this->hasUnmanagedExtraColumns($table, $data);
             foreach ($data['rows'] as $row) {
-                $criteria = ['id_customer' => $sourceCustomerId->getValue()];
-                foreach ($data['dimensions'] as $dimension) {
-                    $criteria[$dimension] = $row['values'][$dimension];
-                }
                 if ($mixed) {
                     if (!$row['target_exists']) {
                         $values = array_merge(['id_customer' => $targetCustomerId->getValue()], $row['values']);
@@ -119,6 +147,10 @@ final class CustomerMergeRepository
                     // The module must reconcile its own columns and the remaining source row in the hook.
                     continue;
                 }
+                $criteria = ['id_customer' => $sourceCustomerId->getValue()];
+                foreach ($data['dimensions'] as $dimension) {
+                    $criteria[$dimension] = $row['values'][$dimension];
+                }
                 $query = $this->connection->createQueryBuilder();
                 if ($row['target_exists']) {
                     $query->delete($physicalTable);
@@ -130,19 +162,6 @@ final class CustomerMergeRepository
                 }
                 $query->executeStatement();
             }
-        }
-
-        foreach (self::TRANSFER_TABLES as $table) {
-            $update = $this->connection->createQueryBuilder()
-                ->update($this->dbPrefix . $table)
-                ->set('id_customer', ':targetId')
-                ->where('id_customer = :sourceId')
-                ->setParameter('targetId', $targetCustomerId->getValue())
-                ->setParameter('sourceId', $sourceCustomerId->getValue());
-            if (in_array($table, ['cart', 'orders'], true)) {
-                $update->set('secure_key', ':secureKey')->setParameter('secureKey', $targetSecureKey);
-            }
-            $update->executeStatement();
         }
     }
 
@@ -192,14 +211,19 @@ final class CustomerMergeRepository
 
     private function hasUnmanagedExtraColumns(string $table, array $data): bool
     {
-        $managedColumns = array_merge(['id_customer'], $data['dimensions'], $data['columns']);
+        $columnNames = [];
         foreach ($this->connection->createSchemaManager()->listTableColumns($this->dbPrefix . $table) as $column) {
-            if (!in_array($column->getName(), $managedColumns, true)) {
-                return true;
-            }
+            $columnNames[] = $column->getName();
         }
 
-        return false;
+        return !$this->isFullyManagedExtraTable($columnNames, $data);
+    }
+
+    private function isFullyManagedExtraTable(array $columnNames, array $data): bool
+    {
+        $managedColumns = array_merge(['id_customer'], $data['dimensions'], $data['columns']);
+
+        return [] === array_diff($columnNames, $managedColumns);
     }
 
     public function getShop(int $shopId): array
@@ -268,15 +292,8 @@ final class CustomerMergeRepository
             }
 
             $partiallyManaged = isset($coreExtraProperties[$unprefixedTable]);
-            if ($partiallyManaged) {
-                $nativeColumns = array_merge(
-                    ['id_customer'],
-                    $coreExtraProperties[$unprefixedTable]['dimensions'],
-                    $coreExtraProperties[$unprefixedTable]['columns'],
-                );
-                if ([] === array_diff($columnNames, $nativeColumns)) {
-                    continue;
-                }
+            if ($partiallyManaged && $this->isFullyManagedExtraTable($columnNames, $coreExtraProperties[$unprefixedTable])) {
+                continue;
             }
 
             $count = (int) $this->connection->createQueryBuilder()
@@ -387,11 +404,11 @@ final class CustomerMergeRepository
     }
 
     /**
-     * Counts both customers' relations without hiding data outside the requested shop.
+     * Counts rows outside the selected shop and order/cart ownership conflicts in the customer pair.
      *
      * @param int[] $customerIds
      */
-    public function getOutsideShopCounts(array $customerIds, int $shopId, int $shopGroupId): array
+    public function getRelationScopeCounts(array $customerIds, int $shopId, int $shopGroupId): array
     {
         $outside = [];
         foreach (['cart', 'customer_thread', 'orders'] as $table) {
@@ -480,7 +497,9 @@ final class CustomerMergeRepository
     }
 
     /**
-     * Read only core-owned values; module-owned columns belong to the merge hook.
+     * Load only core fields. The storage table's primary key defines the dimensions used to match rows.
+     *
+     * @return array<string, array{dimensions: string[], columns: string[], rows: array}>
      */
     private function getCoreExtraProperties(CustomerId $customerId): array
     {

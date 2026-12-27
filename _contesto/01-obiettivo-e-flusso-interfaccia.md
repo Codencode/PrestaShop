@@ -4,7 +4,7 @@
 
 ## Stato e perimetro
 
-Analisi iniziale del checkout locale PrestaShop `develop`, commit `3650393c061`, versione dichiarata `9.3.0`. I percorsi citati sono relativi alla radice del repository. Le successive decisioni concordate sono raccolte nel documento 06. È stata poi autorizzata l'implementazione progressiva: il primo blocco 3.1–3.3 dell'anteprima è completato sul branch `feature/customer-account-merge`, come descritto nel documento 09. Non sono ancora implementati interfaccia o trasferimento dei dati.
+Analisi iniziale basata su PrestaShop `develop`, commit `3650393c061`, versione dichiarata `9.3.0`. Le decisioni concordate sono nel documento 06. Sul branch `feature/customer-account-merge` sono implementati il trasferimento e il flusso Back Office. La [roadmap](05-roadmap-di-implementazione.md) riporta le verifiche e le attività ancora aperte.
 
 L'operazione trasferisce i dati di un cliente sorgente a un cliente destinazione, preservando i dati già presenti nella destinazione. Entrambi possono essere guest o registrati, con e-mail uguali o differenti.
 
@@ -18,7 +18,7 @@ Esempio concordato: **B viene assorbito in A** significa sorgente B → destinaz
 
 ## Pulsante e navigazione
 
-Nella toolbar della scheda cliente aggiungere «Accorpa con un altro cliente». Il cliente visualizzato è inizialmente la sorgente. Mostrare chiaramente la direzione e permettere di invertirla prima dell'anteprima.
+Nella toolbar della scheda compare «Accorpa con un altro cliente» per gli operatori autorizzati. Nei contesti «Tutti i negozi» e «Gruppo di negozi» il pulsante è disabilitato e invita a scegliere un singolo negozio. Il cliente visualizzato è inizialmente la sorgente. L'operatore può invertirne il ruolo durante la selezione o dall'anteprima.
 
 Riferimenti esistenti:
 
@@ -28,11 +28,11 @@ Riferimenti esistenti:
 
 La griglia e `CustomerGridDefinitionFactory.php` restano fuori dal perimetro dell'intervento.
 
-## Flusso proposto
+## Flusso
 
 1. Dalla scheda, aprire la procedura con la sorgente preselezionata.
-2. Cercare l'altro account per ID, nome o e-mail. Mostrare ID, nome, e-mail, tipo account, stato e negozio; escludere la sorgente e gli account eliminati.
-3. Presentare due riquadri «Sorgente» e «Destinazione», con direzione esplicita e possibilità di inversione. Nessuna corrispondenza automatica basata soltanto sull'e-mail.
+2. Cercare l'altro account per ID, nome o e-mail senza ricaricare la pagina. La ricerca AJAX del negozio corrente esclude il cliente della scheda e gli account eliminati. Ogni risultato è un pulsante con ID, nome, e-mail, tipo di account e stato.
+3. Rivedere la scheda del cliente scelto e la direzione. «Cambia cliente» riapre la ricerca. Nell'anteprima, i riquadri «Sorgente» e «Destinazione» mostrano il verso risultante prima della conferma.
 4. Generare l'anteprima concordata: conteggi delle categorie native, conflitti, tabelle aggiuntive con `id_customer` non gestite dal core e moduli agganciati a `actionMergeCustomers` nel negozio corrente. I due elenchi sono informativi e non certificano la copertura dei dati esterni.
 5. Richiedere conferma esplicita della direzione e della dismissione della sorgente, oltre alla checkbox obbligatoria relativa ai moduli.
 6. Eseguire tramite POST. Al successo mostrare il riepilogo e aprire la destinazione; in caso di conflitto o anteprima obsoleta richiedere una nuova anteprima.
@@ -69,8 +69,8 @@ Riutilizzare il dominio di ricerca esistente:
 
 - `src/Core/Domain/Customer/Query/SearchCustomers.php`.
 - `src/Adapter/Customer/QueryHandler/SearchCustomersHandler.php`.
-- `CustomerController::searchAction()`.
-- `src/PrestaShopBundle/Form/Admin/Sell/Customer/SearchedCustomerType.php`, come riferimento per rappresentare il risultato selezionato.
+- `CustomerMergeController::searchAction()`, che applica i controlli del flusso e restituisce il frammento dei risultati AJAX.
+- `src/PrestaShopBundle/Resources/views/Admin/Sell/Customer/Merge/`, che contiene selezione, anteprima e scheda condivisa del cliente.
 
 Impostare `excludeGuests=false` e limitare la ricerca al negozio corrente, verificando l'esatta uguaglianza di `id_shop`. La ricerca nel gruppo condiviso è fuori perimetro. Il server deve verificare nuovamente selezione, autorizzazioni e vincoli concordati, indipendentemente dai risultati mostrati dal selettore.
 

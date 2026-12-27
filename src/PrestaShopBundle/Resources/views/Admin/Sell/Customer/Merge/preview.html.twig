@@ -22,12 +22,13 @@
     connections: 'Connections'|trans({}, 'Admin.Orderscustomers.Feature'),
     business_entity_customer_b2b: 'Business entity assignments'|trans({}, 'Admin.Orderscustomers.Feature'),
   } %}
+  {% set mergeConstraint = 'PrestaShop\\PrestaShop\\Core\\Domain\\Customer\\Exception\\CustomerMergeConstraintException::' %}
   {% set conflictLabels = {
-    8: 'Related records belong to another shop.'|trans({}, 'Admin.Orderscustomers.Notification'),
-    9: 'The accounts have conflicting specific prices.'|trans({}, 'Admin.Orderscustomers.Notification'),
-    10: 'The accounts have conflicting B2B data.'|trans({}, 'Admin.Orderscustomers.Notification'),
-    11: 'The accounts have conflicting additional fields.'|trans({}, 'Admin.Orderscustomers.Notification'),
-    12: 'Some records have inconsistent customer associations.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    (constant(mergeConstraint ~ 'OUTSIDE_SHOP')): 'Related records belong to another shop.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    (constant(mergeConstraint ~ 'SPECIFIC_PRICE_CONFLICT')): 'The accounts have conflicting specific prices.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    (constant(mergeConstraint ~ 'B2B_CONFLICT')): 'The accounts have conflicting B2B data.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    (constant(mergeConstraint ~ 'EXTRA_PROPERTY_CONFLICT')): 'The accounts have conflicting additional fields.'|trans({}, 'Admin.Orderscustomers.Notification'),
+    (constant(mergeConstraint ~ 'INCONSISTENT_RELATION')): 'Some records have inconsistent customer associations.'|trans({}, 'Admin.Orderscustomers.Notification'),
   } %}
 
   <div class="card">

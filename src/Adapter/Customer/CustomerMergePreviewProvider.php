@@ -16,6 +16,9 @@ use PrestaShop\PrestaShop\Core\Domain\Customer\QueryResult\CustomerMergePreview;
 use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 
+/**
+ * Collects the read-only preview used by the Back Office and by execution-time revalidation.
+ */
 final class CustomerMergePreviewProvider
 {
     public function __construct(
@@ -37,29 +40,29 @@ final class CustomerMergePreviewProvider
 
     public function getPreview(GetCustomerMergePreview $query): CustomerMergePreview
     {
-        $this->validator->assertSelection($query->getSourceCustomerId(), $query->getTargetCustomerId(), $query->getShopConstraint());
+        $sourceId = $query->getSourceCustomerId();
+        $targetId = $query->getTargetCustomerId();
+        $shopConstraint = $query->getShopConstraint();
+        $this->validator->assertSelection($sourceId, $targetId, $shopConstraint);
 
-        $source = $this->repository->getCustomer($query->getSourceCustomerId());
-        $target = $this->repository->getCustomer($query->getTargetCustomerId());
-        $shopId = $query->getShopConstraint()->getShopId()->getValue();
+        $source = $this->repository->getCustomer($sourceId);
+        $target = $this->repository->getCustomer($targetId);
+        $shopId = $shopConstraint->getShopId()->getValue();
         $shop = $this->repository->getShop($shopId);
         $this->validator->assertCustomers($source, $target, $shop);
 
-        $sourceData = $this->repository->getRelatedData($query->getSourceCustomerId());
-        $targetData = $this->repository->getRelatedData($query->getTargetCustomerId());
-        $scopeCounts = $this->repository->getOutsideShopCounts(
-            [(int) $source['id_customer'], (int) $target['id_customer']],
-            $shopId,
-            (int) $shop['id_shop_group'],
-        );
-        $assessment = $this->validator->assessRelations($sourceData, $targetData, $target, $query->getShopConstraint(), $scopeCounts);
+        $customerIds = [$sourceId->getValue(), $targetId->getValue()];
+        $sourceData = $this->repository->getRelatedData($sourceId);
+        $targetData = $this->repository->getRelatedData($targetId);
+        $scopeCounts = $this->repository->getRelationScopeCounts($customerIds, $shopId, (int) $shop['id_shop_group']);
+        $assessment = $this->validator->assessRelations($sourceData, $targetData, $target, $shopConstraint, $scopeCounts);
 
-        $counts = $this->repository->getTransferCounts($query->getSourceCustomerId());
+        $counts = $this->repository->getTransferCounts($sourceId);
         foreach ($sourceData['extra_properties'] as $table => $extraData) {
             $counts[$table] = count($extraData['rows']);
         }
-        $sessions = $this->repository->countSessions($query->getSourceCustomerId());
-        $additionalTables = $this->repository->getAdditionalCustomerTables($query->getSourceCustomerId(), $sourceData['extra_properties']);
+        $sessions = $this->repository->countSessions($sourceId);
+        $additionalTables = $this->repository->getAdditionalCustomerTables($sourceId, $sourceData['extra_properties']);
         $hookModules = $this->repository->getMergeHookModules($shopId);
         $state = [
             'source' => $source,
@@ -72,7 +75,7 @@ final class CustomerMergePreviewProvider
             'sessions' => $sessions,
             'additional_tables' => $additionalTables,
             'hook_modules' => $hookModules,
-            'native_relations' => $this->repository->getNativeRelationState([(int) $source['id_customer'], (int) $target['id_customer']]),
+            'native_relations' => $this->repository->getNativeRelationState($customerIds),
         ];
         $validationToken = hash('sha256', serialize($this->normalizeState($state)));
 
@@ -123,6 +126,9 @@ final class CustomerMergePreviewProvider
         ];
     }
 
+    /**
+     * Normalize row order and DBAL scalar representations before comparing previews.
+     */
     private function normalizeState(mixed $value): array|string|null
     {
         if (!is_array($value)) {

@@ -88,10 +88,7 @@ final class CustomerMergeValidator
             }
         }
 
-        $targetPrices = [];
-        foreach ($target['specific_prices'] as $price) {
-            $targetPrices[$this->rowKey($price, self::SPECIFIC_PRICE_KEY)] = $price;
-        }
+        $targetPrices = $this->indexByColumns($target['specific_prices'], self::SPECIFIC_PRICE_KEY);
         $duplicates['specific_price'] = 0;
         foreach ($source['specific_prices'] as $price) {
             $key = $this->rowKey($price, self::SPECIFIC_PRICE_KEY);
@@ -113,8 +110,12 @@ final class CustomerMergeValidator
             if ((bool) $targetCustomer['is_guest']) {
                 $this->addConflict($conflicts, CustomerMergeConstraintException::B2B_CONFLICT, 'customer_b2b');
             } elseif ([] !== $target['b2b_profiles']) {
-                $sameProfiles = $this->normalizeRow($source['b2b_profiles'][0], ['id_customer_b2b', 'id_customer']) === $this->normalizeRow($target['b2b_profiles'][0], ['id_customer_b2b', 'id_customer']);
-                $sameAssociations = $this->normalizeRows($source['b2b_associations'], ['id_business_entity_customer_b2b', 'id_customer_b2b']) === $this->normalizeRows($target['b2b_associations'], ['id_business_entity_customer_b2b', 'id_customer_b2b']);
+                $profileIds = ['id_customer_b2b', 'id_customer'];
+                $associationIds = ['id_business_entity_customer_b2b', 'id_customer_b2b'];
+                $sameProfiles = $this->normalizeRow($source['b2b_profiles'][0], $profileIds)
+                    === $this->normalizeRow($target['b2b_profiles'][0], $profileIds);
+                $sameAssociations = $this->normalizeRows($source['b2b_associations'], $associationIds)
+                    === $this->normalizeRows($target['b2b_associations'], $associationIds);
                 if ($sameProfiles && $sameAssociations) {
                     $duplicates['customer_b2b'] = 1;
                     $duplicates['business_entity_customer_b2b'] = count($source['b2b_associations']);
@@ -134,10 +135,7 @@ final class CustomerMergeValidator
             }
         }
         foreach ($source['extra_properties'] as $table => $extraData) {
-            $targetRows = [];
-            foreach ($target['extra_properties'][$table]['rows'] ?? [] as $row) {
-                $targetRows[$this->rowKey($row, $extraData['dimensions'])] = $row;
-            }
+            $targetRows = $this->indexByColumns($target['extra_properties'][$table]['rows'] ?? [], $extraData['dimensions']);
             $duplicates[$table] = 0;
             foreach ($extraData['rows'] as $row) {
                 $key = $this->rowKey($row, $extraData['dimensions']);
@@ -156,29 +154,23 @@ final class CustomerMergeValidator
     }
 
     /**
-     * Build persistence actions only after the current relations have passed validation.
+     * Build persistence actions after validation, when a matching key therefore means an identical row.
      */
     public function getTransferPlan(array $source, array $target): array
     {
-        $targetPriceKeys = [];
-        foreach ($target['specific_prices'] as $price) {
-            $targetPriceKeys[$this->rowKey($price, self::SPECIFIC_PRICE_KEY)] = true;
-        }
+        $targetPrices = $this->indexByColumns($target['specific_prices'], self::SPECIFIC_PRICE_KEY);
         $priceIds = [];
         foreach ($source['specific_prices'] as $price) {
-            if (isset($targetPriceKeys[$this->rowKey($price, self::SPECIFIC_PRICE_KEY)])) {
+            if (isset($targetPrices[$this->rowKey($price, self::SPECIFIC_PRICE_KEY)])) {
                 $priceIds[] = (int) $price['id_specific_price'];
             }
         }
         $extraTables = [];
         foreach ($source['extra_properties'] as $table => $data) {
-            $targetKeys = [];
-            foreach ($target['extra_properties'][$table]['rows'] ?? [] as $row) {
-                $targetKeys[$this->rowKey($row, $data['dimensions'])] = true;
-            }
+            $targetRows = $this->indexByColumns($target['extra_properties'][$table]['rows'] ?? [], $data['dimensions']);
             $rows = [];
             foreach ($data['rows'] as $row) {
-                $rows[] = ['values' => $row, 'target_exists' => isset($targetKeys[$this->rowKey($row, $data['dimensions'])])];
+                $rows[] = ['values' => $row, 'target_exists' => isset($targetRows[$this->rowKey($row, $data['dimensions'])])];
             }
             $extraTables[$table] = ['dimensions' => $data['dimensions'], 'columns' => $data['columns'], 'rows' => $rows];
         }
@@ -194,6 +186,16 @@ final class CustomerMergeValidator
     private function addConflict(array &$conflicts, int $code, string $table, int $count = 1): void
     {
         $conflicts[] = ['code' => $code, 'table' => $table, 'count' => $count];
+    }
+
+    private function indexByColumns(array $rows, array $columns): array
+    {
+        $index = [];
+        foreach ($rows as $row) {
+            $index[$this->rowKey($row, $columns)] = $row;
+        }
+
+        return $index;
     }
 
     private function rowKey(array $row, array $columns): string

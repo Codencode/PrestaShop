@@ -41,41 +41,41 @@ final class MergeCustomersHandler implements MergeCustomersHandlerInterface
 
     public function handle(MergeCustomersCommand $command): void
     {
-        $this->validator->assertSelection($command->getSourceCustomerId(), $command->getTargetCustomerId(), $command->getShopConstraint());
-        $this->validator->assertShopContext($command->getShopConstraint(), $this->shopContext->getShopConstraint());
+        $sourceId = $command->getSourceCustomerId();
+        $targetId = $command->getTargetCustomerId();
+        $shopConstraint = $command->getShopConstraint();
+        $this->validator->assertSelection($sourceId, $targetId, $shopConstraint);
+        $this->validator->assertShopContext($shopConstraint, $this->shopContext->getShopConstraint());
 
         // A pre-existing transaction may already have a stale read snapshot or outlive this operation.
         if ($this->connection->isTransactionActive()) {
             throw new CannotMergeCustomerException('Customer merging requires its own transaction.', CannotMergeCustomerException::TRANSACTION_ALREADY_STARTED);
         }
 
-        $query = new GetCustomerMergePreview(
-            $command->getSourceCustomerId()->getValue(),
-            $command->getTargetCustomerId()->getValue(),
-            $command->getShopConstraint(),
-        );
+        $query = new GetCustomerMergePreview($sourceId->getValue(), $targetId->getValue(), $shopConstraint);
 
         try {
-            $this->connection->transactional(function () use ($command, $query): void {
-                $this->repository->lockCustomers($command->getSourceCustomerId(), $command->getTargetCustomerId());
+            $this->connection->transactional(function () use ($command, $query, $sourceId, $targetId): void {
+                $this->repository->lockCustomers($sourceId, $targetId);
                 $this->previewProvider->assertUnchanged($query, $command->getExpectedPreviewToken());
                 $plan = $this->validator->getTransferPlan(
-                    $this->repository->getRelatedData($command->getSourceCustomerId()),
-                    $this->repository->getRelatedData($command->getTargetCustomerId()),
+                    $this->repository->getRelatedData($sourceId),
+                    $this->repository->getRelatedData($targetId),
                 );
-                $target = $this->repository->getCustomer($command->getTargetCustomerId());
-                $this->repository->transferNativeData($command->getSourceCustomerId(), $command->getTargetCustomerId(), (string) $target['secure_key'], $plan);
+                $target = $this->repository->getCustomer($targetId);
+                $this->repository->transferNativeData($sourceId, $targetId, (string) $target['secure_key'], $plan);
 
-                $this->cacheClearer->clear($command->getSourceCustomerId(), $command->getTargetCustomerId());
+                // Modules can read the moved relations and still access the source account during the hook.
+                $this->cacheClearer->clear($sourceId, $targetId);
                 $this->hookDispatcher->dispatchWithParameters('actionMergeCustomers', [
-                    'sourceCustomerId' => $command->getSourceCustomerId()->getValue(),
-                    'targetCustomerId' => $command->getTargetCustomerId()->getValue(),
+                    'sourceCustomerId' => $sourceId->getValue(),
+                    'targetCustomerId' => $targetId->getValue(),
                 ]);
-                $this->repository->deleteSourceCustomer($command->getSourceCustomerId());
+                $this->repository->deleteSourceCustomer($sourceId);
             });
         } catch (Throwable $exception) {
             try {
-                $this->cacheClearer->clear($command->getSourceCustomerId(), $command->getTargetCustomerId());
+                $this->cacheClearer->clear($sourceId, $targetId);
             } catch (Throwable) {
                 // Preserve the transaction error if cache cleanup also fails after rollback.
             }
@@ -84,16 +84,16 @@ final class MergeCustomersHandler implements MergeCustomersHandlerInterface
 
         try {
             try {
-                $this->cacheClearer->clear($command->getSourceCustomerId(), $command->getTargetCustomerId());
+                $this->cacheClearer->clear($sourceId, $targetId);
             } finally {
                 $this->logger->info(sprintf(
                     'Merged customer #%d into customer #%d in shop #%d.',
-                    $command->getSourceCustomerId()->getValue(),
-                    $command->getTargetCustomerId()->getValue(),
-                    $command->getShopConstraint()->getShopId()->getValue(),
+                    $sourceId->getValue(),
+                    $targetId->getValue(),
+                    $shopConstraint->getShopId()->getValue(),
                 ), [
                     'object_type' => 'Customer',
-                    'object_id' => $command->getTargetCustomerId()->getValue(),
+                    'object_id' => $targetId->getValue(),
                     'id_employee' => $command->getEmployeeId()->getValue(),
                     'allow_duplicate' => true,
                 ]);

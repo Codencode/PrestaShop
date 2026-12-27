@@ -29,6 +29,8 @@ final class CustomerMergeController extends PrestaShopAdminController
 {
     private const PERMISSIONS = "is_granted('read', 'AdminCustomers') && is_granted('update', 'AdminCustomers') && is_granted('delete', 'AdminCustomers')";
     private const SESSION_KEY = 'customer_merge_preview';
+    private const INTO_CURRENT = 'into_current';
+    private const INTO_OTHER = 'into_other';
 
     #[AdminSecurity(self::PERMISSIONS, redirectRoute: 'admin_customers_index')]
     #[DemoRestricted(redirectRoute: 'admin_customers_index')]
@@ -78,13 +80,14 @@ final class CustomerMergeController extends PrestaShopAdminController
         $request->getSession()->remove(self::SESSION_KEY);
         $otherId = $request->request->getInt('other_customer_id');
         $direction = $request->request->getString('direction');
-        if ($otherId <= 0 || !in_array($direction, ['into_other', 'into_current'], true)) {
+        if ($otherId <= 0 || !in_array($direction, [self::INTO_OTHER, self::INTO_CURRENT], true)) {
             $this->addFlash('error', $this->trans('Select a customer and a merge direction.', [], 'Admin.Orderscustomers.Notification'));
 
             return $this->redirectToSelection($customerId);
         }
 
-        [$sourceId, $targetId] = 'into_current' === $direction ? [$otherId, $customerId] : [$customerId, $otherId];
+        $keepCurrentCustomer = self::INTO_CURRENT === $direction;
+        [$sourceId, $targetId] = $keepCurrentCustomer ? [$otherId, $customerId] : [$customerId, $otherId];
         $shopConstraint = $this->getShopContext()->getShopConstraint();
         try {
             /** @var CustomerMergePreview $preview */
@@ -97,6 +100,7 @@ final class CustomerMergeController extends PrestaShopAdminController
 
         $previewId = null;
         if ($preview->canMerge()) {
+            // The confirmation POST references this preview by ID. Execution uses the ordered pair and token from the session.
             $previewId = bin2hex(random_bytes(16));
             $request->getSession()->set(self::SESSION_KEY, [
                 'id' => $previewId,
@@ -115,7 +119,7 @@ final class CustomerMergeController extends PrestaShopAdminController
             'previewId' => $previewId,
             'customerId' => $customerId,
             'otherId' => $otherId,
-            'reverseDirection' => 'into_current' === $direction ? 'into_other' : 'into_current',
+            'reverseDirection' => $keepCurrentCustomer ? self::INTO_OTHER : self::INTO_CURRENT,
             'shopName' => $this->getShopContext()->getName(),
         ]);
     }

@@ -12,6 +12,9 @@ use PrestaShop\PrestaShop\Core\Domain\Customer\ValueObject\CustomerId;
 use PrestaShop\PrestaShop\Core\Domain\Employee\ValueObject\EmployeeId;
 use PrestaShop\PrestaShop\Core\Domain\Shop\ValueObject\ShopConstraint;
 
+/**
+ * Requests an ordered merge using a token from a server-held preview and the authenticated employee ID.
+ */
 final class MergeCustomersCommand
 {
     private readonly CustomerId $sourceCustomerId;
